@@ -291,7 +291,7 @@ export interface Fixture {
    * has_conversation does not establish whether files exist. Aggregate presence is present if
    * any inspected session has files, otherwise unknown if any cannot be established. */
   sessionRecords?: Record<string, SessionRecordPresence>;
-  /** What `read_session_history` answers per archived session: the messages its record holds (none
+  /** What `read_session_history` answers per session: the messages its record holds (none
    * for an empty history), `"unavailable"` for a record that is missing or unreadable, or `"pending"`
    * for a read that is never answered, or a daemon error refusing the request. A session not listed has
    * an empty history. */

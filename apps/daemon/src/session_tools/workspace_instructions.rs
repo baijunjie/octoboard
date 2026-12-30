@@ -488,6 +488,7 @@ mod tests {
             created_at: updated_at,
             updated_at,
             updated_by: crate::protocol::MemoryWriter::User,
+            creator_session_id: None,
             version: 1,
         }
     }

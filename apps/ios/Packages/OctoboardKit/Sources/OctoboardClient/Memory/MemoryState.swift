@@ -99,7 +99,8 @@ public struct HeldMemory: Equatable, Sendable {
   static func line(_ entry: ControlOutput.MemoryEntry) -> ControlOutput.MemoryIndexEntry {
     ControlOutput.MemoryIndexEntry(
       id: entry.id, summary: entry.summary, local: entry.local, createdAt: entry.createdAt,
-      updatedAt: entry.updatedAt, updatedBy: entry.updatedBy, version: entry.version)
+      updatedAt: entry.updatedAt, updatedBy: entry.updatedBy, creatorSessionId: entry.creatorSessionId,
+      version: entry.version)
   }
 
   /// With `entry` created or replaced, content and all.

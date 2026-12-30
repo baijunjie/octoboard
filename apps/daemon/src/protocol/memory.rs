@@ -72,6 +72,7 @@ pub struct MemoryDraft {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MemoryTarget {
     Create,
+    CreateFromSession(String),
     Update { id: String, version: i64 },
 }
 
@@ -94,6 +95,10 @@ pub struct MemoryEntry {
     /// Milliseconds since the epoch.
     pub updated_at: i64,
     pub updated_by: MemoryWriter,
+    /// The session that created this entry, if recorded. The session may since have been deleted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub creator_session_id: Option<String>,
     /// Starts at 1 and is raised by every update.
     pub version: i64,
 }
@@ -111,6 +116,10 @@ pub struct MemoryIndexEntry {
     /// Milliseconds since the epoch.
     pub updated_at: i64,
     pub updated_by: MemoryWriter,
+    /// The session that created this entry, if recorded. The session may since have been deleted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub creator_session_id: Option<String>,
     /// The entry's current version, as in [`MemoryEntry::version`].
     pub version: i64,
 }
@@ -157,6 +166,7 @@ mod tests {
             local: true,
             created_at: 1,
             updated_at: 2,
+            creator_session_id: None,
             updated_by: MemoryWriter::agent(AgentId::CODEX),
             version: 3,
         }
@@ -238,19 +248,27 @@ mod tests {
             created_at: 1,
             updated_at: 2,
             updated_by: MemoryWriter::User,
+            creator_session_id: None,
             version: 1,
+        };
+        let source_line = MemoryIndexEntry {
+            id: "b".to_string(),
+            creator_session_id: Some("origin".to_string()),
+            ..line.clone()
         };
         let list = serde_json::to_value(Event::MemoryList {
             id: None,
             scope: place(),
-            memories: vec![line],
+            memories: vec![line, source_line],
         })
         .unwrap();
         assert_eq!(list["type"], "memory_list");
         assert_eq!(list["scope"]["path"], "/repo");
         let line = &list["memories"][0];
         assert!(line.get("content").is_none() && line.get("scope").is_none());
+        assert!(line.get("creator_session_id").is_none());
         assert_eq!(line["local"], false);
+        assert_eq!(list["memories"][1]["creator_session_id"], "origin");
         assert_eq!(
             serde_json::to_value(Event::OrphanedMemoryList {
                 id: Some("r".to_string()),

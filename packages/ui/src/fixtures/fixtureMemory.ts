@@ -9,7 +9,7 @@ import { neverReplied, type FixtureContext, type Handlers } from "./fixtureConte
 /** The most entries one memory holds (`MEMORY_MAX_ENTRIES` of the daemon's protocol). */
 const MEMORY_MAX_ENTRIES = 200;
 
-/** The index line of `entry`: the entry without its content and scope. */
+/** The index line of `entry` omits its content and scope. */
 function indexLineOf(entry: MemoryEntry): MemoryIndexEntry {
   const { content: _content, scope: _scope, ...line } = entry;
   return line;
@@ -169,6 +169,7 @@ export function createMemoryReplies(
           created_at: existing?.created_at ?? now,
           updated_at: now,
           updated_by: { kind: "user" },
+          ...(existing?.creator_session_id !== undefined ? { creator_session_id: existing.creator_session_id } : {}),
           version: (existing?.version ?? 0) + 1,
         },
       });

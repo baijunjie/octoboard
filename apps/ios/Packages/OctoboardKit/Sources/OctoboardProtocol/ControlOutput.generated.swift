@@ -17826,10 +17826,12 @@ extension ControlOutput {
     /// Milliseconds since the epoch.
     public var updatedAt: Int
     public var updatedBy: ControlOutput.MemoryWriter
+    /// The session that created this entry, if recorded. The session may since have been deleted.
+    public var creatorSessionId: String?
     /// Starts at 1 and is raised by every update.
     public var version: Int
 
-    public init(scope: ControlOutput.MemoryScope, id: String, summary: String, content: String, local: Bool, createdAt: Int, updatedAt: Int, updatedBy: ControlOutput.MemoryWriter, version: Int) {
+    public init(scope: ControlOutput.MemoryScope, id: String, summary: String, content: String, local: Bool, createdAt: Int, updatedAt: Int, updatedBy: ControlOutput.MemoryWriter, creatorSessionId: String? = nil, version: Int) {
       self.scope = scope
       self.id = id
       self.summary = summary
@@ -17838,6 +17840,7 @@ extension ControlOutput {
       self.createdAt = createdAt
       self.updatedAt = updatedAt
       self.updatedBy = updatedBy
+      self.creatorSessionId = creatorSessionId
       self.version = version
     }
 
@@ -17850,6 +17853,7 @@ extension ControlOutput {
       case createdAt = "created_at"
       case updatedAt = "updated_at"
       case updatedBy = "updated_by"
+      case creatorSessionId = "creator_session_id"
       case version
     }
 
@@ -17863,6 +17867,7 @@ extension ControlOutput {
       self.createdAt = try container.decode(Int.self, forKey: .createdAt)
       self.updatedAt = try container.decode(Int.self, forKey: .updatedAt)
       self.updatedBy = try container.decode(ControlOutput.MemoryWriter.self, forKey: .updatedBy)
+      self.creatorSessionId = try container.decodeIfPresent(String.self, forKey: .creatorSessionId)
       self.version = try container.decode(Int.self, forKey: .version)
     }
 
@@ -17876,6 +17881,7 @@ extension ControlOutput {
       try container.encode(createdAt, forKey: .createdAt)
       try container.encode(updatedAt, forKey: .updatedAt)
       try container.encode(updatedBy, forKey: .updatedBy)
+      try container.encodeIfPresent(creatorSessionId, forKey: .creatorSessionId)
       try container.encode(version, forKey: .version)
     }
   }
@@ -17892,16 +17898,19 @@ extension ControlOutput {
     /// Milliseconds since the epoch.
     public var updatedAt: Int
     public var updatedBy: ControlOutput.MemoryWriter
+    /// The session that created this entry, if recorded. The session may since have been deleted.
+    public var creatorSessionId: String?
     /// The entry's current version, as in [`MemoryEntry::version`].
     public var version: Int
 
-    public init(id: String, summary: String, local: Bool, createdAt: Int, updatedAt: Int, updatedBy: ControlOutput.MemoryWriter, version: Int) {
+    public init(id: String, summary: String, local: Bool, createdAt: Int, updatedAt: Int, updatedBy: ControlOutput.MemoryWriter, creatorSessionId: String? = nil, version: Int) {
       self.id = id
       self.summary = summary
       self.local = local
       self.createdAt = createdAt
       self.updatedAt = updatedAt
       self.updatedBy = updatedBy
+      self.creatorSessionId = creatorSessionId
       self.version = version
     }
 
@@ -17912,6 +17921,7 @@ extension ControlOutput {
       case createdAt = "created_at"
       case updatedAt = "updated_at"
       case updatedBy = "updated_by"
+      case creatorSessionId = "creator_session_id"
       case version
     }
 
@@ -17923,6 +17933,7 @@ extension ControlOutput {
       self.createdAt = try container.decode(Int.self, forKey: .createdAt)
       self.updatedAt = try container.decode(Int.self, forKey: .updatedAt)
       self.updatedBy = try container.decode(ControlOutput.MemoryWriter.self, forKey: .updatedBy)
+      self.creatorSessionId = try container.decodeIfPresent(String.self, forKey: .creatorSessionId)
       self.version = try container.decode(Int.self, forKey: .version)
     }
 
@@ -17934,6 +17945,7 @@ extension ControlOutput {
       try container.encode(createdAt, forKey: .createdAt)
       try container.encode(updatedAt, forKey: .updatedAt)
       try container.encode(updatedBy, forKey: .updatedBy)
+      try container.encodeIfPresent(creatorSessionId, forKey: .creatorSessionId)
       try container.encode(version, forKey: .version)
     }
   }

@@ -214,7 +214,9 @@ struct ProjectMenu: View {
 
   private func edit() { sheets?.present(ProjectDialogs.edit(client: client, project: project)) }
 
-  private func openMemory() { sheets?.present(MemoryDialogs.project(client: client, project: project)) }
+  private func openMemory() {
+    sheets?.present(MemoryDialogs.project(client: client, navigation: $navigation, project: project))
+  }
 
   private func remove() {
     sheets?.present(ProjectDialogs.remove(client: client, project: project, navigation: $navigation))

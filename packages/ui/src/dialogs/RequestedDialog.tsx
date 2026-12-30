@@ -45,6 +45,7 @@ function LiveSession({ requested, children }: { requested: Session; children: (s
 export function RequestedDialog({
   dialog,
   onClose,
+  onSelectSession,
   onSessionOpened,
   onSwitchAccounts,
   onChangeSessionModel,
@@ -52,6 +53,7 @@ export function RequestedDialog({
 }: {
   dialog: DialogRequest;
   onClose: () => void;
+  onSelectSession: (session: Session) => void;
   onSessionOpened: (sessionId: string) => void;
   /** Starts switching sessions to an account (`null`, the default account; `accountName` its name) in
    * the background, and returns at once; the outcome is reported once the whole batch is done. */
@@ -74,9 +76,9 @@ export function RequestedDialog({
     case "import-configuration":
       return <ImportConfigurationDialog onClose={onClose} />;
     case "workspace-memory":
-      return <MemoryDialog target={{ kind: "workspace", workspace: dialog.workspace }} onClose={onClose} />;
+      return <MemoryDialog onSelectSession={onSelectSession} target={{ kind: "workspace", workspace: dialog.workspace }} onClose={onClose} />;
     case "project-memory":
-      return <MemoryDialog target={{ kind: "project", project: dialog.project }} onClose={onClose} />;
+      return <MemoryDialog onSelectSession={onSelectSession} target={{ kind: "project", project: dialog.project }} onClose={onClose} />;
     case "delete-workspace":
       return <DeleteWorkspaceDialog workspace={dialog.workspace} onClose={onClose} />;
     case "new-project":

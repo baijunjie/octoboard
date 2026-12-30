@@ -4,6 +4,7 @@ import { act } from "react";
 import { beforeEach, expect, it } from "vitest";
 
 import { withModality } from "../../components/dialog/dialogTestSupport";
+import { sessionOf } from "../../fixtures/builders";
 import { fakeTimers, runPendingTimers } from "../../test/clock";
 import { buttons, click, type } from "../../test/dom";
 import { deletedEvent, entryOf, renderMemory, settled } from "./memoryTestSupport";
@@ -121,6 +122,40 @@ it("leaves focus to return to the row an entry's view was opened from when the v
   await settle();
   await act(async () => {});
   expect(document.activeElement).toBe(rowPress("About a"));
+});
+
+it.each([
+  { action: "source history", deleted: "entry" },
+  { action: "Delete", deleted: "entry" },
+  { action: "source history", deleted: "source session" },
+] as const)("keeps focus in the details when $action is focused and the $deleted is removed", async ({ action, deleted }) => {
+  const source = sessionOf("creator", "c-1", undefined, "Memory origin", "archived");
+  const { broadcast, store } = renderMemory({
+    entries: [entryOf("a", { creator_session_id: source.id })],
+    state: { sessions: new Map([[source.id, source]]) },
+  });
+  await settle();
+  await click(rowPress("About a"));
+  await settle();
+
+  const details = Array.from(document.querySelectorAll('[role="dialog"]')).at(-1)!;
+  const control = action === "Delete"
+    ? button("Delete")
+    : details.querySelector<HTMLButtonElement>('button[aria-label="View source session history"]');
+  expect(control).toBeTruthy();
+  act(() => control!.focus());
+  expect(document.activeElement).toBe(control);
+
+  if (deleted === "entry") {
+    broadcast(deletedEvent(["a"]));
+    expect(details.textContent).toContain("This entry was deleted while it was open.");
+  } else {
+    act(() => store.setState({ sessions: new Map() }));
+    expect(details.querySelector("pre")?.textContent).toBe("Content of a");
+  }
+  // React Aria's frame-based recovery must not be needed to keep the dialog reachable.
+  expect(control!.isConnected).toBe(false);
+  expect(document.activeElement).toBe(details);
 });
 
 it("leaves focus to return to Add entry when the form it opened closes, though a row's menu button held focus before", async () => {

@@ -68,11 +68,11 @@ its project sessions follow its default agent for hub sessions. The project sess
 in the document, one entry per agent; an agent whose entry leaves a model or effort out has it unset.
 
 A workspace also carries its memory (see "Workspace memory" in `docs/product/memory.md`), under `memories`, most recently
-updated first: each entry's summary and content alone, without its id, who wrote it, when, its version or its local
-mark. Entries marked local, "this machine only", are left out, since they hold only on the exporting machine. An export
-writes `memories` for every workspace, whatever the memory setting says, empty for one with nothing to carry. Whether the
-memory is turned on does not travel (see "Which settings travel"
-in `docs/product/settings-in-a-configuration.md`).
+updated first. Only each entry's summary and content travel. The export omits its id, source session, writer,
+timestamps, version and local mark. Entries marked local apply only on the exporting machine, so the export excludes
+them. It writes `memories` for every workspace, whatever the memory setting says, empty for one with nothing to
+carry. Whether memory is turned on does not travel (see "Which settings travel" in
+`docs/product/settings-in-a-configuration.md`).
 
 A workspace's working directory is **not** in the document. It is no directory of the user's choosing: Octoboard creates
 it under its own data directory and names it after the workspace, so it would carry nothing another machine could use. An
@@ -479,8 +479,9 @@ as it stands. How the project was associated on the exporting machine does not c
 daemon's host placed it, as a clone or as a local directory. A project placed where a memory was left behind on the
 importing machine takes that memory up (see "Memory left behind" in `docs/product/memory.md`).
 
-**Each workspace created receives the memory its document carries**, as a hub session would create the entries: each
-with a new id, its summary trimmed, not local, written by the user at the time of the import, in the document's order.
+**Each workspace created receives the memory its document carries**, in the document's order. Each entry has a new
+id, a trimmed summary and no source session. It is recorded as written by the user at import time with its local
+flag off.
 Memory is imported only into the workspaces an import creates, so nothing is merged with entries already on the machine;
 a workspace whose document carries no `memories` gets none.
 

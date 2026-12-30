@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { onTestFinished, vi } from "vitest";
 
 import { workspaceOf } from "../../fixtures/builders";
-import type { ClientRequestBody, Event, MemoryEntry } from "../../protocol";
+import type { ClientRequestBody, Event, MemoryEntry, Session } from "../../protocol";
 import { createMemoryListeners, type MemoryChangeEvent } from "../../store";
 import { TestHost } from "../../test/TestHost";
 import { testDaemon } from "../../test/testDaemon";
@@ -30,6 +30,8 @@ interface Setup {
 /** Renders the dialog for `target` (workspace `c-1` by default) over a daemon that holds `entries` and answers the memory requests from them,
  * and returns the requests sent, the daemon's store, and a way to broadcast a change the way the daemon does. */
 export function renderMemory({ entries = [], respond, state, target = { kind: "workspace", workspace: workspaceOf("c-1", "Main") } }: Setup = {}) {
+  const onSelectSession = vi.fn<(session: Session) => void>();
+  const onClose = vi.fn<() => void>();
   const listeners = createMemoryListeners();
   const request = vi.fn((body: ClientRequestBody): Promise<Event> => {
     const own = respond?.(body);
@@ -48,8 +50,10 @@ export function renderMemory({ entries = [], respond, state, target = { kind: "w
     act(() => root.unmount());
     container.remove();
   });
-  act(() => root.render(<TestHost daemon={daemon}><MemoryDialog target={target} onClose={() => {}} /></TestHost>));
+  act(() => root.render(<TestHost daemon={daemon}><MemoryDialog target={target} onSelectSession={onSelectSession} onClose={onClose} /></TestHost>));
   return {
+    onSelectSession,
+    onClose,
     request,
     store: daemon.store,
     /** Broadcasts `event` to the dialog. */

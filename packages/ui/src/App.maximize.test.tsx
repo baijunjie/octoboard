@@ -3,16 +3,18 @@ import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { App } from "./App";
-import { stubWindow } from "./appTestSupport";
+import { pressMenuItem, stubWindow } from "./appTestSupport";
 import { PANE_INSET_MS } from "./layout/paneDockMotion";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "./components/announce/StatusAnnouncer";
 import { windowAttention } from "./components/announce/windowTestSupport";
 import { PanelHeader } from "./components/panel/PanelHeader";
 import { mountForTooltip } from "./components/hint/tooltipTestSupport";
+import { indexLine } from "./dialogs/memory/memoryState";
 import { workspaceOf, projectOf, sessionOf, snapshotState } from "./fixtures/builders";
+import { entryOf, placeScope } from "./fixtures/memoryBuilders";
 import { isolate } from "./i18n/isolate";
 import { PlatformProvider } from "./platform/react";
-import type { Project } from "./protocol";
+import type { ClientRequestBody, Event, Project } from "./protocol";
 import { DaemonProvider, type Daemon } from "./store";
 import { defaultDaemonReply, testDaemon } from "./test/testDaemon";
 import { ThemeProvider } from "./preferences/theme";
@@ -52,14 +54,14 @@ vi.mock("./terminal/TerminalController", () => ({
   },
 }));
 
-function mountApp() {
+function mountApp(respond?: (body: ClientRequestBody) => Event | undefined) {
   stubWindow();
   const workspace_ = workspaceOf("c-max", "Main");
   const project = projectOf("p-site", workspace_.id, "Website");
   const sessions = [sessionOf("s-site", workspace_.id, project.id, "Fix header", "idle"), sessionOf("s-workspace", workspace_.id, undefined, "Plan release", "idle"), sessionOf("s-old", workspace_.id, project.id, "Old work", "archived")];
   const daemon = testDaemon({
     state: snapshotState({ workspaces: [workspace_], projects: [project], sessions }),
-    request: vi.fn(async (body: Parameters<typeof defaultDaemonReply>[0]) => defaultDaemonReply(body)) as Daemon["request"],
+    request: vi.fn(async (body: ClientRequestBody) => respond?.(body) ?? defaultDaemonReply(body)) as Daemon["request"],
   });
   mountForTooltip(
     <PlatformProvider value={{ kind: "browser", host: BROWSER_HOST }}>
@@ -205,20 +207,6 @@ it("orders the top bar's panel toggles as the panels stack, Terminal above Files
 /** Whether the archive view is open, not just still on screen for its exit. */
 const archiveShown = () => document.querySelector(".archive-layer[data-state=open]") !== null;
 
-/** Presses a menu item of the open menu by its text; a submenu opens on ArrowRight. */
-async function pressMenuItem(label: string) {
-  const item = Array.from(document.querySelectorAll<HTMLElement>("[role=menuitem]")).find((element) => element.textContent === label);
-  expect(item, label).toBeDefined();
-  await act(async () => {
-    if (item!.hasAttribute("aria-haspopup")) {
-      item!.focus();
-      item!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-    } else {
-      item!.click();
-    }
-  });
-}
-
 it("restores the maximized Terminal panel when a project's archive view is opened, and keeps it for another session", async () => {
   mountApp();
   await maximizeTerminal();
@@ -231,6 +219,40 @@ it("restores the maximized Terminal panel when a project's archive view is opene
   expect(document.querySelector("[data-region=archive]")).not.toBeNull();
   expect(terminalCard()!.hasAttribute("data-panel-maximized")).toBe(false);
   expect(filesCard()).not.toBeNull();
+});
+
+it("reveals a memory's archived source when its project has a maximized Terminal panel", async () => {
+  const project = projectOf("p-site", "c-max", "Website");
+  const scope = placeScope(project.host_id, project.path);
+  const entry = entryOf("origin", { scope, creator_session_id: "s-old", summary: "Local database setup" });
+  const daemon = mountApp((body) => {
+    if (body.type === "list_memories") return { type: "memory_list", id: null, scope, memories: [indexLine(entry)] };
+    if (body.type === "read_memory") return { type: "memory_content", id: null, entry };
+    if (body.type === "read_session_history") return {
+      type: "session_history", id: null, session: body.session,
+      messages: [{ speaker: "user", text: "The database is on port 5433 here.", turn: 1 }],
+    };
+    return undefined;
+  });
+  act(() => daemon.store.setState((state) => ({ settings: { ...state.settings, memory_enabled: true } })));
+  await maximizeTerminal();
+  expect(terminalCard()?.hasAttribute("data-panel-maximized")).toBe(true);
+
+  await pressElement(byLabel(`Actions for project ${isolate("Website")}`));
+  await pressMenuItem("Memory");
+  const summary = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="dialog"] li button'))
+    .find((button) => button.textContent?.includes(entry.summary));
+  await pressElement(summary);
+  const source = document.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="View source session history"]');
+  expect(terminalCard()?.hasAttribute("data-panel-maximized")).toBe(true);
+  await pressElement(source);
+
+  const history = document.querySelector('[data-region="terminal"] [aria-label="Session history"]');
+  expect(history?.textContent).toContain("The database is on port 5433 here.");
+  expect(isCovered('[data-region="terminal"] [aria-label="Session history"]')).toBe(false);
+  expect(terminalCard()?.hasAttribute("data-panel-maximized")).toBe(false);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(daemon.request).toHaveBeenCalledWith({ type: "read_session_history", session: "s-old" });
 });
 
 it("restores the maximized Terminal panel when Back or Forward arrives at an archive view, and keeps it for any other view", async () => {

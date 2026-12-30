@@ -2508,6 +2508,7 @@ pub mod tests {
                 created_at: 0,
                 updated_at: 0,
                 updated_by: crate::protocol::MemoryWriter::User,
+                creator_session_id: None,
                 version: 1,
             })
             .collect();

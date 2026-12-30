@@ -1213,7 +1213,10 @@ notification names a task. Memory opens from the workspace and project menus.
   countdown with every 30 seconds) and run history (`TaskRunsSections`, a run's script outcome in `TaskScriptViews`).
 - **Memory** (`OctoboardClient/Memory/`, `OctoboardFeatures/Memory/`): `MemoryModel` follows one workspace's or project
   place's memory (`MemoryState` names whose and holds the rules of an entry), `MemoryScreen` lets the user read,
-  correct, delete and add entries. Agent memory preferences are modeled in `OctoboardClient/Settings/NativeMemory.swift`.
+  correct, delete and add entries. `MemoryDialogs` takes the current navigation binding for the source actions in the
+  row menu and `MemoryEntryScreen`. Both use `MemoryScreen.selectSource` and
+  `OctoboardFeatures/Sessions/SessionSelection.swift`. Agent memory preferences are modeled
+  in `OctoboardClient/Settings/NativeMemory.swift`.
 
 ## Skills, plugins and connectors
 

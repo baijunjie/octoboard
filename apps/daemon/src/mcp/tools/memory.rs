@@ -71,7 +71,7 @@ pub(in crate::mcp) fn save_memory(
         ),
     };
     let target = match (optional_string(arguments, "id"), version) {
-        (None, None) => MemoryTarget::Create,
+        (None, None) => MemoryTarget::CreateFromSession(session.id.clone()),
         (Some(id), Some(version)) => MemoryTarget::Update { id, version },
         (Some(id), None) => bail!(
             "the memory was not saved: an update of the entry `{id}` needs its current \
@@ -85,7 +85,7 @@ pub(in crate::mcp) fn save_memory(
     let writer = MemoryWriter::agent(session.agent);
     let id = match &target {
         MemoryTarget::Update { id, .. } => id.clone(),
-        MemoryTarget::Create => String::new(),
+        MemoryTarget::Create | MemoryTarget::CreateFromSession(_) => String::new(),
     };
     let saved = memory::save_and_announce(state, &scope, &target, draft, &writer)
         .map_err(|err| {

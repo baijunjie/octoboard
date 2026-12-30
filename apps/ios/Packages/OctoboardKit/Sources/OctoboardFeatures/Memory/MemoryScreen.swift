@@ -6,13 +6,21 @@ import SwiftUI
 /// Like the desktop window's `dialogs/memory/`, the list follows changes while it is open.
 public enum MemoryDialogs {
   @MainActor
-  public static func workspace(client: DeviceClient, workspace: ControlOutput.Workspace) -> SheetRoute {
-    SheetRoute(id: "memory") { MemoryScreen(client: client, target: .workspace(workspace.id), owner: workspace.id) }
+  public static func workspace(
+    client: DeviceClient, navigation: Binding<NavigationState>, workspace: ControlOutput.Workspace
+  ) -> SheetRoute {
+    SheetRoute(id: "memory") {
+      MemoryScreen(client: client, navigation: navigation, target: .workspace(workspace.id), owner: workspace.id)
+    }
   }
 
   @MainActor
-  public static func project(client: DeviceClient, project: ControlOutput.Project) -> SheetRoute {
-    SheetRoute(id: "memory") { MemoryScreen(client: client, target: MemoryTarget(project), owner: project.id) }
+  public static func project(client: DeviceClient, navigation: Binding<NavigationState>, project: ControlOutput.Project)
+    -> SheetRoute
+  {
+    SheetRoute(id: "memory") {
+      MemoryScreen(client: client, navigation: navigation, target: MemoryTarget(project), owner: project.id)
+    }
   }
 }
 
@@ -25,6 +33,7 @@ private enum MemoryRoute: Hashable {
 
 struct MemoryScreen: View {
   let client: DeviceClient
+  @Binding var navigation: NavigationState
   /// The workspace or project whose name the screen shows, as it is now.
   let owner: String
   @State private var model: MemoryModel
@@ -38,8 +47,9 @@ struct MemoryScreen: View {
   /// The entry being read before its screen opens.
   @State private var opening: String?
 
-  init(client: DeviceClient, target: MemoryTarget, owner: String) {
+  init(client: DeviceClient, navigation: Binding<NavigationState>, target: MemoryTarget, owner: String) {
     self.client = client
+    _navigation = navigation
     self.owner = owner
     _model = State(initialValue: MemoryModel(target: target))
   }
@@ -88,7 +98,8 @@ struct MemoryScreen: View {
         .navigationDestination(for: MemoryRoute.self) { route in
           switch route {
           case .entry(let id):
-            MemoryEntryScreen(client: client, model: model, id: id, onEdit: { path.append(.edit(id)) })
+            MemoryEntryScreen(
+              client: client, model: model, id: id, onEdit: { path.append(.edit(id)) }, onSelectSession: selectSource)
           case .edit(let id):
             MemoryFormScreen(client: client, model: model, editing: id)
           case .add:
@@ -144,56 +155,39 @@ struct MemoryScreen: View {
     List {
       Section {
         ForEach(model.memory.index, id: \.id) { line in
-          Button {
-            open(line.id, .entry(line.id))
-          } label: {
-            HStack {
-              MemoryRow(client: client, line: line, flagged: isWorkspace)
-              if opening == line.id {
-                Spacer(minLength: 8)
-                LoadingIndicator.inline()
-              }
-            }
-          }
-          .foregroundStyle(.primary)
-          .contextMenu {
+          HStack {
             Button {
               open(line.id, .entry(line.id))
             } label: {
-              Label(l.shared("memory.view"), lucide: .eye)
+              HStack {
+                MemoryRow(client: client, line: line, flagged: isWorkspace)
+                if opening == line.id {
+                  Spacer(minLength: 8)
+                  LoadingIndicator.inline()
+                }
+              }
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .contentShape(Rectangle())
             }
-            Button {
-              open(line.id, .edit(line.id))
+            .foregroundStyle(.primary)
+            Menu {
+              actions(line)
             } label: {
-              Label(l.shared("common.edit"), lucide: .pencil)
+              ListActionIcon.more
             }
-            Divider()
-            Button(role: .destructive) {
-              deleting = line
-            } label: {
-              Label(l.shared("common.delete"), lucide: .trash2)
-            }
-            .tint(.red)
-            .disabled(confirmed.isRunning(.deleteMemory(line.id)))
+            .buttonStyle(.borderless)
+            .accessibilityLabel(Text(verbatim: l.app("common.more")))
+            .accessibilityValue(Text(verbatim: line.summary))
           }
+          .contextMenu { actions(line) }
           .deleteSwipe(l.shared("common.delete"), available: !confirmed.isRunning(.deleteMemory(line.id))) {
             deleting = line
           }
-          .confirmationDialog(
-            l.shared("memory.delete.title"),
-            isPresented: $deleting.presentingQuestion(about: line, by: \.id),
-            titleVisibility: .visible, presenting: deleting
-          ) { line in
-            Button(l.shared("common.delete"), role: .destructive) {
-              deleting = nil
-              send(
-                .deleteMemory(line.id), model.target.delete(line.id), title: l.shared("memory.delete.failedTitle"))
-            }
-            Button(l.shared("common.cancel"), role: .cancel) { deleting = nil }
-          } message: { line in
-            Text(
-              verbatim: l.shared("memory.delete.subject", l.isolated(line.summary)) + "\n"
-                + l.shared(isWorkspace ? "memory.delete.message" : "memory.project.delete.message"))
+          .memoryDeletion(
+            presented: $deleting.presentingQuestion(about: line, by: \.id), summary: line.summary,
+            workspace: isWorkspace, localizer: l
+          ) {
+            send(.deleteMemory(line.id), model.target.delete(line.id), title: l.shared("memory.delete.failedTitle"))
           }
         }
       } header: {
@@ -208,6 +202,34 @@ struct MemoryScreen: View {
       }
     }
     .scrollEdgeFade()
+  }
+
+  private func selectSource(_ session: ControlOutput.Session) {
+    sheets?.dismiss()
+    SessionSelection.select(session, client: client, navigation: $navigation, localizer: l, resume: false)
+  }
+
+  @ViewBuilder private func actions(_ line: ControlOutput.MemoryIndexEntry) -> some View {
+    Button {
+      open(line.id, .edit(line.id))
+    } label: {
+      Label(l.shared("common.edit"), lucide: .pencil)
+    }
+    if let source = line.creatorSessionId, let session = client.store.sessions[source] {
+      Button {
+        selectSource(session)
+      } label: {
+        Label(l.shared(session.status == .archived ? "memory.sourceHistory" : "memory.openSource"), lucide: .clock)
+      }
+    }
+    Divider()
+    Button(role: .destructive) {
+      deleting = line
+    } label: {
+      Label(l.shared("common.delete"), lucide: .trash2)
+    }
+    .tint(.red)
+    .disabled(confirmed.isRunning(.deleteMemory(line.id)))
   }
 
   private func addEntry() {
@@ -246,6 +268,21 @@ struct MemoryScreen: View {
           failure = l.failure(error, title: title)
         }
       }
+    }
+  }
+}
+
+private extension View {
+  func memoryDeletion(
+    presented: Binding<Bool>, summary: String, workspace: Bool, localizer l: Localizer, confirm: @escaping () -> Void
+  ) -> some View {
+    self.confirmationDialog(l.shared("memory.delete.title"), isPresented: presented, titleVisibility: .visible) {
+      Button(l.shared("common.delete"), role: .destructive, action: confirm)
+      Button(l.shared("common.cancel"), role: .cancel) {}
+    } message: {
+      Text(
+        verbatim: l.shared("memory.delete.subject", l.isolated(summary)) + "\n"
+          + l.shared(workspace ? "memory.delete.message" : "memory.project.delete.message"))
     }
   }
 }
@@ -326,7 +363,25 @@ private struct MemoryEntryScreen: View {
   let model: MemoryModel
   let id: String
   var onEdit: () -> Void
+  var onSelectSession: (ControlOutput.Session) -> Void
   @Environment(\.localizer) private var l
+
+  @Environment(\.dismiss) private var dismiss
+  @State private var deleting = false
+  @State private var failure: DialogFailure?
+
+  private func deleteEntry() {
+    Task {
+      await ConfirmedActions.of(client).run(.deleteMemory(id)) {
+        do {
+          _ = try await client.request(model.target.delete(id))
+          dismiss()
+        } catch {
+          failure = l.failure(error, title: l.shared("memory.delete.failedTitle"))
+        }
+      }
+    }
+  }
 
   var body: some View {
     let entry = model.memory.contents[id]
@@ -337,7 +392,8 @@ private struct MemoryEntryScreen: View {
             BadgedTitle(
               title: entry.summary, badge: model.target.flagsLocal && entry.local ? l.shared("memory.local") : nil
             )
-            .fontWeight(.semibold)
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
             MemoryUpdatedText(client: client, updatedAt: entry.updatedAt, writer: entry.updatedBy)
               .font(.footnote)
               .foregroundStyle(.secondary)
@@ -346,12 +402,25 @@ private struct MemoryEntryScreen: View {
         Section(l.shared("memory.field.content")) {
           Text(verbatim: entry.content).textSelection(.enabled)
         }
+        Section {
+          if let source = entry.creatorSessionId, let session = client.store.sessions[source] {
+            Button(l.shared(session.status == .archived ? "memory.sourceHistory" : "memory.openSource")) {
+              onSelectSession(session)
+            }
+          }
+          Button(l.shared("common.delete"), role: .destructive) { deleting = true }
+            .disabled(ConfirmedActions.of(client).isRunning(.deleteMemory(id)))
+            .memoryDeletion(
+              presented: $deleting, summary: entry.summary, workspace: model.target.flagsLocal, localizer: l
+            ) { deleteEntry() }
+        }
       } else {
         Text(verbatim: l.shared("memory.entryDeleted")).foregroundStyle(.secondary)
       }
     }
     .scrollEdgeFade()
-    .navigationTitle(Text(verbatim: l.shared("memory.entry.viewTitle")))
+    .dialogFailure($failure)
+    .navigationTitle(Text(verbatim: entry == nil ? l.shared("memory.entry.viewTitle") : ""))
     .navigationBarTitleDisplayModeInline()
     .toolbar {
       ToolbarItem(placement: .primaryAction) {

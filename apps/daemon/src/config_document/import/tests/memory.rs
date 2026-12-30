@@ -75,7 +75,7 @@ async fn memory_travels_with_its_workspace_but_for_the_local_entries() {
         save_memory(
             &source.store,
             &workspace_scope(&exported_workspace.id),
-            &MemoryTarget::Create,
+            &MemoryTarget::CreateFromSession("original-hub".to_string()),
             MemoryDraft {
                 summary: format!("about {subject}"),
                 content: content.to_string(),
@@ -149,6 +149,7 @@ async fn memory_travels_with_its_workspace_but_for_the_local_entries() {
     for entry in &stored {
         assert!(!entry.local);
         assert_eq!(entry.updated_by, MemoryWriter::User);
+        assert_eq!(entry.creator_session_id, None);
         assert_eq!(entry.version, 1);
         assert!(entry.created_at >= before && entry.updated_at == entry.created_at);
     }

@@ -26,7 +26,7 @@ pub enum MemorySave {
 
 const MEMORY_COLUMNS: &str =
     "workspace_id, host_id, path, id, summary, content, local, created_at, \
-                              updated_at, updated_by, updated_by_agent, version";
+                              updated_at, updated_by, updated_by_agent, version, creator_session_id";
 
 /// The condition that picks one memory's rows, its three columns bound to `?1`, `?2` and `?3`.
 const IN_SCOPE: &str = "workspace_id = ?1 AND host_id = ?2 AND path = ?3";
@@ -137,7 +137,11 @@ impl Store {
             }
         }
         let id = match target {
-            MemoryTarget::Create => {
+            MemoryTarget::Create | MemoryTarget::CreateFromSession(_) => {
+                let creator = match target {
+                    MemoryTarget::CreateFromSession(id) => Some(id),
+                    _ => None,
+                };
                 let held: i64 = tx.query_row(
                     &format!("SELECT COUNT(*) FROM memories WHERE {IN_SCOPE}"),
                     params![workspace_id, host_id, path],
@@ -160,8 +164,8 @@ impl Store {
                 let local = !place && draft.local.unwrap_or(false);
                 tx.execute(
                     "INSERT INTO memories (workspace_id, host_id, path, id, summary, content, local,
-                         created_at, updated_at, updated_by, updated_by_agent, version)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10, 1)",
+                         created_at, updated_at, updated_by, updated_by_agent, version, creator_session_id)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9, ?10, 1, ?11)",
                     params![
                         workspace_id,
                         host_id,
@@ -173,6 +177,7 @@ impl Store {
                         now,
                         writer_kind,
                         writer_agent,
+                        creator,
                     ],
                 )?;
                 id
@@ -249,7 +254,7 @@ impl Store {
         let (workspace_id, host_id, path) = scope_columns(scope);
         let mut stmt = conn.prepare(&format!(
             "SELECT id, summary, local, created_at, updated_at, updated_by, updated_by_agent,
-                    version
+                    version, creator_session_id
              FROM memories WHERE {IN_SCOPE} {MEMORY_ORDER}"
         ))?;
         let rows = stmt
@@ -261,6 +266,7 @@ impl Store {
                     created_at: row.get(3)?,
                     updated_at: row.get(4)?,
                     updated_by: writer_from(row, 5)?,
+                    creator_session_id: row.get(8)?,
                     version: row.get(7)?,
                 })
             })?
@@ -422,6 +428,7 @@ fn read_memory(row: &Row<'_>) -> rusqlite::Result<MemoryEntry> {
         updated_at: row.get(8)?,
         updated_by,
         version: row.get(11)?,
+        creator_session_id: row.get(12)?,
     })
 }
 

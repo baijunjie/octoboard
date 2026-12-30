@@ -5,13 +5,15 @@ import { beforeEach, expect, it } from "vitest";
 import { partSelector } from "../../primitives";
 import { providerLabel } from "../../agents/providers";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
+import { sessionOf } from "../../fixtures/builders";
 import { translatorFor } from "../../i18n/catalog";
+import type { Event } from "../../protocol";
 import { fakeTimers, runPendingTimers } from "../../test/clock";
 import { buttons, click, inputLabelled, type } from "../../test/dom";
 import { daemonError } from "../../test/daemonError";
 import { TEST_PROVIDERS } from "../../test/testProviders";
 import { indexLine } from "./memoryState";
-import { deletedEvent, entryOf, renderMemory, savedEvent, settled } from "./memoryTestSupport";
+import { deletedEvent, entryOf, PROJECT, PROJECT_SCOPE, renderMemory, savedEvent, settled } from "./memoryTestSupport";
 
 /** Two providers the daemon serves, each with a name of its own, and how the window names one. */
 const named = TEST_PROVIDERS[0]!;
@@ -22,6 +24,10 @@ beforeEach(() => fakeTimers());
 
 const text = () => document.body.textContent ?? "";
 const button = (label: string) => buttons().find((candidate) => candidate.textContent === label);
+const topDialog = () => Array.from(document.querySelectorAll('[role="dialog"]')).at(-1);
+const footerButtons = () => Array.from(topDialog()?.querySelector(partSelector.dialogFooter)?.querySelectorAll<HTMLButtonElement>("button") ?? []);
+const footerLabels = () => footerButtons().map((item) => item.textContent);
+const menuItems = () => Array.from(document.querySelectorAll('[role="menuitem"]'));
 // The relative times keep a ticker armed, so the clock is advanced one round of pending timers at a time, never run out.
 const settle = async () => {
   await settled();
@@ -31,7 +37,7 @@ const settle = async () => {
 const row = (summary: string) =>
   Array.from(document.querySelectorAll("li")).find((item) => Array.from(item.querySelectorAll("span")).some((span) => span.textContent === summary))!;
 const rowPress = (summary: string) => row(summary).querySelector<HTMLButtonElement>("button")!;
-async function chooseFromMenu(summary: string, item: string) {
+async function openMenu(summary: string) {
   const trigger = row(summary).querySelector<HTMLButtonElement>('button[aria-label^="Actions for entry"]')!;
   await act(async () => {
     trigger.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse", button: 0 }));
@@ -39,7 +45,12 @@ async function chooseFromMenu(summary: string, item: string) {
     trigger.click();
   });
   runPendingTimers();
-  await click(Array.from(document.querySelectorAll('[role="menuitem"]')).find((candidate) => candidate.textContent?.startsWith(item)));
+}
+async function chooseFromMenu(summary: string, item: string) {
+  await openMenu(summary);
+  const action = menuItems().find((candidate) => candidate.textContent?.startsWith(item));
+  expect(action, item).toBeDefined();
+  await click(action);
   runPendingTimers();
 }
 
@@ -92,6 +103,79 @@ it("shows an entry's content on pressing its row, reading it from the daemon", a
   expect(document.querySelector("pre")?.textContent).toBe("Line one\nLine two");
 });
 
+it.each([{}, { creator_session_id: "deleted-session" }])("offers only editing and deleting in the menu without an available source", async (source) => {
+  renderMemory({ entries: [entryOf("a", source)] });
+  await settle();
+  await openMenu("About a");
+  expect(menuItems().map((item) => item.textContent)).toEqual(["Edit", "Delete"]);
+});
+
+const sourceCases = [
+  { kind: "workspace", status: "idle", label: "Open source session" },
+  { kind: "project", status: "archived", label: "View source session history" },
+] as const;
+
+it.each(sourceCases.flatMap((sample) => [
+  { ...sample, route: "details" },
+  { ...sample, route: "menu" },
+]))("selects the $status source session from $kind memory $route", async ({ kind, status, label, route }) => {
+  const project = kind === "project" ? PROJECT : undefined;
+  const creator = sessionOf("creator", "c-1", project?.id, "Memory origin", status);
+  const { request, sent, onClose, onSelectSession } = renderMemory({
+    target: project ? { kind: "project", project } : undefined,
+    entries: [entryOf("a", {
+      ...(project ? { scope: PROJECT_SCOPE } : {}),
+      creator_session_id: creator.id,
+      updated_by: { kind: "user" },
+      version: 2,
+    })],
+    state: { sessions: new Map([[creator.id, creator]]) },
+  });
+  await settle();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(onSelectSession).not.toHaveBeenCalled();
+  if (route === "menu") {
+    await openMenu("About a");
+    const actions = menuItems();
+    expect(actions.map((item) => item.textContent)).toEqual(["Edit", label, "Delete"]);
+    await click(actions.find((item) => item.textContent === label));
+    expect(request).not.toHaveBeenCalledWith(expect.objectContaining({ type: "read_memory" }));
+    expect(document.querySelector("pre")).toBeNull();
+  } else {
+    await click(rowPress("About a"));
+    await settle();
+    const detail = topDialog()!;
+    const source = detail.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    const updated = Array.from(detail.querySelectorAll("p")).find((item) => item.textContent?.startsWith("Updated "));
+    expect(footerLabels()).toEqual(["Delete", "Edit"]);
+    expect(source).not.toBeNull();
+    expect(source.textContent).toBe("");
+    expect(source.querySelector("svg")).not.toBeNull();
+    expect(updated?.parentElement).toBe(source.parentElement);
+    expect(updated!.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await click(source);
+  }
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(onSelectSession).toHaveBeenCalledExactlyOnceWith(creator);
+  expect(sent()).toEqual([]);
+});
+
+it.each([undefined, "deleted-session"])("omits the source action when the source is %s", async (creatorSessionId) => {
+  const { sent, onSelectSession } = renderMemory({
+    entries: [entryOf("a", creatorSessionId ? { creator_session_id: creatorSessionId } : {})],
+  });
+  await settle();
+  await click(rowPress("About a"));
+  await settle();
+  expect(document.querySelector("pre")?.textContent).toBe("Content of a");
+  expect(footerLabels()).toEqual(["Delete", "Edit"]);
+  for (const { label } of sourceCases) {
+    expect(topDialog()?.querySelector(`button[aria-label="${label}"]`)).toBeNull();
+  }
+  expect(onSelectSession).not.toHaveBeenCalled();
+  expect(sent()).toEqual([]);
+});
+
 it("counts the entries at the start of the footer, before its buttons", async () => {
   renderMemory({ entries: [entryOf("a")] });
   await settle();
@@ -132,14 +216,14 @@ it("shows an entry's summary in full with its machine-only tag, then when it was
   await settle();
   await click(rowPress(summary));
   await settle();
-  const view = Array.from(document.querySelectorAll('[role="dialog"]')).at(-1)!;
-  const inView = (predicate: (element: Element) => boolean) => Array.from(view.querySelectorAll("p, span, pre")).find(predicate)!;
-  const shown = inView((element) => element.textContent === summary);
-  const tag = inView((element) => element.textContent === "This machine only");
-  const updated = inView((element) => element.tagName === "P" && /^Updated /.test(element.textContent ?? ""));
+  const view = topDialog()!;
+  const heading = view.querySelector("h2")!;
+  expect(heading.textContent).toContain(summary);
+  expect(heading.textContent).toContain("This machine only");
+  const updated = Array.from(view.querySelectorAll("p")).find((element) => /^Updated /.test(element.textContent ?? ""))!;
   const content = view.querySelector("pre")!;
   const before = (first: Element, second: Element) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
-  expect([before(shown, tag), before(tag, updated), before(updated, content)]).toEqual([true, true, true]);
+  expect([before(heading, updated), before(updated, content)]).toEqual([true, true]);
   // The content takes the direction of its own text, as the summary does.
   expect(content.getAttribute("dir")).toBe("auto");
 });
@@ -313,6 +397,41 @@ it("deletes one entry after a confirmation", async () => {
   expect(sent()).toEqual([{ type: "delete_memory", workspace: "c-1", memory: "a" }]);
 });
 
+it("keeps an entry open after canceling its deletion and returns to the list after the confirmed deletion succeeds", async () => {
+  let acknowledge!: (reply: Event) => void;
+  const { sent, broadcast, onClose } = renderMemory({
+    entries: [entryOf("a"), entryOf("b")],
+    respond: (body) => body.type === "delete_memory" ? new Promise<Event>((resolve) => { acknowledge = resolve; }) : undefined,
+  });
+  await settle();
+  await click(rowPress("About a"));
+  await settle();
+  await click(button("Delete"));
+  await settle();
+  expect(text()).toContain("will be deleted from the memory.");
+  expect(sent()).toEqual([]);
+
+  await click(button("Cancel"));
+  await settle();
+  expect(text()).not.toContain("will be deleted from the memory.");
+  expect(document.querySelector("pre")?.textContent).toBe("Content of a");
+  expect(sent()).toEqual([]);
+
+  await click(button("Delete"));
+  await settle();
+  await click(buttons().filter((candidate) => candidate.textContent === "Delete").at(-1));
+  expect(sent()).toEqual([{ type: "delete_memory", workspace: "c-1", memory: "a" }]);
+  expect(document.querySelector("pre")?.textContent).toBe("Content of a");
+
+  broadcast(deletedEvent(["a"]));
+  await act(async () => acknowledge({ type: "ack", id: null }));
+  await settle();
+  expect(document.querySelector("pre")).toBeNull();
+  expect(text()).not.toContain("About a");
+  expect(row("About b")).toBeDefined();
+  expect(onClose).not.toHaveBeenCalled();
+});
+
 it("deletes every entry only once the word is typed", async () => {
   const { sent } = renderMemory({ entries: [entryOf("a")] });
   await settle();
@@ -378,19 +497,21 @@ it("keeps a change a hub session broadcast while the listing was out, though the
   expect(text()).toContain("Saved meanwhile");
 });
 
-it("leaves Edit unavailable on an entry that was deleted while it is open", async () => {
+it("offers only closing an entry that was deleted while it was open", async () => {
   const { broadcast } = renderMemory({ entries: [entryOf("a")] });
   await settle();
   await click(rowPress("About a"));
   await settle();
-  // A button with a reason for being unavailable carries the reason in its text.
-  const edit = () => buttons().find((candidate) => candidate.textContent?.endsWith("Edit"))!;
-  expect(edit().getAttribute("aria-disabled")).not.toBe("true");
+  expect(footerLabels()).toEqual(["Delete", "Edit"]);
   broadcast(deletedEvent(["a"]));
-  expect(edit().getAttribute("aria-disabled")).toBe("true");
-  expect(edit().textContent).toContain("This entry was deleted while it was open.");
-  await click(edit());
-  expect(document.querySelector("textarea")).toBeNull();
+  expect(topDialog()?.textContent).toContain("This entry was deleted while it was open.");
+  expect(footerLabels()).toEqual(["Close"]);
+  expect(button("Edit")).toBeUndefined();
+  expect(button("Delete")).toBeUndefined();
+  await click(footerButtons()[0]);
+  await settle();
+  expect(text()).toContain("No memory yet");
+  expect(text()).not.toContain("This entry was deleted while it was open.");
 });
 
 it("still edits an entry in a memory that holds 200", async () => {

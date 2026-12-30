@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it } from "vitest";
 
+import { partSelector } from "../../primitives";
+
 import { buttons, click, inputLabelled, type } from "../../test/dom";
 import { fakeTimers, runPendingTimers } from "../../test/clock";
 import { deletedEvent, entryOf, PROJECT, PROJECT_SCOPE, savedEvent } from "../../fixtures/memoryBuilders";
@@ -88,7 +90,10 @@ it("asks what project sessions should remember when editing an existing entry", 
   await settle();
   await click(document.querySelector<HTMLButtonElement>("li button")!);
   await settle();
-  await click(button("Edit"));
+  const footer = Array.from(document.querySelectorAll(partSelector.dialogFooter)).at(-1);
+  const edit = Array.from(footer?.querySelectorAll<HTMLButtonElement>("button") ?? []).find((item) => item.textContent === "Edit");
+  expect(edit).toBeDefined();
+  await click(edit);
   await settle();
   expect(document.querySelector("textarea")?.placeholder).toBe("Write what you want project sessions to remember");
 });

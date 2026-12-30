@@ -247,6 +247,7 @@ describe("the dialog Settings opens", () => {
             dialog={dialog}
             onClose={() => setDialog(undefined)}
             onSessionOpened={() => {}}
+            onSelectSession={() => {}}
             onSwitchAccounts={() => {}}
             onChangeSessionModel={() => {}}
             onResumeSession={async () => {}}

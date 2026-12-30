@@ -19,7 +19,7 @@ use rusqlite::Connection;
 /// result with a fresh one. A version is released once a `desktop-v*` tag is on a commit that carries
 /// it; prerelease tags count. The number is also stated in docs/product/files-octoboard-owns.md's
 /// "The database's schema version" section.
-pub(super) const SCHEMA_VERSION: i64 = 16;
+pub(super) const SCHEMA_VERSION: i64 = 17;
 
 /// The `application_id` of an Octoboard database, "OCTB" in ASCII, written into the file's header
 /// when it is created, so that a SQLite file of another program is told apart from one of ours.
@@ -889,6 +889,8 @@ CREATE INDEX extension_rules_console_id ON extension_rules (console_id);
     ),
     // 15 to 16: user-issued credentials for the external MCP listener.
     external_mcp_tables!(),
+    // 16 to 17: the session that created a memory entry.
+    "ALTER TABLE memories ADD COLUMN creator_session_id TEXT;",
 ];
 
 /// Every table, index and trigger of the current schema.
@@ -1125,6 +1127,7 @@ CREATE TABLE memories (
     updated_by         TEXT NOT NULL CHECK (updated_by IN ('user', 'agent')),
     updated_by_agent   TEXT,
     version            INTEGER NOT NULL,
+    creator_session_id TEXT,
     PRIMARY KEY (workspace_id, host_id, path, id)
 );
 -- Every id a memory has given an entry, kept after the entry is deleted, so that no later entry of
@@ -1773,6 +1776,7 @@ mod tests {
         include_str!("schema/v13.sql"),
         include_str!("schema/v14.sql"),
         include_str!("schema/v15.sql"),
+        include_str!("schema/v16.sql"),
     ];
 
     fn past_database(path: &Path, version: usize) -> Connection {
@@ -1851,6 +1855,35 @@ mod tests {
             drop(Store::open(&path).unwrap_or_else(|e| panic!("v{version}: {e:#}")));
             assert_eq!(master(&path), master(&fresh), "v{version}");
         }
+    }
+
+    #[test]
+    fn migrating_v16_preserves_old_memory_without_a_creator_session() {
+        use crate::protocol::MemoryScope;
+
+        let path = temp_db("v16-to-memory-source");
+        past_database(&path, 16)
+            .execute(
+                "INSERT INTO memories (workspace_id, id, summary, content, local, created_at,
+                     updated_at, updated_by, updated_by_agent, version)
+                 VALUES ('workspace-1', 'oldentry', 'Kept summary', 'Kept content', 1, 10, 20, 'agent', 'codex', 2)",
+                [],
+            )
+            .unwrap();
+        let store = Store::open(&path).unwrap();
+        let scope = MemoryScope::Workspace {
+            workspace_id: "workspace-1".to_string(),
+        };
+        let entry = store
+            .get_memory(&scope, "oldentry")
+            .unwrap()
+            .expect("legacy entry");
+        assert_eq!(
+            (entry.summary.as_str(), entry.content.as_str()),
+            ("Kept summary", "Kept content"),
+        );
+        assert_eq!((entry.local, entry.version), (true, 2));
+        assert_eq!(entry.creator_session_id, None);
     }
 
     #[test]

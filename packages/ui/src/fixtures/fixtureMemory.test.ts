@@ -24,14 +24,21 @@ const savedEntry = (event: MemoryChangeEvent | undefined) => (event as Extract<M
 const orphanBroadcasts = (heard: MemoryChangeEvent[]) => heard.filter((event) => event.type === "orphaned_memory_list");
 
 describe("the fixture daemon's workspace memory", () => {
-  it("lists the entries without their content and scope, the most recently updated first, and reads one in full", async () => {
-    const { daemon } = daemonOf({ entries: [entryOf("old00000", { updated_at: 1_000 }), entryOf("new00000", { updated_at: 5_000, local: true })] });
+  it("lists the entries most recently updated first and reads full entry details on request", async () => {
+    const { daemon } = daemonOf({
+      entries: [
+        entryOf("old00000", { updated_at: 1_000 }),
+        entryOf("new00000", { updated_at: 5_000, local: true, creator_session_id: "creator" }),
+      ],
+    });
     const listing = await daemon.request({ type: "list_memories", workspace: "c-1" });
     expect(listing.scope).toEqual(WORKSPACE_SCOPE);
     expect(listing.memories.map((line) => line.id)).toEqual(["new00000", "old00000"]);
-    expect(listing.memories[0]).toMatchObject({ local: true });
+    expect(listing.memories[0]).toMatchObject({ local: true, creator_session_id: "creator" });
+    expect(listing.memories[1]).not.toHaveProperty("creator_session_id");
     expect(listing.memories[0]).not.toHaveProperty("content");
     expect(listing.memories[0]).not.toHaveProperty("scope");
+    expect((await daemon.request({ type: "read_memory", workspace: "c-1", memory: "new00000" })).entry.creator_session_id).toBe("creator");
     expect((await daemon.request({ type: "read_memory", workspace: "c-1", memory: "old00000" })).entry.content).toBe("Content of old00000");
     await expect(daemon.request({ type: "read_memory", workspace: "c-1", memory: "none0000" })).rejects.toMatchObject({ code: "unknown_memory", params: { memory: "none0000" } });
     await expect(daemon.request({ type: "list_memories", workspace: "missing" })).rejects.toMatchObject({ code: "unknown_workspace" });
@@ -47,17 +54,20 @@ describe("the fixture daemon's workspace memory", () => {
   });
 
   it("creates an entry as the user under an id it assigns, announcing it, and updates one at its version", async () => {
-    const { daemon, heard } = daemonOf({ entries: [entryOf("kept0000", { version: 3 })] });
+    const { daemon, heard } = daemonOf({ entries: [entryOf("kept0000", { version: 3, creator_session_id: "creator" })] });
     expect(await daemon.request(save())).toEqual({ type: "ack", id: null });
     expect(savedEntry(heard[0])).toMatchObject({ scope: WORKSPACE_SCOPE, summary: "About it", local: false, version: 1, updated_by: { kind: "user" } });
     const created = savedEntry(heard[0]);
     expect(created.id).toMatch(/^[a-z0-9]{8}$/);
+    expect(created).not.toHaveProperty("creator_session_id");
     // The same summary is no clash: entries are told apart by id.
     await daemon.request(save());
     expect(savedEntry(heard[1]).id).not.toBe(created.id);
     await daemon.request(save({ memory: "kept0000", version: 3 }, "Changed"));
-    expect(savedEntry(heard[2])).toMatchObject({ id: "kept0000", summary: "Changed", version: 4, created_at: 1_000 });
-    expect((await daemon.request({ type: "list_memories", workspace: "c-1" })).memories.find((line) => line.id === "kept0000")?.version).toBe(4);
+    expect(savedEntry(heard[2])).toMatchObject({
+      id: "kept0000", summary: "Changed", version: 4, created_at: 1_000, creator_session_id: "creator",
+    });
+    expect((await daemon.request({ type: "list_memories", workspace: "c-1" })).memories.find((line) => line.id === "kept0000")).toMatchObject({ version: 4, creator_session_id: "creator" });
     expect(heard).toHaveLength(3);
   });
 

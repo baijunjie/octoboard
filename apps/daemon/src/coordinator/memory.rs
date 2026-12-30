@@ -115,7 +115,7 @@ pub fn save_memory(
             id: id.trim().to_string(),
             version: *version,
         },
-        MemoryTarget::Create => MemoryTarget::Create,
+        MemoryTarget::Create | MemoryTarget::CreateFromSession(_) => target.clone(),
     };
     let saved = store.save_memory(
         scope,
@@ -365,7 +365,7 @@ pub(super) mod requests {
         };
         let id = match &target {
             MemoryTarget::Update { id, .. } => Some(id.clone()),
-            MemoryTarget::Create => None,
+            MemoryTarget::Create | MemoryTarget::CreateFromSession(_) => None,
         };
         save_and_announce(state, scope, &target, draft, &MemoryWriter::User)?
             .map_err(|refusal| coded_refusal(refusal, id.as_deref()))?;
@@ -633,6 +633,7 @@ mod tests {
                 .is_none());
             let entry = saved_entry(&mut events);
             assert_eq!(entry.updated_by, MemoryWriter::User);
+            assert_eq!(entry.creator_session_id, None);
             assert_eq!(entry.version, 1);
             assert_eq!(entry.content, "first");
             let id = entry.id;

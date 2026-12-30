@@ -1554,7 +1554,9 @@ them is `docs/README.md`, "Coding conventions".
 - A provider's reading of its prompts to the user (permission prompts, ask-the-user questions), and the keys that answer them: an `InteractionReader` in `src/adapter/<id>/interaction.rs`, returned by `AgentProvider::interactions` and enabled by the descriptor's `Capabilities::interactions`; the publishing, the answer's checks and the key pressing in `src/session/interaction/` never branch on the agent. Likewise images in a message and slash commands: the descriptor's `message_images` and `slash_commands`, with the box and completion readings in the provider's `ScreenReader`; the writing is `src/session/composer.rs`.
 - A change to what Octoboard's memory holds or how an entry is checked: `src/coordinator/memory.rs` (the rules and the
   operations every caller shares), its rows in `src/store/memory.rs` and its wire types in `src/protocol/memory.rs`; the
-  sessions' tools are `src/mcp/tools/memory.rs` over the catalogue's `memory.rs`, and the text a session is told is
+  sessions' tools are `src/mcp/tools/memory.rs` over the catalogue's `memory.rs`. The save tool takes the creator
+  session from the caller and passes it with the create target. The optional creator is in both `MemoryEntry`
+  and `MemoryIndexEntry` for the clients' detail and list actions. The text a session is told is in
   `src/session_tools/workspace_instructions.rs`, `role.rs` and `memory_index.rs`.
 - A change to the extension library or to what a launch is given of it: the files and records are `src/extensions/` and
   `src/store/extensions.rs`, the requests `src/coordinator/extensions.rs` (marketplaces in `extensions/marketplaces.rs`, reading a source in `extensions/source.rs`, importing skills out of one in `extensions/skills.rs`) and

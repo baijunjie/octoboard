@@ -5145,6 +5145,10 @@ export type MemoryEntry = {
   updated_at: number,
   updated_by: MemoryWriter,
   /**
+   * The session that created this entry, if recorded. The session may since have been deleted.
+   */
+  creator_session_id?: string,
+  /**
    * Starts at 1 and is raised by every update.
    */
   version: number,
@@ -5169,6 +5173,10 @@ export type MemoryIndexEntry = {
    */
   updated_at: number,
   updated_by: MemoryWriter,
+  /**
+   * The session that created this entry, if recorded. The session may since have been deleted.
+   */
+  creator_session_id?: string,
   /**
    * The entry's current version, as in [`MemoryEntry::version`].
    */

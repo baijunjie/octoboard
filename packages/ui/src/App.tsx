@@ -314,6 +314,17 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
   // Only the page the panel shows while on screen is seen (`ReportPanel.tsx`): the rest stay counted on its toggle.
   const reportShown = !pageShown && panelsOnScreen.includes("report");
 
+  // The target workspace and owner can have a different maximized panel. Reveal the
+  // conversation only after selection has brought that layout onto the screen.
+  const memorySourcePending = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!memorySourcePending.current || pageShown || dialogRequest) return;
+    const source = memorySourcePending.current;
+    memorySourcePending.current = undefined;
+    if (selectedSessionId !== source) return;
+    revealArchive();
+    if (panes.sidebarOpen) panes.closeSidebar();
+  });
   // A session chosen with a page shown (`openSessionFromElsewhere`), and the terminal a quote brings back (`uncoverTerminal`, once
   // its leave of the page has run), are given the focus once the page is gone: `focusTerminal` would otherwise find it
   // still mounted.
@@ -1180,6 +1191,10 @@ export function App({ startupScreen }: { startupScreen?: React.ReactNode } = {})
         <RequestedDialog
           dialog={dialogRequest}
           onClose={() => closeDialog(dialogRequest)}
+          onSelectSession={(session) => leavePage(() => {
+            memorySourcePending.current = session.id;
+            selectSession(session, { resume: false });
+          })}
           onSessionOpened={showOpenedSession}
           onSwitchAccounts={switchAccounts}
           onChangeSessionModel={changeSessionModel}

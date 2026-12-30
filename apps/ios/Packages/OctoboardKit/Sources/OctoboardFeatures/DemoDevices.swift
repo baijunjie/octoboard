@@ -768,8 +768,10 @@
         }
       case "addProject": return ProjectDialogs.add(client: client, workspace: "c-octo")
       case "editProject": return project.map { ProjectDialogs.edit(client: client, project: $0) }
-      case "workspaceMemory": return workspace.map { MemoryDialogs.workspace(client: client, workspace: $0) }
-      case "projectMemory": return project.map { MemoryDialogs.project(client: client, project: $0) }
+      case "workspaceMemory":
+        return workspace.map { MemoryDialogs.workspace(client: client, navigation: navigation, workspace: $0) }
+      case "projectMemory":
+        return project.map { MemoryDialogs.project(client: client, navigation: navigation, project: $0) }
       case "processes":
         return ActivityDialogs.processes(
           client: client, navigation: navigation, counts: nil)

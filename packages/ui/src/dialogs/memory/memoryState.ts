@@ -23,6 +23,7 @@ export function indexLine(entry: MemoryEntry): MemoryIndexEntry {
     created_at: entry.created_at,
     updated_at: entry.updated_at,
     updated_by: entry.updated_by,
+    ...(entry.creator_session_id ? { creator_session_id: entry.creator_session_id } : {}),
     version: entry.version,
   };
 }

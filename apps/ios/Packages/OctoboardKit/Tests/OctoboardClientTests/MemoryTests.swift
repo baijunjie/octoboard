@@ -37,6 +37,34 @@ private func line(_ id: String, version: Int = 1, updatedAt: Int = 1) throws -> 
 }
 
 struct HeldMemoryTests {
+  @Test func theIndexDecodesAndKeepsTheCreatingSessionAcrossAnEdit() throws {
+    let creator = "original-session"
+    var sourceLine = indexLine("a", version: 1)
+    sourceLine["creator_session_id"] = creator
+    guard
+      case .memoryList(let listed) = try event([
+        "type": "memory_list", "scope": workspaceScope,
+        "memories": [sourceLine, indexLine("legacy", version: 1)],
+      ])
+    else { throw CancellationError() }
+    let held = HeldMemory(index: listed.memories)
+    #expect(held.index.first { $0.id == "a" }?.creatorSessionId == creator)
+    let legacy = try #require(held.index.first { $0.id == "legacy" })
+    #expect(legacy.creatorSessionId == nil)
+    #expect(held.contents.isEmpty)
+    #expect(try entry("legacy").creatorSessionId == nil)
+
+    var fields = entryFields("a", version: 2)
+    fields["creator_session_id"] = creator
+    guard case .memorySaved(let saved) = try event(["type": "memory_saved", "entry": fields]) else {
+      throw CancellationError()
+    }
+    let memory = held.saving(saved.entry)
+    #expect(memory.index.first { $0.id == "a" }?.creatorSessionId == creator)
+    #expect(memory.index.first { $0.id == "a" }?.version == 2)
+    #expect(memory.contents["a"]?.creatorSessionId == creator)
+  }
+
   @Test func aSaveKeepsTheIndexMostRecentFirst() throws {
     var memory = HeldMemory()
     memory = memory.saving(try entry("a", updatedAt: 1)).saving(try entry("b", updatedAt: 3))

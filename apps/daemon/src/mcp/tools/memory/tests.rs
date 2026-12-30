@@ -284,8 +284,29 @@ async fn a_hub_sessions_change_is_told_to_every_client() {
     };
     assert_eq!(json!(saved.id), id);
     assert_eq!(saved.content, "x");
+    assert_eq!(saved.creator_session_id.as_deref(), Some("a"));
     let agent = state.store.require_session("a").unwrap().agent;
     assert_eq!(saved.updated_by, MemoryWriter::agent(agent));
+    ok(&state, "b", "save_memory", update(&id, 1, "y")).await;
+    let Event::MemorySaved { entry: edited } = events.try_recv().unwrap() else {
+        panic!("an edit is announced");
+    };
+    assert_eq!(edited.creator_session_id.as_deref(), Some("a"));
+    assert_eq!(json!(edited.updated_by), written_by(&state, "b"));
+    assert_eq!(
+        state
+            .store
+            .get_memory(&saved.scope, &saved.id)
+            .unwrap()
+            .unwrap()
+            .creator_session_id
+            .as_deref(),
+        Some("a"),
+    );
+    let index = state.store.memory_index(&saved.scope).unwrap();
+    assert_eq!(index[0].id, saved.id);
+    assert_eq!(index[0].creator_session_id.as_deref(), Some("a"));
+    assert_eq!(index[0].version, 2);
     ok(&state, "b", "delete_memory", json!({ "id": id })).await;
     assert!(matches!(
         events.try_recv().unwrap(),
@@ -377,11 +398,16 @@ fn project_at_the_same_place(state: &std::sync::Arc<crate::state::AppState>) {
 async fn project_sessions_share_their_places_memory() {
     let (state, _dir) = memory_state("memory-place");
     project_at_the_same_place(&state);
+    let mut events = state.subscribe();
     let mut args = entry("The test database runs on port 5433 here", "x");
     args["local"] = json!(true);
     let saved = ok(&state, "loose", "save_memory", args).await;
     let id = saved["id"].clone();
     assert!(saved.get("local").is_none(), "{saved}");
+    let crate::protocol::Event::MemorySaved { entry: created } = events.try_recv().unwrap() else {
+        panic!("a project save is announced");
+    };
+    assert_eq!(created.creator_session_id.as_deref(), Some("loose"));
 
     for caller in ["of-a", "there"] {
         let listed = ok(&state, caller, "list_memories", json!({})).await;
@@ -413,6 +439,14 @@ async fn project_sessions_share_their_places_memory() {
 
     let updated = ok(&state, "of-a", "save_memory", update(&id, 1, "y")).await;
     assert_eq!(updated["version"], 2);
+    let crate::protocol::Event::MemorySaved { entry: edited } = events.try_recv().unwrap() else {
+        panic!("a project edit is announced");
+    };
+    assert_eq!(edited.creator_session_id.as_deref(), Some("loose"));
+    let index = state.store.memory_index(&edited.scope).unwrap();
+    assert_eq!(index[0].id, created.id);
+    assert_eq!(index[0].creator_session_id.as_deref(), Some("loose"));
+    assert_eq!(index[0].version, 2);
     ok(&state, "there", "delete_memory", json!({ "id": id })).await;
     refused(&state, "loose", "read_memory", json!({ "id": id })).await;
 }
@@ -426,6 +460,13 @@ fn each_kind_is_offered_the_memory_tools_worded_for_it() {
     for worker in [false, true] {
         let tool = tool_by_name(SessionKind::Project, worker, "save_memory").unwrap();
         assert!(tool.description.contains("this project's memory"));
+        assert!(tool
+            .description
+            .contains("the user explicitly asks you to remember it"));
+        assert!(tool
+            .description
+            .contains("facts that depend on this machine"));
+        assert!(tool.description.contains("Put reusable fixes"));
         assert!((tool.schema)()["properties"].get("local").is_none());
         for name in ["list_memories", "read_memory", "delete_memory"] {
             let tool = tool_by_name(SessionKind::Project, worker, name).unwrap();

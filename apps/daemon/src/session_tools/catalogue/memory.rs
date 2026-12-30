@@ -110,7 +110,10 @@ pub(super) const WORKSPACE_DELETE_MEMORY: ToolDef = ToolDef {
 pub(super) const PROJECT_SAVE_MEMORY: ToolDef = ToolDef {
     name: "save_memory",
     description: "Save an entry in this project's memory, shared by all project sessions at \
-                  the same directory on the same host across workspaces, agents and accounts. Without \
+                  the same directory on the same host across workspaces, agents and accounts. Unless \
+                  the user explicitly asks you to remember it, save only facts that depend on this \
+                  machine, such as a local path or tool installation. Put reusable fixes, device \
+                  behaviour and project conventions in project documentation. Without \
                   `id` and `version` it creates an entry, which Octoboard gives an id. With both, \
                   it replaces the summary and content of the entry `id`; a `version` other than \
                   the entry's current one is refused, and the error carries the current entry, so \

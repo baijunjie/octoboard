@@ -48,7 +48,7 @@ function mount(
     showNotice: vi.fn(),
   });
   const content = <DaemonProvider value={daemon}>
-    <RequestedDialog dialog={dialog} onClose={callbacks.onClose ?? (() => {})} onSessionOpened={() => {}} onResumeSession={async () => {}} onSwitchAccounts={callbacks.onSwitchAccounts ?? (() => {})} onChangeSessionModel={() => {}} />
+    <RequestedDialog dialog={dialog} onClose={callbacks.onClose ?? (() => {})} onSessionOpened={() => {}} onSelectSession={() => {}} onResumeSession={async () => {}} onSwitchAccounts={callbacks.onSwitchAccounts ?? (() => {})} onChangeSessionModel={() => {}} />
   </DaemonProvider>;
   const container = mountForTooltip(callbacks.strict ? <StrictMode>{content}</StrictMode> : content);
   return { container, daemon };
@@ -1684,7 +1684,7 @@ it.each([
       throw new CodedError("Merging the upstream into this branch causes conflicts, so the merge was cancelled and nothing changed: src/a.ts", "pull_merge_conflict", { detail: "src/a.ts" });
     }) as never,
   });
-  const showing = (dialog: DialogRequest) => <RequestedDialog dialog={dialog} onClose={() => {}} onSessionOpened={() => {}} onResumeSession={async () => {}} onSwitchAccounts={() => {}} onChangeSessionModel={() => {}} />;
+  const showing = (dialog: DialogRequest) => <RequestedDialog dialog={dialog} onClose={() => {}} onSessionOpened={() => {}} onSelectSession={() => {}} onResumeSession={async () => {}} onSwitchAccounts={() => {}} onChangeSessionModel={() => {}} />;
   const host = mountHost(showing({ kind: "pull-merge-project-branch", project, ahead: 2, behind: 3 }), { daemon });
   await act(async () => document.querySelector('[role="alertdialog"] form')!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   const failed = [...document.querySelectorAll('[role="alertdialog"] button')].map((button) => button.textContent);

@@ -82,9 +82,15 @@ project's stored path. Every project at the same place shares it, whichever work
 project and adding it again at the same path finds the same memory. Places are told apart by the stored path's text, so
 the same folder reached through another spelling of its path (a symbolic link, say) is another place.
 
-Users choose what they want project sessions to remember. They can add entries themselves or ask a session to save
-them. Only when saving on its own initiative does a session limit entries to facts specific to this project on this
-machine. Project memory has no local flag and is always excluded from configuration exports.
+Project memory stays scoped to the project's host and path. It has no local flag and is always excluded from
+configuration exports.
+
+Users can add entries themselves or explicitly ask a project session to remember something, even when it applies on
+other machines. For saves on the session's own initiative, its launch instructions and the memory tool's description
+limit it to facts specific to the project on this machine, such as a local path or tool installation. If the same
+checkout on another machine would have the same behaviour, the session should follow the project's conventions for
+recording it in the project documentation. This includes reusable fixes and device behaviour, even when verified on
+a local device. This is guidance to the agent. The daemon does not classify the content of an entry.
 
 A project memory outlives its projects. Removing a project keeps it unless the user asks for it to go too (see "The
 project's memory" in `docs/product/removing-projects.md`), and what no project is at any more is "left behind" (see
@@ -99,8 +105,12 @@ project's memory" in `docs/product/removing-projects.md`), and what no project i
 | content | The entry's body, in Markdown. Not blank, at most 16,384 bytes of UTF-8; stored as written. |
 | local | A workspace entry's only: whether it holds only on this machine. A new entry is not local unless it says so, and an update that leaves it out keeps the entry's value. Given for a project memory's entry, it is ignored, not refused. |
 | created, updated | When it was created and last updated. |
-| updated by | Who wrote it last: **an agent**, through a session's memory tools, recorded with that session's agent (Claude Code, Codex, ...), or **the user** (the window). Neither the session nor the account is recorded. The memory index given to sessions does not carry it. |
+| updated by | Who wrote it last: **an agent**, through a session's memory tools, recorded with that session's agent (Claude Code, Codex, ...), or **the user** (the window). This identifies neither the editing session nor its account. The index given to sessions at launch omits the writer. |
+| source session | For an entry created with `save_memory` by a hub or project session, the id of that session. When known, it appears as `creator_session_id` in both the index and the full entry sent to clients. Entries created in a window, imported from a configuration or saved before the source was recorded have no source session. Editing an entry never sets or changes its source. |
 | version | 1 when created, raised by every update. |
+
+The index a session receives at launch, the replies to its memory tools and configuration exports all omit the
+source session id. Deleting the session leaves its memory entry intact.
 
 Entries have no type. A memory holds **at most 200 entries**; a new entry past that is refused. Everywhere entries are
 listed — the tools, the index, the dialog, a configuration export — they come most recently updated first.
@@ -214,14 +224,17 @@ on. It opens the memory dialog over that workspace's memory, titled **Workspace 
 titled **Project memory**.
 
 Above the list, a short introduction uses the workspace or project's current name. Hub sessions read the index
-when they start. All sessions in the project share its memory.
+when they start. The project introduction explains that all project sessions share the memory on the project's host
+and that a configuration export excludes it.
 
 - **The list**: one row an entry, most recently updated first. Its summary is on one line, faded where it is clipped,
   with the whole of it in a tooltip then; after it, for a local workspace entry, a **This machine only** tag that never wraps
   or shrinks. Under the summary, when and by whom it was last updated: "Updated 5 minutes ago by Codex", naming the
   agent as the app names it elsewhere ("… by an agent" for an agent the app does not know), or "… by you", and
-  "Updated just now …" within its first minute, kept current as time passes. Pressing a row opens the entry;
-  the row's action menu has **View**, **Edit** and **Delete**.
+  "Updated just now …" within its first minute, kept current as time passes. Pressing a row opens the entry.
+  The row's menu offers **Edit**, the option to open the source session when available, and **Delete**. In the
+  desktop app and browser, the menu button is vertically centred. Hovering or pressing highlights the entire row,
+  including the button. The row stays highlighted while its menu, entry or deletion confirmation is open.
 - **While it loads** it says so; **a failure to load** is shown in its place with the means to try again.
 - **With no entry**, the empty panel shows **No memory yet** and one sentence naming the workspace or project. It describes
   saving information for future hub sessions or saving what the user wants project sessions to remember.
@@ -231,10 +244,19 @@ when they start. All sessions in the project share its memory.
 
 On iOS, the empty state occupies the screen below the navigation bar. **Add entry** opens the same form as the action
 in the top menu. When there are entries, the native list shows the introduction in its header and the count in its
-footer.
+footer. The menu button at the end of each row and a long press on the row offer the same actions. Swiping the
+row also offers **Delete**.
 
-**Viewing an entry** shows its summary with its tag, the updated line and its content as plain text, scrolling where it
-is long, with **Close** and **Edit**.
+**Viewing an entry** uses the full summary as the title, with the local tag immediately after the last words where
+applicable. Below it are the updated line and the content as plain text. In the desktop app and browser a long title
+can scroll independently of the content. A history button at the end of the updated line opens the source session
+when available. The footer offers **Delete** and **Edit**. On iOS, **Edit** is in the navigation bar. The source
+session action, when available, and **Delete** appear below the content.
+
+**Opening the source session** is available from the row menu and the entry view only while the recorded session
+still exists. It closes the memory dialog or iOS sheet and selects that session in its workspace. An archived
+session opens in the same read-only history as selecting it from the archive list, with the option to reopen it.
+A live session opens in its conversation view. Selecting an interrupted session this way leaves it interrupted.
 
 **Adding or editing an entry** asks for a one-sentence **Summary**. A note explains that sessions use it to decide
 whether to read the full entry. **Content** asks what the user wants hub or project sessions to remember. Its note
@@ -250,8 +272,9 @@ technology is told which fields the user had edited were replaced, as in "A form
 (`memory_changed`) opens an error alert naming the entry and saying nothing was saved, and the form shows the entry as it
 now stands, to be checked and saved again.
 
-**Deleting** asks for confirmation naming the entry by its summary and saying sessions will no longer see it. **Delete
-all** asks for confirmation that its Delete all button keeps disabled until the word for "delete" in the current
+**Deleting** asks for confirmation naming the entry by its summary and saying sessions will no longer see it.
+When deleting from the entry view, cancelling keeps that view open and a successful deletion returns to the list.
+**Delete all** asks for confirmation that its Delete all button keeps disabled until the word for "delete" in the current
 language is typed, as deleting a workspace does, saying that every entry of the workspace's or project's memory will be
 deleted and that this cannot be undone.
 

@@ -14,6 +14,18 @@ it("keeps the index most recently updated first as entries are saved, and holds 
   expect(memory.index[0]).toEqual(indexLine(entryOf("a", { updated_at: 5, version: 2, content: "new" })));
 });
 
+it("retains the creating session in the index after a broadcast edit", () => {
+  const creator = "original-session";
+  const original = entryOf("a", { creator_session_id: creator });
+  const held = withListing(EMPTY_MEMORY, [indexLine(original)], []);
+  expect(held.index[0]?.creator_session_id).toBe(creator);
+  expect(held.contents.get("a")).toBeUndefined();
+
+  const updated = withChange(held, savedEvent(entryOf("a", { creator_session_id: creator, version: 2, updated_by: { kind: "user" } })));
+  expect(updated.index[0]).toMatchObject({ creator_session_id: creator, version: 2 });
+  expect(updated.contents.get("a")?.creator_session_id).toBe(creator);
+});
+
 it("drops deleted entries and their content", () => {
   const memory = withDeleted(withSaved(withSaved(EMPTY_MEMORY, entryOf("a")), entryOf("b")), ["a"]);
   expect(ids(memory)).toEqual(["b"]);

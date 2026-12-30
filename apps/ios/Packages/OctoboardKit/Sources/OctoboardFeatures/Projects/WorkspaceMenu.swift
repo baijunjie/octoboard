@@ -65,6 +65,8 @@ struct WorkspaceMenu: View {
   private func edit() {
     sheets?.present(WorkspaceDialogs.edit(client: client, workspace: workspace, navigation: $navigation))
   }
-  private func openMemory() { sheets?.present(MemoryDialogs.workspace(client: client, workspace: workspace)) }
+  private func openMemory() {
+    sheets?.present(MemoryDialogs.workspace(client: client, navigation: $navigation, workspace: workspace))
+  }
   private func askToDelete() { deleting = workspace }
 }

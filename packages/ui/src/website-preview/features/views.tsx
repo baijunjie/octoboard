@@ -96,7 +96,7 @@ export function FeatureView({ feature }: { feature: string }): React.ReactElemen
       break;
     case "sharedMemory":
       content = <ul className="feature-surface preview-list memory-view">{memories.map((line) => (
-        <MemoryRow key={line.id} line={line} flagged={false} onView={noop} onEdit={noop} onDelete={noop} />
+        <MemoryRow key={line.id} line={line} flagged={false} onView={noop} onSelectSession={noop} onEdit={noop} onDelete={noop} />
       ))}</ul>;
       break;
     case "sessionIntervention":

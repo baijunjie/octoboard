@@ -17,6 +17,7 @@ import { LoadingState } from "../../components/panel/LoadingState";
 import { InlineReference } from "../../i18n/InlineReference";
 import { Message, useT } from "../../i18n/react";
 import { isolate } from "../../i18n/isolate";
+import type { Session } from "../../protocol";
 import { Button } from "../../primitives";
 import { useDaemon, useDaemonStore } from "../../store";
 import { MemoryFormDialog } from "./MemoryFormDialog";
@@ -32,7 +33,7 @@ type Open =
   | { kind: "edit"; id: string }
   | { kind: "add" }
   /** `summary` is what the confirmation names the entry by, taken when it was asked for. */
-  | { kind: "delete"; id: string; summary: string }
+  | { kind: "delete"; id: string; summary: string; fromView?: boolean }
   | { kind: "deleteAll" };
 
 /** The words the dialog says that differ between a workspace's memory and a project's. */
@@ -59,7 +60,7 @@ const COPY = {
  * at the same location. The list follows
  * the changes made while the dialog is open, and an entry's view or form opens over it. The dialog reads only the
  * daemon, so a window on a remote daemon has it too. */
-export function MemoryDialog({ target, onClose }: { target: MemoryTarget; onClose: () => void }): React.ReactElement {
+export function MemoryDialog({ target, onSelectSession, onClose }: { target: MemoryTarget; onSelectSession: (session: Session) => void; onClose: () => void }): React.ReactElement {
   const t = useT();
   const { request } = useDaemon();
   const copy = COPY[target.kind];
@@ -132,6 +133,11 @@ export function MemoryDialog({ target, onClose }: { target: MemoryTarget; onClos
   }, [memory.index, open]);
   // Delete all turns unavailable as the last entry goes, which can happen while it holds focus.
   useFocusLeavingWhenDisabled(deleteAllRef, memory.index.length === 0, addRef, () => dialogAround(addRef));
+  const openSource = (session: Session) => {
+    onClose();
+    onSelectSession(session);
+  };
+
   // The entries are read before their dialog opens, so the dialog has its content from the first frame.
   const openEntry = (id: string, next: Open) => {
     read(id).then(
@@ -197,12 +203,14 @@ export function MemoryDialog({ target, onClose }: { target: MemoryTarget; onClos
                 {handoffFrom(`[data-memory-entry="${line.id}"]`)}
                 <MemoryRow
                   line={line}
+                  selected={(open?.kind === "view" || open?.kind === "delete") && open.id === line.id}
                   actionsRef={(button) => {
                     if (button) triggers.current.set(line.id, button);
                     else triggers.current.delete(line.id);
                   }}
                   onFocus={() => (focusedEntry.current = line.id)}
                   flagged={target.kind === "workspace"}
+                  onSelectSession={openSource}
                   onView={() => openEntry(line.id, { kind: "view", id: line.id, editing: false })}
                   onEdit={() => openEntry(line.id, { kind: "edit", id: line.id })}
                   onDelete={() => {
@@ -217,12 +225,17 @@ export function MemoryDialog({ target, onClose }: { target: MemoryTarget; onClos
           </ul>
         )}
       </Dialog>
-      {open?.kind === "view" && (
+      {(open?.kind === "view" || (open?.kind === "delete" && open.fromView)) && (
         <MemoryViewDialog
           id={open.id}
+          onSelectSession={openSource}
+          onDelete={(summary) => {
+            focusedEntry.current = open.id;
+            setOpen({ kind: "delete", id: open.id, summary, fromView: true });
+          }}
           memory={memory}
           flagged={target.kind === "workspace"}
-          onEdit={() => setOpen({ ...open, editing: true })}
+          onEdit={() => setOpen({ kind: "view", id: open.id, editing: true })}
           onClose={() => setOpen(undefined)}
         />
       )}
@@ -244,7 +257,7 @@ export function MemoryDialog({ target, onClose }: { target: MemoryTarget; onClos
           message={t(copy.deleteMessage)}
           confirmLabel={t("common.delete")}
           destructive
-          onCancel={() => setOpen(undefined)}
+          onCancel={() => setOpen(open.fromView ? { kind: "view", id: open.id, editing: false } : undefined)}
           onConfirm={async () => {
             await request({ type: "delete_memory", ...targetRequest(target), memory: open.id });
             setOpen(undefined);

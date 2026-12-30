@@ -1,6 +1,6 @@
 import { workspaceOf, minutesAgo, sessionOf, snapshotState } from "../../fixtures/builders";
 import { DEFAULT_SETTINGS } from "../../store/defaultSettings";
-import type { Ui } from "../../fixtures/interact";
+import { describing, type Ui } from "../../fixtures/interact";
 import type { FixtureError } from "../../fixtures/sampleFiles";
 import { byAgent, deletedEvent, entryOf, savedEvent } from "../../fixtures/memoryBuilders";
 import type { MemoryEntry } from "../../protocol";
@@ -9,11 +9,16 @@ import type { Scenario } from "../scenario";
 const GROUP = "Workspaces";
 
 const workspace_ = workspaceOf("c-1", "Main");
-// A hub session, so the workspace has one; the entries name no session, only the user or the agent whose session
-// wrote them.
 const hub = sessionOf("s-hub", workspace_.id, undefined, "Fix search", "idle");
+const creator = sessionOf("s-release", workspace_.id, undefined, "Prepare the release", "archived", {
+  started_at: minutesAgo(720),
+  ended_at: minutesAgo(120),
+});
 // Memory is shown only while its setting is on.
 const state = snapshotState({ workspaces: [workspace_], projects: [], sessions: [hub], settings: { ...DEFAULT_SETTINGS, memory_enabled: true } });
+const releaseState = snapshotState({
+  workspaces: [workspace_], projects: [], sessions: [hub, creator], settings: { ...DEFAULT_SETTINGS, memory_enabled: true },
+});
 
 /** An entry of the workspace's memory with the id `id`, updated `minutes` minutes before the page loaded, by the user unless
  * `extra` says otherwise. */
@@ -42,6 +47,7 @@ const longRelease = entry("r7k2m9qa", 70, {
   summary: "Before any release, follow the user's checklist in order: verify in the release worktree, read the changelog aloud, wait for a go-ahead, and tag from main only; never publish without asking.",
   local: true,
   content: CHECKLIST,
+  creator_session_id: creator.id,
   updated_by: byAgent("claude"),
 });
 
@@ -104,7 +110,15 @@ const fromRowMenu = (summary: string, item: (ui: Ui) => string) => [
   (ui: Ui) => ui.press(ui.t("memory.row.actions", { summary })),
   (ui: Ui) => ui.pressMenuItem(item(ui)),
 ];
-const viewEntry = (summary: string) => fromRowMenu(summary, (ui) => ui.t("memory.view"));
+const viewEntry = (summary: string) => (ui: Ui) =>
+  ui.press(describing(summary, (name) => name.startsWith(summary)));
+const viewRelease = [...openMemory, viewEntry(longRelease.summary)];
+const releaseHistory = {
+  [creator.id]: [
+    { speaker: "user", text: "Remember the release checklist for this machine. Work from the release worktree, read the changelog aloud and wait for my go-ahead before tagging from main.", turn: 1 },
+    { speaker: "agent", text: "I saved the release checklist in this workspace's memory.", turn: 1 },
+  ],
+} satisfies Scenario["sessionHistory"];
 const editEntry = (summary: string) => fromRowMenu(summary, (ui) => ui.t("common.edit"));
 
 export const workspaceMemoryScenarios: Scenario[] = [
@@ -122,10 +136,21 @@ export const workspaceMemoryScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "Workspace memory with entries",
-    description: "A quiet count at the start of the footer, level with the buttons at its end, counts the entries against the limit (7 of 200 entries). Entries are listed most recently updated first. Each row is its summary on one line, which fades where it is clipped (the long one at the third place), then a \"This machine only\" tag where the entry is marked so (the long one and the staging one), then when and by whom it was updated: by you, or by the agent whose session saved it, named (Codex, Claude Code, Grok Build), or by an agent where its agent is not one the app knows (the second from the end). The last two entries share a summary, which is not unique.",
+    description: "A quiet count at the start of the footer, level with the buttons at its end, counts the entries against the limit (7 of 200 entries). Entries are listed most recently updated first. Hover or press a row to see its full-width highlight. Each row is its summary on one line, which fades where it is clipped (the long one at the third place), then a \"This machine only\" tag where the entry is marked so (the long one and the staging one), then when and by whom it was updated: by you, or by the agent whose session saved it, named (Codex, Claude Code, Grok Build), or by an agent where its agent is not one the app knows (the second from the end). The last two entries share a summary, which is not unique.",
     state,
     memory: { entries: mixedEntries },
     steps: openMemory,
+  },
+  {
+    id: "workspace-memory-entry-menu",
+    group: GROUP,
+    category: "normal",
+    title: "Actions for a memory entry",
+    description: "The entry's menu offers Edit first, followed by View source session history and Delete. Press the row itself to read the entry.",
+    state: releaseState,
+    memory: { entries: mixedEntries },
+    sessionHistory: releaseHistory,
+    steps: [...openMemory, (ui) => ui.press(ui.t("memory.row.actions", { summary: longRelease.summary }))],
   },
   {
     id: "workspace-memory-list-plain",
@@ -162,10 +187,23 @@ export const workspaceMemoryScenarios: Scenario[] = [
     group: GROUP,
     category: "normal",
     title: "A memory entry in full",
-    description: "The entry's summary in full, however long (choose a narrow width to see it wrap over several lines beside its \"This machine only\" tag, which this entry carries), then when and by whom it was last updated, then its Markdown content as written, in a block that scrolls when it is long. Close and Edit are in the footer.",
-    state,
+    description: "The full summary is the title. At a narrow width the summary wraps and the This machine only tag follows its last words. The history icon at the end of the last-update line opens the source session. Hover the icon for its label. The footer offers Delete and Edit.",
+    state: releaseState,
     memory: { entries: mixedEntries },
-    steps: [...openMemory, ...viewEntry(longRelease.summary)],
+    sessionHistory: releaseHistory,
+    steps: viewRelease,
+  },
+  {
+    id: "workspace-memory-source-history",
+    group: GROUP,
+    category: "normal",
+    title: "The conversation that created a memory entry",
+    description: "The memory dialogs dismiss and the main pane shows the archived source session's title and recorded conversation, with the same Reopen action as a selection from the archive.",
+    state: releaseState,
+    preferences: { panelStacks: { report: { open: [], shares: {} } } },
+    memory: { entries: mixedEntries },
+    sessionHistory: releaseHistory,
+    steps: [...viewRelease, (ui) => ui.press(ui.t("memory.sourceHistory"))],
   },
   {
     id: "workspace-memory-edit",
@@ -196,6 +234,16 @@ export const workspaceMemoryScenarios: Scenario[] = [
     state,
     memory: { entries: mixedEntries },
     steps: [...openMemory, ...fromRowMenu(checklist.summary, (ui) => ui.t("common.delete"))],
+  },
+  {
+    id: "workspace-memory-view-delete",
+    group: GROUP,
+    category: "normal",
+    title: "Delete an entry from its detail",
+    description: "Delete in the detail footer opens a confirmation naming the entry. Cancel returns to the detail.",
+    state: releaseState,
+    memory: { entries: mixedEntries },
+    steps: [...viewRelease, (ui) => ui.press(ui.t("common.delete"))],
   },
   {
     id: "workspace-memory-delete-all",
@@ -260,7 +308,7 @@ export const workspaceMemoryScenarios: Scenario[] = [
     memory: { entries: mixedEntries },
     steps: [
       ...openMemory,
-      ...viewEntry(checklist.summary),
+      viewEntry(checklist.summary),
       (ui) => ui.daemonEvents(deletedEvent([checklist.id])),
     ],
   },

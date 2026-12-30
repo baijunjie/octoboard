@@ -2306,6 +2306,7 @@ fn crowded_session(native: bool) -> (crate::adapter::tests::SpecFixture, Vec<Mem
             created_at: 0,
             updated_at: 0,
             updated_by: crate::protocol::MemoryWriter::User,
+            creator_session_id: None,
             version: 1,
         })
         .collect();

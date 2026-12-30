@@ -11763,6 +11763,10 @@
         "updated_by": {
           "$ref": "#/$defs/MemoryWriter"
         },
+        "creator_session_id": {
+          "type": "string",
+          "description": "The session that created this entry, if recorded. The session may since have been deleted."
+        },
         "version": {
           "type": "integer",
           "format": "int64",
@@ -11807,6 +11811,10 @@
         },
         "updated_by": {
           "$ref": "#/$defs/MemoryWriter"
+        },
+        "creator_session_id": {
+          "type": "string",
+          "description": "The session that created this entry, if recorded. The session may since have been deleted."
         },
         "version": {
           "type": "integer",

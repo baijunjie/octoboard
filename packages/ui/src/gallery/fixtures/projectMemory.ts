@@ -33,7 +33,7 @@ export const projectMemoryScenarios: Scenario[] = [
     group: "Projects",
     category: "normal",
     title: "Project memory with entries",
-    description: "The project's own memory, opened from the project row's menu: the introduction says all project sessions share this memory. Rows have no tag and show when and by whom each was updated: by the agent whose session saved it, named (Codex, Claude Code), or by you. Workspace memory has the same list with its \"This machine only\" tag on marked entries.",
+    description: "The introduction explains that project sessions share this memory on the same host and that configuration exports exclude it. Rows have no tag and show when and by whom each was updated: by the agent whose session saved it, named (Codex, Claude Code), or by you. Workspace memory has the same list with its \"This machine only\" tag on marked entries.",
     state,
     memory: { entries },
     steps: openProjectMemory,

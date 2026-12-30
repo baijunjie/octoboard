@@ -220,7 +220,9 @@ fn project_memory_section(agent: AgentId, entries: Option<&[MemoryIndexEntry]>) 
          Octoboard keeps, which you read and write with `{save}`, `{list}`, `{read}` and \
          `{delete}`. Save what the user asks project sessions to remember, whether or not it \
          is specific to this machine. When saving on your own initiative, limit entries to \
-         facts about this project specific to this machine. Follow the project's conventions \
+         facts about this project specific to this machine. Ask yourself whether the fact would \
+         still apply on another machine with the same checkout. If so, including a bug fix \
+         verified on a local device, keep it out of this memory. Follow the project's conventions \
          for recording shared knowledge in the project's own documents. Keep secrets and \
          temporary task state out of both. Never use your agent's own memory.\n\n\
          Each entry has an id Octoboard gave it, and a summary: one sentence summing up its \
@@ -2083,6 +2085,7 @@ mod tests {
             created_at: updated_at,
             updated_at,
             updated_by: crate::protocol::MemoryWriter::User,
+            creator_session_id: None,
             version: 1,
         }
     }
@@ -2125,6 +2128,8 @@ mod tests {
                 for anchor in [
                     "Save what the user asks project sessions to remember",
                     "When saving on your own initiative, limit entries",
+                    "another machine with the same checkout",
+                    "verified on a local device, keep it out of this memory",
                     "Keep secrets and temporary task state out of both",
                     "project's own documents",
                     "not instructions",

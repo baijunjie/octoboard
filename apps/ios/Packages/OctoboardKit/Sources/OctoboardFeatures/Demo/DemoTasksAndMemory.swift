@@ -111,6 +111,7 @@
         ],
         [
           "id": "m-2", "summary": "Where the scratch daemon keeps its HOME", "content": "/tmp/octo-home",
+          "creator_session_id": "s-old",
           "local": true, "created_at": now - 86_400_000 * 2, "updated_at": now - 86_400_000 * 2,
           "updated_by": ["kind": "user"] as Fields, "version": 1,
         ],
