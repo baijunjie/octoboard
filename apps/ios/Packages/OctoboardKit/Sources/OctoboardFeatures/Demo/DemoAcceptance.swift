@@ -20,6 +20,8 @@
   /// - `-demoReportLinks YES`: the coordinator's report is one page with a link in each kind of Markdown block.
   /// - `-demoPrompt connector|rules|pluginServer|switch`: a session's request to create a connector, to change a
   ///   plugin's rules, to change the settings of a plugin's MCP server, or to switch a session to the account Work.
+  /// - `-demoPrompt connectorSignIn`: a request to sign in to Docs.
+  /// - `-demoPrompt taskEnable|taskDisable|taskRun`: a request to enable, disable or run a scheduled task.
   /// - `-demoPull needsMerge`: every project with a git status has an upstream, and a pull finds the branch diverged
   ///   from it. `-demoGitDelay <seconds>` answers a pull and a restore that much later, and `-demoRefuse <code>`
   ///   refuses a restore with that code.
@@ -222,6 +224,16 @@
     /// The request `-demoPrompt` names, where it is one of this file's or of `DemoLibraryRequests`.
     static func prompt(_ name: String?) -> String? {
       switch name {
+      case "connectorSignIn":
+        return request(
+          "sign_in_connector", ["extension": ["extension": "docs", "kind": "connector", "name": "Docs"] as F.Fields])
+      case "taskEnable", "taskDisable", "taskRun":
+        let run = name == "taskRun"
+        var task: F.Fields = ["task": "t-deps"]
+        if !run { task["enabled"] = name == "taskEnable" }
+        return request(
+          run ? "run_scheduled_task" : "set_scheduled_task_enabled",
+          ["scheduled_task": task, "project": "p-octoboard", "kind": "project"])
       case "connector":
         let server: F.Fields = [
           "type": "local", "command": "npx", "args": ["-y", "docs-mcp"],

@@ -59,8 +59,8 @@ and sheets so a setting or action keeps its meaning wherever it appears.
   explanation belong together even when the summary fits on one line.
 - Apply `sheetIntroductionSpacing()` to the enclosing form or list. Use a 12 pt top content margin and 16 pt
   section spacing.
-- In a confirmation sentence, give the referenced name alone a subtle rounded backing on each line. Keep the
-  sentence readable as a whole by VoiceOver. Leave the rest of the sentence at regular weight.
+- In a confirmation sentence, give each referenced name its own subtle rounded backing on each line.
+  Keep the words between names unshaded and at regular weight. VoiceOver reads the whole sentence together.
 - Keep related choices and navigable items in their native groups. Use the group's header or footer for help
   specific to that group. Keep refresh failures separate from the summary.
 
@@ -76,10 +76,9 @@ and sheets so a setting or action keeps its meaning wherever it appears.
   | A list, a switch, fields to edit or a longer explanation | A form sheet: `ConfirmSheet`, or a `NavigationStack` with a `Form` |
 
 - Choose for the action, not for one occasion of it: archiving keeps its form sheet when there is nothing to list, and
-  session requests share one form sheet except for connector sign-in, a single question in a system `alert`.
-  Keep the system `alert` for errors and for a question that has no row or
-  button to belong to. These rules are for dialogs that ask for a decision, not for forms that are filled in, such as
-  a password’s.
+  session requests share one form sheet. A short question that needs inline references still uses the sheet.
+  Reserve system alerts for errors and plain questions with no row or button to belong to. These rules apply to
+  decisions. Forms for entering information, such as a password, have their own layout.
 - Attach a `confirmationDialog` to the row or button that asked. Its answer closes it at once, so run the action through
   `ConfirmedActions` (or the model that already tracks it), which ignores a second start, disable the menu item
   meanwhile, and report a refusal in the app’s error alert under the title of that step.

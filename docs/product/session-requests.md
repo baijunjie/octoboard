@@ -416,9 +416,10 @@ of an owner's handoff" in `docs/product/handing-off-sessions.md`, what a schedul
 confirmation of a task change" in `docs/product/scheduled-tasks.md`, and what a skill and plugin change's says is in
 "The confirmation of a change" in `docs/product/skill-and-plugin-tools.md`.
 
-On iOS, a `sign_in_connector` request appears in a centered system alert. The user can refuse or approve immediately.
-Approval opens the sign-in page in the in-app browser. Other session requests use a sheet with buttons in its
-navigation bar. To fit the available space, buttons that reopen, resume, switch or hand off a session, add or remove
+On iOS, all session requests use a sheet with buttons in its navigation bar. For connector sign-in and requests to
+enable, disable or run a scheduled task, the question highlights each name separately. VoiceOver reads the question
+as one sentence. Approving `sign_in_connector` opens the sign-in page in the in-app browser. To fit the available
+space, buttons that reopen, resume, switch or hand off a session, add or remove
 a marketplace, or change automatic updates show the verb alone, and VoiceOver reads the whole name. The sheet's
 buttons cannot be used for half a second after the sheet appears, after the next request replaces the one answered,
 or after the app returns from the background, so a tap meant for what was there before answers nothing. Any request

@@ -187,6 +187,29 @@ final class DemoAcceptanceUITests: UITestCase {
   // MARK: Requests and accounts
 
   @MainActor
+  func testTaskRequestSheets() {
+    let task = "定时任务 \(isolated("Dependency updates"))"
+    for (name, title, confirm, subject) in [
+      ("taskEnable", "启用定时任务？", "启用任务", task),
+      ("taskDisable", "停用定时任务？", "停用任务", task),
+      ("taskRun", "运行定时任务？", "立即运行", task),
+      ("connectorSignIn", "在浏览器中授权", "授权", isolated("Docs")),
+    ] {
+      launch([
+        "-demoDevice", "0", "-demoPrompt", name, "-demoLanguage", "zh-CN",
+        "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+      ])
+      let bar = app.navigationBars[title].waitOrFail()
+      element(containing: subject).waitOrFail()
+      bar.buttons[confirm].waitOrFail()
+      keepScreenshot(name)
+      tapSheetAction("拒绝", in: title)
+      bar.waitGone()
+      app.terminate()
+    }
+  }
+
+  @MainActor
   func testExtensionRequestsReadTheirSentenceLabelsAndValues() {
     launch(["-demoDevice", "0", "-demoPrompt", "connector"])
     element(containing: "asks to create the connector \(isolated("docs"))").waitOrFail()

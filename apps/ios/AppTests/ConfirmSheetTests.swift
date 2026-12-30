@@ -42,6 +42,27 @@ import UIKit
     #expect(picture.ink.maxX < CGFloat(picture.width) - advance * CGFloat(suffix.count) / 2)
   }
 
+  @Test func distinctNamesLeaveTheWordsBetweenThemUnpainted() throws {
+    let localizer = Localizer(language: "en")
+    let prefix = "Run "
+    let first = "Deploy"
+    let between = " after the completion of "
+    let second = "Review"
+    let picture = try backing(of: prefix + localizer.isolated(first) + between + localizer.isolated(second) + ".")
+    let visible = prefix + first + between + second + "."
+    let ruler = String(repeating: "M", count: visible.count)
+    let advance = CGFloat(try backing(of: ruler).width) / CGFloat(ruler.count)
+    func painted(at character: Int) -> Bool {
+      let x = (CGFloat(character) * advance).rounded(.down)
+      let column = CGRect(x: x, y: 0, width: 1, height: CGFloat(picture.height))
+      return picture.count(in: column, where: { $0 != picture[0, 0] }) > 0
+    }
+
+    #expect(painted(at: prefix.count + first.count / 2))
+    #expect(!painted(at: prefix.count + first.count + between.count / 2))
+    #expect(painted(at: prefix.count + first.count + between.count + second.count / 2))
+  }
+
   @Test func aLongNameKeepsItsBackingAcrossLines() throws {
     let name = Localizer(language: "en").isolated("Prepare the local preview before reopening the session")
     let picture = try backing(of: "The session \(name) will be archived.", width: 165)

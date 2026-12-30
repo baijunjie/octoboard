@@ -104,17 +104,13 @@ struct ConfirmationOption: View {
   }
 }
 
-/// Named subjects wrap one name in the localizer's directional isolate. Keep the outer pair around the
-/// entire name even when the name itself contains directional marks.
+/// The localizer isolates each name. Nested directional marks belong to the enclosing reference.
 struct ConfirmationSubject: View {
   let text: String
 
   var body: some View {
-    if let start = text.firstIndex(of: "\u{2068}"), let end = text.lastIndex(of: "\u{2069}"), start < end {
-      let before = Text(verbatim: String(text[..<start]))
-      let name = Text(verbatim: String(text[start...end])).fontWeight(.medium).customAttribute(Reference())
-      let after = Text(verbatim: String(text[text.index(after: end)...]))
-      Text("\(before)\(name)\(after)")
+    if let subject {
+      subject
         .lineSpacing(5)
         .textRenderer(ReferenceRenderer())
         .accessibilityLabel(Text(verbatim: text))
@@ -123,17 +119,45 @@ struct ConfirmationSubject: View {
     }
   }
 
-  private struct Reference: TextAttribute {}
+  private var subject: Text? {
+    var result = Text(verbatim: "")
+    var cursor = text.startIndex
+    var start = cursor
+    var depth = 0
+    var number = 0
+    for index in text.indices {
+      switch text[index] {
+      case "\u{2068}", "\u{2066}", "\u{2067}":
+        if depth == 0 { start = index }
+        depth += 1
+      case "\u{2069}" where depth > 0:
+        depth -= 1
+        guard depth == 0 else { continue }
+        let before = Text(verbatim: String(text[cursor..<start]))
+        let name = Text(verbatim: String(text[start...index])).fontWeight(.medium)
+          .customAttribute(Reference(number: number))
+        result = Text("\(result)\(before)\(name)")
+        cursor = text.index(after: index)
+        number += 1
+      default: break
+      }
+    }
+    guard number > 0 else { return nil }
+    return Text("\(result)\(Text(verbatim: String(text[cursor...])))")
+  }
+
+  private struct Reference: TextAttribute { let number: Int }
 
   private struct ReferenceRenderer: TextRenderer {
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
       for line in layout {
-        var bounds = CGRect.null
-        for run in line where run[Reference.self] != nil {
-          bounds = bounds.union(run.typographicBounds.rect)
+        var bounds: [Int: CGRect] = [:]
+        for run in line {
+          guard let reference = run[Reference.self] else { continue }
+          bounds[reference.number] = (bounds[reference.number] ?? .null).union(run.typographicBounds.rect)
         }
-        if !bounds.isNull {
-          let rect = bounds.insetBy(dx: -3, dy: -1)
+        for box in bounds.values {
+          let rect = box.insetBy(dx: -3, dy: -1)
           context.fill(Path(roundedRect: rect, cornerRadius: 5), with: .color(.primary.opacity(0.09)))
         }
         context.draw(line)

@@ -35,10 +35,14 @@ struct SheetIntroduction<Summary: View>: View {
 }
 
 extension View {
-  func sheetIntroductionSpacing() -> some View {
+  @ViewBuilder func sheetIntroductionSpacing(enabled: Bool = true) -> some View {
     #if os(iOS)
-      listSectionSpacing(16)
-        .contentMargins(.top, 12, for: .scrollContent)
+      if enabled {
+        listSectionSpacing(16)
+          .contentMargins(.top, 12, for: .scrollContent)
+      } else {
+        self
+      }
     #else
       self
     #endif
