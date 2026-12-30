@@ -11,6 +11,75 @@ import UIKit
   .serialized, .timeLimit(.minutes(1)), .enabled { await MainActor.run { UIDevice.current.userInterfaceIdiom == .pad } }
 )
 struct SidebarAcrossTabsTests {
+  @Test(arguments: [false, true])
+  func nativeReportsOnlyPublishTheFinalChoiceAfterTheCallbackReturns(endsHidden: Bool) async {
+    let split = SplitAppearance()
+    let window = ReportedSidebar()
+    split.followsWindow = true
+
+    split.report(.detailOnly, to: window.binding, transaction: Transaction())
+    split.report(.all, to: window.binding, transaction: Transaction())
+    if endsHidden { split.report(.detailOnly, to: window.binding, transaction: Transaction()) }
+
+    #expect(window.writes.isEmpty, "A native callback must finish before publishing to the window")
+    await afterNativeCallbacks()
+    #expect(window.writes == (endsHidden ? [.detailOnly] : []))
+    #expect(window.visibility == (endsHidden ? .detailOnly : .all))
+  }
+
+  @Test func aReportFromBeforeTheSplitLeftDoesNotApplyOnReturn() async {
+    let split = SplitAppearance()
+    let window = ReportedSidebar()
+    split.followsWindow = true
+
+    split.report(.detailOnly, to: window.binding, transaction: Transaction())
+    split.followsWindow = false
+    split.followsWindow = true
+
+    await afterNativeCallbacks()
+    #expect(window.writes.isEmpty)
+    #expect(window.visibility == .all)
+
+    split.report(.detailOnly, to: window.binding, transaction: Transaction())
+    await afterNativeCallbacks()
+    #expect(window.writes == [.detailOnly])
+    #expect(window.visibility == .detailOnly)
+  }
+
+  @Test func aPendingReportDoesNotWriteOverAChoiceMadeInTheMeantime() async {
+    let split = SplitAppearance()
+    let window = ReportedSidebar()
+    split.followsWindow = true
+
+    split.report(.detailOnly, to: window.binding, transaction: Transaction())
+    window.visibility = .detailOnly
+
+    await afterNativeCallbacks()
+    #expect(window.writes.isEmpty)
+    #expect(window.visibility == .detailOnly)
+  }
+
+  /// Lets work already queued by the callbacks run before checking the window's choice.
+  private func afterNativeCallbacks() async {
+    await withCheckedContinuation { continuation in
+      DispatchQueue.main.async { continuation.resume() }
+    }
+  }
+
+  private final class ReportedSidebar {
+    var visibility: NavigationSplitViewVisibility = .all
+    private(set) var writes: [NavigationSplitViewVisibility] = []
+
+    var binding: Binding<NavigationSplitViewVisibility> {
+      Binding(
+        get: { self.visibility },
+        set: {
+          self.writes.append($0)
+          self.visibility = $0
+        })
+    }
+  }
+
   @Test func aTabOpenedForTheFirstTimeKeepsTheSidebarHidden() async throws {
     let tabs = try Tabs()
     defer { tabs.close() }
@@ -66,7 +135,7 @@ struct SidebarAcrossTabsTests {
     #expect(tabs.window.sidebar == .all)
   }
 
-  @Test(arguments: [CGFloat(680), CGFloat(744)])
+  @Test(arguments: [CGFloat(680), CGFloat(744), CGFloat(756)])
   func aPortraitWindowOpensWithTheSidebarBesideItsSelectedSession(width: CGFloat) async throws {
     let saved = SavedList()
     defer { saved.discard() }
@@ -93,16 +162,21 @@ struct SidebarAcrossTabsTests {
     window.layoutIfNeeded()
 
     // Read the first layout with visible detail content, even if a later layout changes its display mode.
-    var openingMode: UISplitViewController.DisplayMode?
+    var opening: (split: UISplitViewController, mode: UISplitViewController.DisplayMode)?
     await eventually {
-      openingMode =
-        Self.visibleSplits(in: window).first {
-          guard let detail = $0.viewController(for: .secondary)?.viewIfLoaded else { return false }
-          return detail.window === window && !detail.bounds.isEmpty
-        }?.displayMode
-      return openingMode != nil
+      let split = Self.visibleSplits(in: window).first {
+        guard let detail = $0.viewController(for: .secondary)?.viewIfLoaded else { return false }
+        return detail.window === window && !detail.bounds.isEmpty
+      }
+      opening = split.map { ($0, $0.displayMode) }
+      return opening != nil
     }
-    #expect(openingMode == .oneBesideSecondary)
+    #expect(opening?.mode == .oneBesideSecondary)
+
+    if #available(iOS 26, *) {
+      let split = try #require(opening?.split)
+      #expect(split.minimumSecondaryColumnWidth == 240)
+    }
 
     // Let UIKit finish opening the host before hiding the window.
     await eventually { host.appeared }
@@ -124,6 +198,35 @@ struct SidebarAcrossTabsTests {
     }
     try await tabs.expectSidebar(shown: true)
     try await tabs.setSidebar(shown: false)
+  }
+
+  @available(iOS 26, *)
+  @Test func automaticDetailWidthsDoNotLeaveTheSidebarOverTheSession() async throws {
+    let tabs = try Tabs(size: CGSize(width: 756, height: 1133))
+    defer { tabs.close() }
+    try await tabs.open(0)
+    try await tabs.expectSidebar(shown: true)
+    let split = try tabs.split()
+
+    let automatic = UISplitViewController.automaticDimension
+    // SwiftUI can reset both detail widths during a later layout of this same split.
+    UIView.performWithoutAnimation {
+      split.minimumSecondaryColumnWidth = automatic
+      split.preferredSecondaryColumnWidth = automatic
+    }
+    await eventually { split.minimumSecondaryColumnWidth == 240 }
+    try #require(split.minimumSecondaryColumnWidth == 240)
+    try await tabs.expectSidebar(shown: true)
+
+    // The width updates can also arrive on separate passes.
+    split.preferredSecondaryColumnWidth = automatic
+    await afterNativeCallbacks()
+    split.minimumSecondaryColumnWidth = automatic
+    await eventually { split.minimumSecondaryColumnWidth == 240 }
+    #expect(split.minimumSecondaryColumnWidth == 240)
+    try await tabs.expectSidebar(shown: true)
+    try await tabs.setSidebar(shown: false)
+    try await tabs.setSidebar(shown: true)
   }
 
   @Test(arguments: [CGFloat(744), CGFloat(1024)])

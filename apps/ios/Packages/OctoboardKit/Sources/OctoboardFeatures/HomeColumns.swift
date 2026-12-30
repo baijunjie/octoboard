@@ -220,8 +220,38 @@ private struct SidebarSurface: ViewModifier {
 
 /// Whether a split has taken on the window's choice since it last came on screen. Until then the changes it reports are
 /// UIKit laying it out from its default, or from the layout it had when it was last on screen.
-@Observable @MainActor private final class SplitAppearance {
-  @ObservationIgnored var followsWindow = false
+@Observable @MainActor final class SplitAppearance {
+  @ObservationIgnored var followsWindow = false {
+    didSet { if !followsWindow { pending = nil } }
+  }
+  @ObservationIgnored private var pending: (() -> Void)?
+
+  // The split can report several modes while UIKit lays out a sheet or rotates the window.
+  // Publishing one synchronously asks the same split to lay out again inside its own transition.
+  func report(
+    _ value: NavigationSplitViewVisibility, to visibility: Binding<NavigationSplitViewVisibility>,
+    transaction: Transaction
+  ) {
+    guard followsWindow, value == .all || value == .detailOnly else { return }
+    let original = visibility.wrappedValue
+    if value == original {
+      pending = nil
+      return
+    }
+    if pending == nil {
+      DispatchQueue.main.async { [weak self] in
+        guard let self else { return }
+        let change = pending
+        pending = nil
+        change?()
+      }
+    }
+    pending = {
+      guard visibility.wrappedValue == original else { return }
+      visibility.transaction(transaction).wrappedValue = value
+    }
+  }
+
   /// The choice the split had when it left the screen, while it is off screen. It would otherwise keep the changes made
   /// meanwhile and play them on its return, over the window's choice.
   var held: NavigationSplitViewVisibility?
@@ -326,8 +356,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
       Binding(
         get: { appearance.held ?? visibility.wrappedValue },
         set: { value, transaction in
-          guard appearance.followsWindow else { return }
-          visibility.transaction(transaction).wrappedValue = value
+          appearance.report(value, to: visibility, transaction: transaction)
         })
     #else
       visibility
@@ -376,7 +405,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
             .withholdsPageBackground()
             .modifier(SidebarSurface())
             // Outermost: a preference transformed around it would keep the width from the split.
-            .navigationSplitViewColumnWidth(min: min(340, primary), ideal: primary, max: 400)
+            .navigationSplitViewColumnWidth(min: 260, ideal: primary, max: 400)
         } detail: {
           detail()
             .modifier(HomeTabInset())
@@ -463,6 +492,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
       controller.visibility = visibility
       controller.detailCovered = detailCovered
       controller.configureColumns()
+      controller.configureDetail()
       controller.checkLayout()
     }
 
@@ -473,7 +503,9 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
       private let edge = SidebarEdge()
       private var splitBehavior: NSKeyValueObservation?
       private var displayPreference: NSKeyValueObservation?
+      private var secondaryWidth: NSKeyValueObservation?
       private var actualMode: NSKeyValueObservation?
+      private var configuringColumns = false
       private var checkingLayout = false
       private var correctedOverlayWidth: CGFloat?
 
@@ -506,6 +538,9 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         // tabs are still changing over, which takes up to a second.
         appearance?.followsWindow = true
         if #available(iOS 26, *), let split = splitViewController {
+          secondaryWidth = split.observe(\.minimumSecondaryColumnWidth) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.checkLayout() }
+          }
           edge.watch(split)
         }
       }
@@ -514,6 +549,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         super.viewWillDisappear(animated)
         appearance?.followsWindow = false
         appearance?.held = visibility?.wrappedValue
+        secondaryWidth = nil
         actualMode = nil
         splitBehavior = nil
         displayPreference = nil
@@ -536,8 +572,9 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         checkingLayout = true
         DispatchQueue.main.async { [weak self] in
           guard let self else { return }
-          checkingLayout = false
+          defer { checkingLayout = false }
           guard appearance?.followsWindow == true, let split = splitViewController, !split.isCollapsed else { return }
+          configureColumns()
           guard split.displayMode == .oneOverSecondary else {
             correctedOverlayWidth = nil
             return
@@ -546,13 +583,13 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
           let width = split.view.bounds.width
           guard visibility?.wrappedValue == .all, width > 0, correctedOverlayWidth != width else { return }
           correctedOverlayWidth = width
-          configureColumns()
           tileOverlay(split)
         }
       }
 
       private func applyVisibility() {
         configureColumns()
+        configureDetail()
         guard let split = splitViewController, !split.isCollapsed, let visibility else { return }
         let hidden = visibility.wrappedValue == .detailOnly
         if hidden != (split.displayMode == .secondaryOnly) {
@@ -575,9 +612,22 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         }
       }
 
+      // SwiftUI resets the secondary minimum before UIKit decides whether the columns
+      // fit. Restore it in the same pass. A width setter can synchronously lay out the
+      // split again, so never re-enter here or publish visibility inside that pass.
       func configureColumns() {
-        guard let split = splitViewController else { return }
+        guard !configuringColumns, let split = splitViewController else { return }
+        configuringColumns = true
+        defer { configuringColumns = false }
         if split.preferredSplitBehavior != .tile { split.preferredSplitBehavior = .tile }
+        if #available(iOS 26, *), split.minimumSecondaryColumnWidth != PanelColumns.minimumSession {
+          split.minimumSecondaryColumnWidth = PanelColumns.minimumSession
+          split.preferredSecondaryColumnWidth = PanelColumns.minimumSession
+        }
+      }
+
+      func configureDetail() {
+        guard let split = splitViewController else { return }
         // SwiftUI's accessibilityHidden leaves the native text editor and navigation title exposed.
         if let detail = split.viewController(for: .secondary)?.viewIfLoaded,
           detail.accessibilityElementsHidden != detailCovered
@@ -585,10 +635,6 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
           detail.accessibilityElementsHidden = detailCovered
           if detailCovered { detail.endEditing(true) }
         }
-        guard #available(iOS 26, *), split.minimumSecondaryColumnWidth != PanelColumns.minimumSession
-        else { return }
-        split.minimumSecondaryColumnWidth = PanelColumns.minimumSession
-        split.preferredSecondaryColumnWidth = PanelColumns.minimumSession
       }
     }
   }
