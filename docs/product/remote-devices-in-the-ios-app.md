@@ -234,19 +234,22 @@ with a panel open. Swipe left from the right edge to open a panel. Each gesture 
 from its edge. With a panel open, swipe left to cycle through panels or right from the interior to close the panel.
 The edges and directions reverse in right-to-left languages.
 
-On iPadOS 26 or later, drag the edge between two columns to adjust their widths. You can start on either
-side of the sidebar's edge, whether the session or a panel is next to it. A full-height line marks the edge
-while you hold it. The session keeps at least 240 points. With VoiceOver, swipe up or down on **Resize panel
-area** between the session and panel to widen or narrow the panel. Before iPadOS 26 the panel's width is
-fixed and a thin line separates it from the session.
+On iPadOS 26 or later, hold the edge between two columns for 0.15 seconds, then drag to adjust their widths.
+A quick swipe leaves the widths unchanged. You can start on either side of the sidebar's edge, whether
+the session or a panel is next to it. A full-height line marks the edge while you hold it. The panel has
+a shadow along its inner edge beside either the sidebar or the session. The session keeps at least 240 points.
+With VoiceOver, swipe up or down on **Resize panel area** between the session and panel to widen or narrow
+the panel. Before iPadOS 26 the panel's width is fixed and a thin line separates it from the session.
 
 Files opens its viewer, search results and changes in a sheet. The sheet stays open when you rotate the iPad
-between two layouts with columns.
+between two layouts with columns. Press and hold a file or folder in the tree or the filtered list to open
+its menu. The preview highlights just that row within the Files column.
 
 On iPhone and iPad, a swipe to the next panel slides the current page out to the left and the next page
 in from the right. The direction mirrors in right-to-left languages. Back or a reverse swipe still closes
 the panel. In iPad windows at least 680 points wide, the panel slides in and out at the trailing edge.
 When the panel opens beside the session, the session narrows to make room and expands again on close.
+Showing or hiding the sidebar keeps the open panel onscreen without replaying its slide.
 Switching panels keeps the panel's edge in place. The app remembers separate panel widths for wide landscape
 windows and the split that requires hiding the sidebar. It restores each width as space permits.
 Reduce Motion replaces page slides with a fade and skips the column slide.

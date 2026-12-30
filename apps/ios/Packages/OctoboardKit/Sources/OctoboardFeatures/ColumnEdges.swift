@@ -8,6 +8,8 @@
     static let color = UIColor.systemGray.withAlphaComponent(0.8)
   }
 
+  private final class QuickEdgeDrag: UIPanGestureRecognizer {}
+
   /// The pan with which the split resizes its sidebar.
   @MainActor
   enum SidebarResize {
@@ -16,12 +18,17 @@
     /// of them has begun.
     static func pan(taking touch: UITouch, in split: UISplitViewController) -> UIPanGestureRecognizer? {
       guard #available(iOS 26, *), split.displayMode != .secondaryOnly else { return nil }
-      let columns = columns(of: split)
-      guard columns.count == 2 else { return nil }
-      return touch.gestureRecognizers?.lazy.compactMap { $0 as? UIPanGestureRecognizer }.first { pan in
-        guard let view = pan.view, !(pan is UIScreenEdgePanGestureRecognizer) else { return false }
-        return view.isDescendant(of: split.view) && columns.allSatisfy { $0 !== view && $0.isDescendant(of: view) }
+      return touch.gestureRecognizers?.lazy.compactMap { $0 as? UIPanGestureRecognizer }.first {
+        isResizePan($0, in: split)
       }
+    }
+
+    static func isResizePan(_ pan: UIGestureRecognizer, in split: UISplitViewController) -> Bool {
+      guard pan is UIPanGestureRecognizer, !(pan is QuickEdgeDrag), !(pan is UIScreenEdgePanGestureRecognizer),
+        let view = pan.view, view.isDescendant(of: split.view)
+      else { return false }
+      let columns = columns(of: split)
+      return columns.count == 2 && columns.allSatisfy { $0 !== view && $0.isDescendant(of: view) }
     }
 
     static func takes(_ touch: UITouch) -> Bool {
@@ -75,14 +82,15 @@
     }
   }
 
-  /// Marks the sidebar's edge while it is held. The split resizes the sidebar by itself. This only watches the touches
-  /// its pan takes, and draws the line `PanelEdge` draws.
+  /// Keeps quick drags from resizing the sidebar and marks the held edge while UIKit handles the resize.
   @MainActor
   final class SidebarEdge: NSObject, UIGestureRecognizerDelegate {
     private weak var split: UISplitViewController?
     private weak var touch: UITouch?
     private weak var resize: UIPanGestureRecognizer?
     private var press: UILongPressGestureRecognizer?
+    private var quickDrag: UIPanGestureRecognizer?
+    private var downTime: TimeInterval = 0
     private var hold: EdgeHold?
     private var start = CGPoint.zero
     private var delay: Task<Void, Never>?
@@ -96,6 +104,13 @@
       press.cancelsTouchesInView = false
       press.delaysTouchesEnded = false
       press.delegate = self
+      // Only the split's resize pan waits for this recognizer. Scrolling and row actions stay independent.
+      let quick = QuickEdgeDrag()
+      quick.cancelsTouchesInView = false
+      quick.delaysTouchesEnded = false
+      quick.delegate = self
+      split.view.addGestureRecognizer(quick)
+      quickDrag = quick
       split.view.addGestureRecognizer(press)
       self.split = split
       self.press = press
@@ -103,6 +118,8 @@
 
     func stop() {
       if let press { press.view?.removeGestureRecognizer(press) }
+      if let quickDrag { quickDrag.view?.removeGestureRecognizer(quickDrag) }
+      quickDrag = nil
       press = nil
       release()
     }
@@ -178,8 +195,22 @@
     }
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+      if recognizer === quickDrag { downTime = touch.timestamp }
       self.touch = touch
       return true
+    }
+
+    func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+      guard recognizer === quickDrag else { return true }
+      guard let touch, let split, SidebarResize.pan(taking: touch, in: split) != nil else { return false }
+      return touch.timestamp - downTime < EdgeHold.contentDelay
+    }
+
+    func gestureRecognizer(
+      _ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
+    ) -> Bool {
+      guard recognizer === quickDrag, let split else { return false }
+      return SidebarResize.isResizePan(other, in: split)
     }
 
     func gestureRecognizer(
@@ -191,7 +222,7 @@
 
   /// The shadow the session casts on the panel beside it, as wide and as strong as the one the system's floating sidebar
   /// casts on the session, so that the session lies above both.
-  private struct SessionShadow: View {
+  struct SessionShadow: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.layoutDirection) private var direction
 
@@ -235,13 +266,15 @@
     private var pressed: Bool { startWidth != nil }
 
     private var resize: some Gesture {
-      DragGesture(minimumDistance: 0, coordinateSpace: .global)
-        .updating($startWidth) { _, start, _ in
+      LongPressGesture(minimumDuration: EdgeHold.contentDelay, maximumDistance: EdgeHold.scrollSlop)
+        .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+        .updating($startWidth) { value, start, _ in
+          guard case .second(true, _) = value else { return }
           if start == nil { start = panelWidth }
         }
         .onChanged { value in
-          guard let startWidth else { return }
-          let delta = value.translation.width * (direction == .rightToLeft ? -1 : 1)
+          guard case .second(true, let drag?) = value, let startWidth else { return }
+          let delta = drag.translation.width * (direction == .rightToLeft ? -1 : 1)
           resize(to: startWidth - delta)
         }
     }

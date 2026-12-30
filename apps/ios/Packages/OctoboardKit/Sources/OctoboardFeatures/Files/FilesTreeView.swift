@@ -105,36 +105,54 @@ private struct RowMenu: ViewModifier {
   @Environment(\.composerInput) private var composerInput
 
   func body(content: Content) -> some View {
-    content.contextMenu {
-      if isFolder {
-        Button {
-          open(.search(directory: path))
-        } label: {
-          Label(l.shared("contentSearch.findInDirectory"), lucide: .textSearch)
+    // Anchor the lift to the visible row. A List cell can extend under the split's sidebar.
+    HStack(spacing: 0) {
+      content
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contextMenu {
+          actions
+        } preview: {
+          // The system magnifies a full-width row past the divider. Keep the preview independent of tree depth.
+          let name = FilePaths.displayed(FilePaths.baseName(path))
+          HStack(spacing: 6) {
+            (isFolder ? LucideIcon.folder : FileIcon.symbol(forFile: name)).view(size: 18)
+            Text(verbatim: name).lineLimit(2).truncationMode(.middle)
+          }
+          .padding(.horizontal, 12)
+          .frame(maxWidth: PanelColumns.minimumPanel, minHeight: touchTargetSide, alignment: .leading)
         }
-      }
-      if let composerInput {
-        Button {
-          composerInput.addContext(FilePaths.displayed(path), announcing: l.app("composer.addedToMessage"))
-          reveal(composerInput.composer, focus: false)
-        } label: {
-          Label(l.shared("browser.addAsContext"), lucide: .messageSquarePlus)
-        }
-      }
-      if isFolder || composerInput != nil { Divider() }
+    }
+  }
+
+  @ViewBuilder private var actions: some View {
+    if isFolder {
       Button {
-        copyToPasteboard(FilePaths.displayed(path))
+        open(.search(directory: path))
+      } label: {
+        Label(l.shared("contentSearch.findInDirectory"), lucide: .textSearch)
+      }
+    }
+    if let composerInput {
+      Button {
+        composerInput.addContext(FilePaths.displayed(path), announcing: l.app("composer.addedToMessage"))
+        reveal(composerInput.composer, focus: false)
+      } label: {
+        Label(l.shared("browser.addAsContext"), lucide: .messageSquarePlus)
+      }
+    }
+    if isFolder || composerInput != nil { Divider() }
+    Button {
+      copyToPasteboard(FilePaths.displayed(path))
+      toasts?.success(kind: "path-copied", l.shared("common.pathCopied"))
+    } label: {
+      Label(l.shared("common.copyRelativePath"), lucide: .copy)
+    }
+    if let root = model.source.info?.resolvedRoot {
+      Button {
+        copyToPasteboard(FilePaths.absolute(root: root, path: path))
         toasts?.success(kind: "path-copied", l.shared("common.pathCopied"))
       } label: {
-        Label(l.shared("common.copyRelativePath"), lucide: .copy)
-      }
-      if let root = model.source.info?.resolvedRoot {
-        Button {
-          copyToPasteboard(FilePaths.absolute(root: root, path: path))
-          toasts?.success(kind: "path-copied", l.shared("common.pathCopied"))
-        } label: {
-          Label(l.shared("common.copyAbsolutePath"), lucide: .copy)
-        }
+        Label(l.shared("common.copyAbsolutePath"), lucide: .copy)
       }
     }
   }

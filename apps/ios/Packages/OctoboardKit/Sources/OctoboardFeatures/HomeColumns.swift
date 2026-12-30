@@ -442,6 +442,14 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         .navigationSplitViewStyle(.balanced)
         // The split starts below the status bar, so nothing inside it draws there.
         .continuesPageBackground()
+        #if os(iOS)
+          .overlay(alignment: .trailing) {
+            if #available(iOS 26, *), panelInDetail, sidebarSpace > 0 {
+              SessionShadow()
+              .frame(width: max(0, width - sidebarSpace), alignment: .leading)
+            }
+          }
+        #endif
         .padding(.trailing, trailingSpace)
 
         if let panel {
@@ -477,8 +485,14 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         }
       }
       .animation(motion, value: cover != nil)
-      .animation(motion, value: panel != nil)
-      .animation(motion, value: panelInDetail)
+      .animation(motion, value: panel != nil || panelInDetail)
+      // Changing columns moves an already open panel between hosts. Neither host should slide it offscreen.
+      .transaction(value: layout) { transaction in
+        if panel != nil || panelInDetail {
+          transaction.animation = nil
+          transaction.disablesAnimations = true
+        }
+      }
     }
   }
 }

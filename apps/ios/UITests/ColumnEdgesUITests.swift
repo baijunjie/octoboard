@@ -32,6 +32,56 @@ final class ColumnEdgesUITests: UITestCase {
   }
 
   @MainActor
+  func testQuickSwipesLeaveBothColumnEdgesInPlace() throws {
+    try launchColumns(["-demoPanel", "processes"])
+    let sidebar = app.navigationBars["Sessions"].waitOrFail()
+    let panel = app.navigationBars["Processes"].waitOrFail()
+    // Stay below the distance that changes panels, but move far enough to resize an unguarded edge.
+    let origin = app.coordinate(withNormalizedOffset: .zero)
+    let sidebarEdge = sidebar.restingFrame().maxX
+    let panelFrame = panel.restingFrame()
+    let sidebarDrag: CGFloat = sidebarEdge > 350 ? -45 : 45
+    let panelDrag: CGFloat = panelFrame.width > 300 ? 45 : -45
+    for (touchX, delta) in [(sidebarEdge + 10, sidebarDrag), (panelFrame.minX, panelDrag)] {
+      let start = origin.withOffset(CGVector(dx: touchX, dy: app.frame.height * 0.4))
+      start.press(
+        forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: delta, dy: 0)), withVelocity: .fast,
+        thenHoldForDuration: 0)
+      XCTAssertEqual(sidebar.restingFrame().maxX, sidebarEdge, accuracy: 2)
+      XCTAssertEqual(panel.restingFrame().minX, panelFrame.minX, accuracy: 2)
+    }
+  }
+
+  @MainActor
+  func testPortraitFilesKeepsItsShadowBesideTheSidebar() throws {
+    try launchColumns(["-demoPanel", "files"], orientation: .portrait)
+    let modes = app.segmentedControls.containing(.button, identifier: "Changes").firstMatch.waitOrFail()
+    let edge = 2 * modes.restingFrame().midX - app.frame.maxX
+    let bottom = button("README.md").waitOrFail().restingFrame().maxY
+    let tabs = homeTabsFrame().minY
+    XCTAssertLessThan(bottom, tabs)
+    let y = (bottom + tabs) / 2
+    let screen = shot()
+    let shaded = screen.color(at: CGPoint(x: edge + 3, y: y)).reduce(0, +)
+    let unshaded = screen.color(at: CGPoint(x: edge + 38, y: y)).reduce(0, +)
+    XCTAssertGreaterThan(unshaded - shaded, 12, "Files should be darker beside the sidebar's edge")
+  }
+
+  @MainActor
+  func testPortraitFileRowMenuStaysInFiles() throws {
+    try launchColumns(["-demoPanel", "files"], orientation: .portrait)
+    let modes = app.segmentedControls.containing(.button, identifier: "Changes").firstMatch.waitOrFail()
+    let edge = 2 * modes.restingFrame().midX - app.frame.maxX
+    menu(on: button("Sources"))
+    let find = button("Find in folder").waitOrFail().restingFrame()
+    XCTAssertGreaterThanOrEqual(find.minX, edge - 2, "The row menu should open in the Files column")
+    let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    screenshot.name = "Portrait folder row context menu"
+    screenshot.lifetime = .keepAlways
+    add(screenshot)
+  }
+
+  @MainActor
   func testSidebarEdgeShowsOnlyWhileHeldInEveryTab() throws {
     try launchColumns([])
     for (tab, bar) in [
@@ -206,7 +256,7 @@ final class ColumnEdgesUITests: UITestCase {
         XCTAssertTrue(
           resizes(sidebar, \.maxX, from: edge) {
             start.press(
-              forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: drag, dy: 0)), withVelocity: .default,
+              forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: drag, dy: 0)), withVelocity: .default,
               thenHoldForDuration: 0.3)
           }, "Dragging by \(drag) should resize the sidebar")
         holds("Dragging the sidebar's edge by \(drag) changed the panel") {
@@ -225,7 +275,7 @@ final class ColumnEdgesUITests: UITestCase {
       let start = app.coordinate(withNormalizedOffset: .zero)
         .withOffset(CGVector(dx: first.minX, dy: app.frame.midY))
       let delta: CGFloat = first.width > 300 ? 50 : -50
-      start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: delta, dy: 0)))
+      start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: delta, dy: 0)))
       eventually("The \(title) panel should resize") { abs(bar.frame.width - first.width) > 20 }
       let resized = bar.restingFrame()
       if title == "Files" {

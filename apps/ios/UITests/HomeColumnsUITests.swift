@@ -590,7 +590,7 @@ final class HomeColumnsUITests: UITestCase {
 
     let start = app.coordinate(withNormalizedOffset: .zero)
       .withOffset(CGVector(dx: initial.minX, dy: terminal.frame.midY))
-    start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: -60, dy: 0)))
+    start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: -60, dy: 0)))
     eventually("Dragging the divider should widen Files") {
       files.exists && files.frame.width > initial.width + 20
     }
@@ -652,7 +652,7 @@ final class HomeColumnsUITests: UITestCase {
     for delta: CGFloat in [-60, 60] {
       let before = files.frame.minX
       let start = origin.withOffset(CGVector(dx: before, dy: terminal.frame.midY))
-      start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: delta, dy: 0)))
+      start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: delta, dy: 0)))
       eventually("The divider should move in the drag direction without switching panels") {
         files.exists && (files.frame.minX - before) * delta > 0
       }
@@ -679,7 +679,7 @@ final class HomeColumnsUITests: UITestCase {
       let delta: CGFloat = initial.width > 300 ? 50 : -50
       let start = app.coordinate(withNormalizedOffset: .zero)
         .withOffset(CGVector(dx: initial.minX, dy: app.frame.midY))
-      start.press(forDuration: 0.15, thenDragTo: start.withOffset(CGVector(dx: delta, dy: 0)))
+      start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: delta, dy: 0)))
       eventually("The \(title) divider should move") { abs(panel.frame.width - initial.width) > 20 }
       let resized = panel.frame
       let toggle = app.navigationBars.buttons["More"].firstMatch.waitOrFail()

@@ -1023,8 +1023,9 @@ session's toolbar and disables its interaction. The native composer editor follo
 to dismiss focus and stay out of the accessibility tree while covered.
 
 `HomeSplitView` supplies a trailing navigation stack when the panel sits beside the session. A panel opened
-directly from the list uses the native detail as well. A forward swipe animates the keyed page inside the
-clipped `PanelContent`. The window measurement excludes keyboard changes.
+directly from the list uses the native detail as well. `HomeSplitView` uses shared panel visibility to animate
+opening and closing and suppresses the panel transition when the layout moves it between hosts. A forward swipe
+animates the keyed page inside the clipped `PanelContent`. The window measurement excludes keyboard changes.
 
 The optional Questions cover uses the width left by the sidebar and slides in and out at the bottom edge.
 `HomeSplitView` skips the slide with Reduce Motion. `SplitPresentation` hides the underlying UIKit detail's
@@ -1053,11 +1054,12 @@ it through the same action. `PanelFocusHandoff` returns VoiceOver focus to the s
 or the More menu if the toolbar stays folded. The panel supplies its own title and toolbar actions in both
 the native detail and the trailing stack.
 
-`ColumnEdges.swift` holds both edges. On iPadOS 26 and later, `PanelEdge` resizes a side-by-side panel and draws
-the held edge. `HomeSplitView` stores separate preferred widths for the wide and paired layouts. The split
-resizes the sidebar beside either the session or a covering panel. `SidebarEdge` observes those touches
-(`SidebarResize`) and draws the same line when `EdgeHold` says so. The workspace swipe leaves those touches
-alone. `PanelEdge` also draws the session's shadow on the panel (`SessionShadow`).
+`ColumnEdges.swift` holds both edges. On iPadOS 26 and later, `PanelEdge` sequences a hold and drag to resize a
+side-by-side panel and draw its held edge. `HomeSplitView` stores separate preferred widths for the wide and
+paired layouts. UIKit resizes the sidebar beside either the session or a covering panel. `SidebarEdge` gates
+that native pan against quick drags and draws the same line through `EdgeHold`. `SidebarResize` identifies the
+native pan for the guard and for workspace swipe arbitration. `PanelEdge` and `HomeSplitView` share
+`SessionShadow` at the panel's leading edge in the trailing stack and native detail, respectively.
 
 In compact layouts, the Report toggle and `PanelMenu` open one full-width `PanelPage` on the session's stack.
 Only the current panel supplies navigation bar actions. More lists the other offered panels, including Terminal
@@ -1089,6 +1091,7 @@ installs it on the pushed panel in compact layouts.
 Find in files opens project-wide content search. More actions offers the current mode's file-name filter, folder
 controls and Refresh. Changes also offers the layout switch and shows folder controls only in tree layout.
 Collapse all folders acts on the visible tree, so folding filtered results leaves the regular tree's expansion intact.
+`RowMenu` in `Files/FilesTreeView.swift` attaches the context menu preview to the visible row content inside the list cell.
 The Changes list keeps the branch, copy action and comparison notices together above its sections. With no changes,
 the status fills the remaining list height so pull-to-refresh still works.
 

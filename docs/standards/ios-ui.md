@@ -334,17 +334,18 @@ In compact layouts:
   edge, respecting Reduce Motion. In landscape with room for three columns, hiding the sidebar keeps both
   remaining columns. In other column layouts, the panel covers just the session while the sidebar is open.
   With the sidebar hidden, start the panel at half width beside the session. Keep its resized width across
-  sidebar changes, independently of its width in the wider layout.
+  sidebar changes, independently of its width in the wider layout. When the sidebar changes visibility, keep
+  an open panel in place without replaying its entrance or exit.
   Request a 370 pt sidebar in both layouts. Reduce the preferred width toward 260 pt to leave 440 pt for
   detail or 680 pt for the terminal and panel together. Keep native resizing and system insets.
   From iOS 26 on, draw no line, grip or other mark on a column's edge at rest. Before, where the panel cannot be
   resized, keep a hairline between the session and the panel, without a grip. While a resizable edge is held, from the
   press until the release or cancellation, mark it with the same 2 pt gray line at the sidebar and at the panel, and
   let the line follow the edge. Show it wherever the system would resize from. On a column's content, show it only
-  once the touch has rested briefly or the drag has started, so that a quick tap or a scroll does not flash it. A drag
-  that starts there resizes the sidebar and never counts as a panel swipe.
-  The session lies above both of its neighbors. From iOS 26 on it casts a shadow on the panel as wide and as
-  strong as the one the system's floating sidebar casts on it, in light and dark, over the panel's whole height. In dark,
+  once the touch has rested briefly, so that a quick tap or a scroll does not flash it. Require a brief hold
+  before dragging either edge to resize. A resize never counts as a panel swipe.
+  From iOS 26 on, keep the full-height inner shadow at the panel's leading edge beside either the session or
+  the sidebar. Match the width and strength of the floating sidebar's shadow in light and dark. In dark,
   give the sidebar the same opaque gray in all four tabs (`Color.sidebarPage`, its groups `Color.sidebarCard`), one step
   above the raised page background, which all but equals the session's.
   Use a sidebar-style `List` and keep grouped forms in the detail. Use native selection except in Sessions (see Project rows).
