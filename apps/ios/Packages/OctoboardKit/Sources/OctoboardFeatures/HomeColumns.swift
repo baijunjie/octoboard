@@ -162,6 +162,8 @@ enum PanelColumns {
 
   static let minimumSession: CGFloat = 240
   static let minimumPanel: CGFloat = 220
+  static let landscapeSidebarMaximum: CGFloat = 400
+  static let landscapePanelMaximum: CGFloat = 400
 
   /// The panel's width where it is asked to be `preferred` and shares `available` with the session.
   static func panelWidth(_ preferred: CGFloat, available: CGFloat) -> CGFloat {
@@ -297,6 +299,20 @@ private struct SidebarSurface: ViewModifier {
 struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: View {
   @Environment(\.localizer) private var l
   @Environment(\.homePicker) private var tabHost
+  @State private var portraitSidebar: CGFloat?
+  @State private var landscapeSidebar: CGFloat?
+  // On iPadOS 27 the native split can keep 448 pt for the session even with both detail
+  // widths set to 240. Keep the same two navigation stacks mounted through rotation.
+  private var sessionColumns: Bool {
+    #if os(iOS)
+      guard Panel.self != EmptyView.self else { return false }
+      if #available(iOS 27, *) { return true }
+      #if DEBUG
+        if UserDefaults.standard.bool(forKey: "sessionColumns") { return true }
+      #endif
+    #endif
+    return false
+  }
   @State private var preferredPanelWidth: CGFloat?
   @State private var pairedPanelWidth: CGFloat?
   private let layout: PanelColumns.Layout
@@ -312,14 +328,14 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
   @Environment(\.displayScale) private var scale
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   private let sidebar: Sidebar
-  private let detail: () -> Detail
+  private let detail: (CGFloat) -> Detail
   private let panel: Panel?
   private let cover: Cover?
 
   init(@ViewBuilder sidebar: () -> Sidebar, @ViewBuilder detail: @escaping () -> Detail)
   where Panel == EmptyView, Cover == EmptyView {
     self.sidebar = sidebar()
-    self.detail = detail
+    self.detail = { _ in detail() }
     panel = nil
     cover = nil
     layout = .wide
@@ -329,7 +345,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
 
   init(
     layout: PanelColumns.Layout, scrollingPanel: Bool, panelInDetail: Bool, @ViewBuilder sidebar: () -> Sidebar,
-    @ViewBuilder detail: @escaping () -> Detail,
+    @ViewBuilder detail: @escaping (CGFloat) -> Detail,
     panel: () -> Panel?, cover: () -> Cover?
   ) {
     self.sidebar = sidebar()
@@ -354,7 +370,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
   // Keep the system toggle in the sidebar and give the reveal button its own glass.
   private var showsRevealButton: Bool {
     #if os(iOS)
-      if #available(iOS 26, *) { return panel != nil && visibility.wrappedValue == .detailOnly }
+      if #available(iOS 26, *) { return (sessionColumns || panel != nil) && visibility.wrappedValue == .detailOnly }
     #endif
     return false
   }
@@ -372,6 +388,54 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
     #endif
   }
 
+  @ViewBuilder private func splitContent<Leading: View, Trailing: View>(
+    sidebarSpace: CGFloat, limits: ClosedRange<CGFloat>, portrait: Bool, windowWidth: CGFloat,
+    @ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing
+  ) -> some View {
+    if sessionColumns {
+      #if os(iOS)
+        HStack(spacing: 0) {
+          if sidebarSpace > 0 {
+            NavigationStack {
+              leading()
+                .toolbar {
+                  ToolbarItem(placement: .topBarTrailing) {
+                    Button(l.shared("titleBar.sidebar.hide"), systemImage: "sidebar.leading") {
+                      withAnimation(PanelColumns.animation(reduceMotion: reduceMotion)) {
+                        visibility.wrappedValue = .detailOnly
+                      }
+                    }
+                    .labelStyle(.iconOnly)
+                  }
+                }
+            }
+            .background(Color.sidebarPage.ignoresSafeArea())
+            .frame(width: sidebarSpace)
+            .transition(.move(edge: .leading))
+          }
+          NavigationStack { trailing() }
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(cover != nil)
+        }
+        .overlay(alignment: .leading) {
+          if sidebarSpace > 0 {
+            SidebarGrip(width: sidebarSpace, windowWidth: windowWidth, limits: limits) { value in
+              if portrait { portraitSidebar = value } else { landscapeSidebar = value }
+            }
+            .frame(width: sidebarSpace + 12, alignment: .trailing)
+          }
+        }
+      #endif
+    } else {
+      NavigationSplitView(columnVisibility: columns) {
+        leading()
+      } detail: {
+        trailing()
+      }
+      .navigationSplitViewStyle(.balanced)
+    }
+  }
+
   var body: some View {
     GeometryReader { geometry in
       let width = geometry.size.width
@@ -383,10 +447,20 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         } ?? 0
       let besideSidebar = panelInDetail && visibility.wrappedValue != .detailOnly && panelEdge > 0 && panelEdge < width
       let reserved: CGFloat = panel != nil && layout == .wide ? 680 : 440
-      let primary = max(260, min(370, width - reserved))
+      let edge = HomeTabHost.Edge(width: width, bottom: splitFrame.maxY)
+      // The tab bar measures through the keyboard. Typing must not switch a tall window to landscape bounds.
+      let windowHeight = geometry.size.height + (tabHost?.barEdge?.overlap(by: edge) ?? 0)
+      let portrait = width <= windowHeight
+      let minimumSidebar: CGFloat = portrait ? PanelColumns.minimumSession : 260
+      let primary = max(minimumSidebar, min(370, width - reserved))
       // The inset iPad sidebar occupies ten points beyond its requested column width.
-      let inset: CGFloat = 10
-      let sidebarSpace = visibility.wrappedValue == .detailOnly ? 0 : (sidebarWidth ?? primary) + inset
+      let inset: CGFloat = sessionColumns ? 0 : 10
+      let sidebarLimit =
+        portrait ? max(minimumSidebar, width - PanelColumns.minimumSession) : PanelColumns.landscapeSidebarMaximum
+      let requested = portrait ? portraitSidebar : landscapeSidebar
+      let chosen = min(sidebarLimit, max(minimumSidebar, requested ?? primary))
+      let sidebarSpace =
+        visibility.wrappedValue == .detailOnly ? 0 : (sessionColumns ? chosen : (sidebarWidth ?? primary) + inset)
       let divider = hairline
       let available = width - sidebarSpace - divider
       let ideal =
@@ -395,10 +469,21 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         : pairedPanelWidth ?? available / 2
       // The native split's inset varies with the window. Cover the actual detail up to its leading edge.
       let coverWidth = cover != nil ? min(width, detailWidth ?? max(0, available)) : 0
-      let panelWidth = PanelColumns.panelWidth(ideal, available: available)
-      let edge = HomeTabHost.Edge(width: width, bottom: geometry.frame(in: .global).maxY)
+      // A panel drag changes the native split's bounds. Reserve the full sidebar range
+      // so its new measured width cannot feed back into the next drag limit.
+      let panelSpace =
+        layout == .wide
+        ? min(
+          width - inset - PanelColumns.landscapeSidebarMaximum - divider,
+          PanelColumns.landscapePanelMaximum + PanelColumns.minimumSession)
+        : available
+      let panelWidth = PanelColumns.panelWidth(ideal, available: panelSpace)
       let bottomInset = tabHost?.inset(at: edge) ?? 0
       let trailingSpace = panel == nil ? 0 : panelWidth + divider
+      let maximumSidebar =
+        portrait
+        ? max(minimumSidebar, width - trailingSpace - inset - PanelColumns.minimumSession)
+        : PanelColumns.landscapeSidebarMaximum
       // During rotation UIKit can still report a detail wider than the new window. Use the
       // sidebar's own width so the detail's layout cannot change the sidebar's scroll margins.
       let underSidebar = HomeTabHost.overlapsBar(sideWidth: sidebarSpace, windowWidth: width)
@@ -409,9 +494,11 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
       // A native three-column split animates the supplementary column with the sidebar.
       // Keep the panel outside that transition so its navigation stack never moves.
       ZStack(alignment: .trailing) {
-        NavigationSplitView(columnVisibility: columns) {
+        splitContent(
+          sidebarSpace: sidebarSpace, limits: minimumSidebar...sidebarLimit, portrait: portrait, windowWidth: width
+        ) {
           sidebar
-            .environment(\.homeSidebarWidth, sidebarWidth ?? primary)
+            .environment(\.homeSidebarWidth, sessionColumns ? chosen : sidebarWidth ?? primary)
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
               if frame.width > 0 { sidebarFrame = frame }
             }
@@ -420,16 +507,18 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
             .withholdsPageBackground()
             .modifier(SidebarSurface())
             // Outermost: a preference transformed around it would keep the width from the split.
-            .navigationSplitViewColumnWidth(min: 260, ideal: primary, max: 400)
-        } detail: {
-          detail()
+            .navigationSplitViewColumnWidth(
+              min: minimumSidebar, ideal: min(primary, maximumSidebar), max: maximumSidebar)
+        } trailing: {
+          detail(available)
             .modifier(HomeTabInset(scrolling: panelInDetail && scrollingPanel))
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { if $0 > 0 { detailWidth = $0 } }
             .transaction(value: panel != nil) { $0.animation = nil }
             #if os(iOS)
               .background {
                 SplitPresentation(
-                  visibility: visibility, appearance: appearance, detailCovered: cover != nil)
+                  visibility: visibility, appearance: appearance, detailCovered: cover != nil,
+                  sidebarMaximum: maximumSidebar)
               }
               .toolbar {
                 if #available(iOS 26, *), showsRevealButton {
@@ -450,7 +539,6 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
               }
             #endif
         }
-        .navigationSplitViewStyle(.balanced)
         #if os(iOS)
           // The split starts below the status bar. Continue each column's own surface up to the window edge.
           .background(alignment: .leading) {
@@ -461,8 +549,8 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
             }
           }
           .overlay(alignment: .leading) {
-            if #available(iOS 26, *), besideSidebar {
-              SessionShadow().padding(.leading, panelEdge)
+            if #available(iOS 26, *), sessionColumns ? sidebarSpace > 0 : besideSidebar {
+              SessionShadow().padding(.leading, sessionColumns ? sidebarSpace : panelEdge)
             }
           }
         #endif
@@ -483,7 +571,7 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
           }
           #if os(iOS)
             .modifier(
-              PanelEdge(panelWidth: panelWidth, available: available, windowWidth: width) { width in
+              PanelEdge(panelWidth: panelWidth, available: panelSpace, windowWidth: width) { width in
                 if layout == .wide { preferredPanelWidth = width } else { pairedPanelWidth = width }
               })
           #endif
@@ -520,14 +608,17 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
     let visibility: Binding<NavigationSplitViewVisibility>
     let appearance: SplitAppearance
     let detailCovered: Bool
+    let sidebarMaximum: CGFloat
+    @Environment(\.sheets) private var sheets
 
     func makeUIViewController(context: Context) -> Controller { Controller() }
 
     func updateUIViewController(_ controller: Controller, context: Context) {
       controller.appearance = appearance
       controller.visibility = visibility
+      controller.sidebarMaximum = sidebarMaximum
       controller.detailCovered = detailCovered
-      controller.configureColumns()
+      controller.presentingSheet = sheets?.current != nil
       controller.configureDetail()
       controller.checkLayout()
     }
@@ -535,10 +626,14 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
     final class Controller: UIViewController {
       var visibility: Binding<NavigationSplitViewVisibility>?
       var appearance: SplitAppearance?
+      var sidebarMaximum: CGFloat?
       var detailCovered = false
+      var presentingSheet = false
       private let edge = SidebarEdge()
       private var splitBehavior: NSKeyValueObservation?
       private var displayPreference: NSKeyValueObservation?
+      private var primaryMaximum: NSKeyValueObservation?
+      private var preferredWidth: NSKeyValueObservation?
       private var secondaryWidth: NSKeyValueObservation?
       private var actualMode: NSKeyValueObservation?
       private var configuringColumns = false
@@ -574,7 +669,13 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         // tabs are still changing over, which takes up to a second.
         appearance?.followsWindow = true
         if #available(iOS 26, *), let split = splitViewController {
+          primaryMaximum = split.observe(\.maximumPrimaryColumnWidth) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.checkLayout() }
+          }
           secondaryWidth = split.observe(\.minimumSecondaryColumnWidth) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.checkLayout() }
+          }
+          preferredWidth = split.observe(\.preferredSecondaryColumnWidth) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.checkLayout() }
           }
           edge.watch(split)
@@ -585,6 +686,8 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         super.viewWillDisappear(animated)
         appearance?.followsWindow = false
         appearance?.held = visibility?.wrappedValue
+        primaryMaximum = nil
+        preferredWidth = nil
         secondaryWidth = nil
         actualMode = nil
         splitBehavior = nil
@@ -609,7 +712,8 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         DispatchQueue.main.async { [weak self] in
           guard let self else { return }
           defer { checkingLayout = false }
-          guard appearance?.followsWindow == true, let split = splitViewController, !split.isCollapsed else { return }
+          guard appearance?.followsWindow == true, !presentingSheet, let split = splitViewController, !split.isCollapsed
+          else { return }
           configureColumns()
           guard split.displayMode == .oneOverSecondary else {
             correctedOverlayWidth = nil
@@ -648,17 +752,29 @@ struct HomeSplitView<Sidebar: View, Detail: View, Panel: View, Cover: View>: Vie
         }
       }
 
-      // SwiftUI resets the secondary minimum before UIKit decides whether the columns
-      // fit. Restore it in the same pass. A width setter can synchronously lay out the
-      // split again, so never re-enter here or publish visibility inside that pass.
+      // Width setters can synchronously start a split transition and lay out the list.
+      // Configure before appearance or on the next main-queue turn, never during a
+      // SwiftUI update or while a sheet is changing the underlying split's bounds.
       func configureColumns() {
-        guard !configuringColumns, let split = splitViewController else { return }
+        guard !configuringColumns, !presentingSheet, let split = splitViewController else { return }
         configuringColumns = true
         defer { configuringColumns = false }
         if split.preferredSplitBehavior != .tile { split.preferredSplitBehavior = .tile }
-        if #available(iOS 26, *), split.minimumSecondaryColumnWidth != PanelColumns.minimumSession {
-          split.minimumSecondaryColumnWidth = PanelColumns.minimumSession
-          split.preferredSecondaryColumnWidth = PanelColumns.minimumSession
+        if #available(iOS 26, *) {
+          if let sidebarMaximum, split.maximumPrimaryColumnWidth != sidebarMaximum {
+            UIView.performWithoutAnimation { split.maximumPrimaryColumnWidth = sidebarMaximum }
+          }
+          let resetMinimum = split.minimumSecondaryColumnWidth != PanelColumns.minimumSession
+          // UIKit can return just the preferred width to automatic. Preserve explicit drag widths.
+          guard resetMinimum || split.preferredSecondaryColumnWidth == UISplitViewController.automaticDimension else {
+            return
+          }
+          UIView.performWithoutAnimation {
+            if resetMinimum { split.minimumSecondaryColumnWidth = PanelColumns.minimumSession }
+            if split.preferredSecondaryColumnWidth != PanelColumns.minimumSession {
+              split.preferredSecondaryColumnWidth = PanelColumns.minimumSession
+            }
+          }
         }
       }
 

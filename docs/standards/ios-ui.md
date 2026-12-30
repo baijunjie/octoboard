@@ -43,11 +43,11 @@ and sheets so a setting or action keeps its meaning wherever it appears.
 - Keep the complete localized label in its original case and use the app's tint for its text. Use a borderless `Button`
   with the SF Symbol and text in a compact `HStack` to avoid the icon column that `Form` gives a `Label`. Apply
   `.touchTarget()` to the label to extend its hit area while preserving the native header height and row spacing.
-- Use `ListActionIcon.more` for every list row’s More menu, including devices, projects, terminals and queued
+- Use `ListActionIcon.more` for every list row’s More menu, including devices, terminals and queued
   messages. It shows the system `ellipsis.circle` in the app’s tint. Keep the plain three dots in navigation bars
   and toolbars. Use `ListActionIcon` with the relevant glyph for adjacent actions. Center peers vertically and
   use the same body font and medium symbol scale. Reserve a separate target of at least 44 × 44 pt per action
-  independently of the symbol size, except for adjacent Git recovery and More as described under Project rows.
+  independently of the symbol size, except for adjacent Git recovery and New session as described under Project rows.
   Native navigation controls, brand marks and status icons keep their own sizes.
 
 ## Sheet introductions
@@ -180,7 +180,7 @@ and sheets so a setting or action keeps its meaning wherever it appears.
 
 - Use the app’s current tint for standalone icon buttons and menu triggers in navigation bars, toolbars, lists,
   forms and both editors. Use `LucideIcon.actionIcon(size:)` for an action glyph and `ListActionIcon` for trailing
-  row actions, including the project’s More button. Let native action buttons inherit the tint. In UIKit, update the
+  row actions, including the project’s New session button. Let native action buttons inherit the tint. In UIKit, update the
   find toolbar’s tint when the accent changes, even if the query stays the same.
 - Close and Back are the exception: see “Close and Back buttons”.
 - Apply `.foregroundStyle(.tint)` to custom action glyphs. Tint the composer’s usage percentage and used arc,
@@ -324,9 +324,12 @@ In compact layouts:
 
 ## Tab navigation
 
-- On iPad at 680 pt or wider, use `HomeSplitView` for native `NavigationSplitView` columns.
+- On iPad at 680 pt or wider, use `HomeSplitView` for the sidebar and detail. Use native
+  `NavigationSplitView` columns and their toggle except on the Sessions tab on iPadOS 27 and later.
+  There the system can hold the detail at 448 pt. Keep both stacks mounted during rotation when visible, provide equivalent
+  sidebar controls, and remember the chosen sidebar width independently for portrait and landscape.
   Except in Devices without a device (see Device rows), show the sidebar
-  by default in each new window and retain the native sidebar toggle. Share visibility across all four tabs
+  by default in each new window. Share visibility across all four tabs
   from the first frame, whether a tab opens for the first time or again. Keep selections, drafts and panel widths
   independent. Only the active tab in a regular layout can change the choice, and only by someone using it, never by the
   layout its split opens with. Preserve it across rotation, compact layouts and panel changes.
@@ -336,8 +339,12 @@ In compact layouts:
   With the sidebar hidden, start the panel at half width beside the session. Keep its resized width across
   sidebar changes, independently of its width in the wider layout. When the sidebar changes visibility, keep
   an open panel in place without replaying its entrance or exit.
-  Request a 370 pt sidebar in both layouts. Reduce the preferred width toward 260 pt to leave 440 pt for
-  detail or 680 pt for the terminal and panel together. Keep native resizing and system insets.
+  Request a 370 pt sidebar, reducing the preferred width to leave 440 pt for detail or 680 pt for
+  the terminal and panel together. In landscape, constrain the sidebar to 260–400 pt. In the wide layout,
+  limit the trailing panel to 220–400 pt, reserving space for the widest sidebar, its inset and 240 pt
+  of session width. A panel drag must not move the sidebar. In portrait,
+  give the sidebar and detail the same 240 pt minimum and let the sidebar grow until only that minimum
+  remains for the detail, accounting for the trailing panel and system insets. Keep native resizing on native splits.
   From iOS 26 on, draw no line, grip or other mark on a column's edge at rest. Before, where the panel cannot be
   resized, keep a hairline between the session and the panel, without a grip. While a resizable edge is held, from the
   press until the release or cancellation, mark it with the same 2 pt gray line at the sidebar and at the panel, and
@@ -389,7 +396,7 @@ In compact layouts:
   In iPad columns use `homeSidebarTitle` across all four tabs. Align the single-line headline with the leading
   edge of the sidebar content, mirroring in RTL. Keep the same inset, height and weight with or without an
   add action. Leave the title free of button glass, retain the navigation bar name and expose one accessible
-  heading. Keep the add action where present and the native toggle on the trailing side. Use the localized
+  heading. Keep the add action where present and the sidebar toggle on the trailing side. Use the localized
   Sessions title without a waiting suffix in the sidebar. Keep the waiting indicator on the tab itself.
   Give the workspace switcher its own glass capsule and group the workspace actions in another one.
   Use regular material on older systems. Keep all capsules 44 pt tall with 8 pt outer insets,
@@ -415,7 +422,7 @@ In compact layouts:
   and **Delete**. Use an inset grouped list with the scope and count in the section header. Keep **Reopen**
   on the leading swipe and **Delete** on the trailing swipe, with full swipe disabled. Locked rows omit the
   delete swipe and disable bulk deletion. Keep the archive title and bulk action in the navigation bar.
-- Keep **New session** in the project menu, then group pinning and archive, copying the project name and absolute
+- Group project menu actions by pinning and archive, copying the project name and absolute
   path, opening panels and Git, project settings, and removal. Resolve the absolute path on the daemon when the
   user chooses to copy it. Separate destructive workspace and project removal from their settings and memory actions.
 
@@ -433,7 +440,7 @@ overflowing title's scroll view keeps the tap from the list.
   without empty columns. Center each in a 22 pt column that grows with the body text size. Leave 16 pt after
   the last column and mirror the layout in RTL. At default size, centers are 27 and 49 pt from the trailing edge.
   Include every trailing mark. In reading order, show the color dot, lock, pin and context ring for workspace and
-  project sessions, and the collapsed status, Git recovery, pin and More for projects.
+  project sessions, and the collapsed status, Git recovery, pin and New session for projects.
 - Keep the context ring (`SessionContextMark`) as a session row’s only trailing action, in the last column, with a
   centered target of at least 44 × 44 pt that never overlaps the row’s button. Give it its own VoiceOver label and
   leave the context size out of the row’s.
@@ -441,7 +448,7 @@ overflowing title's scroll view keeps the tap from the list.
   control with no row highlight), never a system button style, which also takes taps that land beside it.
 - At the accessibility text sizes put a session row’s trailing marks on a line of their own below its text, aligned to
   the trailing edge, in the archived list too. An archived row’s arrow stays beside the text.
-- Keep Git recovery and More targets at least 44 × 44 pt when separate. They may extend into the trailing
+- Keep Git recovery and New session targets at least 44 × 44 pt when separate. They may extend into the trailing
   inset or decorative columns, never into disclosure or each other. When directly adjacent, split their targets
   midway between the icons. Each is 33 × 44 pt at default size and grows in width with the columns.
 - Use compact project rows in the Sessions list. Align the open or closed folder with the project name.
@@ -454,9 +461,12 @@ overflowing title's scroll view keeps the tap from the list.
 - Make the folder, title and Git summary one disclosure button of at least 44 pt in height. VoiceOver reads the
   full title, Git summary and disclosure state together. At the default text size a short title and branch take
   about 60–72 pt including list insets. A project without a Git summary takes less room.
-- Show a compact, `--app-muted` pin indicator beside the trailing more button.
+- Show a compact, `--app-muted` pin indicator beside the trailing plus button.
   VoiceOver includes the pinned state in the disclosure label. A Git failure has its own danger-colored
-  recovery button when shown. The more and long-press menus offer **New session** and change pinning.
+  recovery button when shown. The plus opens **New session** directly. Long-press the disclosure for
+  the project menu. Omit **New session** from that menu.
+- Give the leading session status and agent marks independent 44 pt tap targets. Show the status label or
+  the agent’s account, model and effort in a popover without selecting the session.
 - Session rows show a compact warning lock (`--warning-soft-foreground`) followed by a muted pin (`--app-muted`)
   when those states apply. Use the same warning lock for archived sessions. VoiceOver
   reads the states with the row. Change session pinning or locking through the session menu. On unlocked live rows,
@@ -681,7 +691,7 @@ overflowing title's scroll view keeps the tap from the list.
 - Give a chart `ReportChartAxes` and draw the text on its fills in `ReportChartText`’s font. Leave out labels, then wrap
   them, before cutting any, and never leave only an ellipsis. The tooltip gives every name and value in full.
 - Give regular app buttons tap targets of at least 44 × 44 pt. See Project rows for adjacent Git recovery and
-  More. The compact accent-color palette in Appearance
+  New session. The compact accent-color palette in Appearance
   has a specific exception. Each swatch has a 34 × 44 pt tap target within its 34 pt horizontal pitch, so adjacent
   targets stay distinct and never overlap. Give each swatch a localized accessibility name and expose the active
   swatch with the VoiceOver selected trait (`.isSelected`).

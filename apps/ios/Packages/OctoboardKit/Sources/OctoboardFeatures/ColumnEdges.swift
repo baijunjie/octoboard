@@ -249,6 +249,54 @@
     }
   }
 
+  /// The session list and the detail keep independent navigation stacks on iPadOS 27.
+  struct SidebarGrip: View {
+    let width: CGFloat
+    let windowWidth: CGFloat
+    let limits: ClosedRange<CGFloat>
+    let resize: (CGFloat) -> Void
+    @Environment(\.localizer) private var l
+    @Environment(\.layoutDirection) private var direction
+    @GestureState private var start: CGFloat?
+
+    private func setWidth(_ value: CGFloat) {
+      resize(min(limits.upperBound, max(limits.lowerBound, value)))
+    }
+
+    var body: some View {
+      Rectangle().fill(Color(uiColor: HeldEdge.color).opacity(start == nil ? 0 : 1))
+        .frame(width: HeldEdge.width)
+        .frame(width: 24)
+        .scrollsSideways()
+        .contentShape(Rectangle())
+        .gesture(
+          LongPressGesture(minimumDuration: EdgeHold.contentDelay, maximumDistance: EdgeHold.scrollSlop)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .updating($start) { value, initial, _ in
+              if case .second(true, _) = value, initial == nil { initial = width }
+            }
+            .onChanged { value in
+              guard case .second(true, let drag?) = value, let start else { return }
+              setWidth(start + drag.translation.width * (direction == .rightToLeft ? -1 : 1))
+            }
+        )
+        .ignoresSafeArea(.container, edges: .vertical)
+        .accessibilityElement()
+        .accessibilityLabel(Text(verbatim: l.shared("pane.resizeSidebar")))
+        .accessibilityValue(
+          Text(verbatim: Double(width / windowWidth).formatted(.percent.precision(.fractionLength(0)).locale(l.locale)))
+        )
+        .accessibilityAdjustableAction { adjustment in
+          switch adjustment {
+          case .increment: setWidth(width + PanelEdge.step)
+          case .decrement: setWidth(width - PanelEdge.step)
+          @unknown default: break
+          }
+        }
+        .transaction { $0.animation = nil }
+    }
+  }
+
   /// Resizes the panel by its leading edge, which shows only while it is held.
   struct PanelEdge: ViewModifier {
     let panelWidth: CGFloat

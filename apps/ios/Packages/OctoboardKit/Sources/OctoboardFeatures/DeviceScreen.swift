@@ -345,13 +345,15 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
     let inDetail = navigation.archive == nil && panel != nil && (navigation.panelDetail || layout == .covering)
     HomeSplitView(layout: layout, scrollingPanel: panel != .terminal, panelInDetail: inDetail) {
       sidebar()
-    } detail: {
+    } detail: { widthWithoutPanel in
       if let target = navigation.archive {
         archive(target)
       } else {
         // Keep the live terminal attached and preserve its scrollback while the panel is open.
         ZStack {
-          if !navigation.panelDetail { session(hasPanel: hasPanel).withholdsPageBackground(inDetail) }
+          if !navigation.panelDetail {
+            session(hasPanel: hasPanel, widthWithoutPanel: widthWithoutPanel).withholdsPageBackground(inDetail)
+          }
           if inDetail { auxiliary.transition(.move(edge: .trailing)) }
         }
       }
@@ -376,11 +378,11 @@ private struct TabletDetail<Sidebar: View, Archive: View>: View {
     }
   }
 
-  private func session(hasPanel: Bool) -> some View {
-    // A landscape split leaves at least 540 pt once the panel exits, even with the widest sidebar.
-    // Start unfolding on dismissal while the measured column still has its old, possibly dragged width.
+  private func session(hasPanel: Bool, widthWithoutPanel: CGFloat) -> some View {
+    // During panel dismissal the measured session still has its old width. Choose the
+    // focus target using the space the session will have after the panel leaves.
     let covered = questions != nil || (hasPanel && layout == .covering)
-    let compactBar = hasPanel || (layout == .covering && measuredWidth < 540)
+    let compactBar = hasPanel || widthWithoutPanel < 540
     let title = covered ? (panel.map { l.shared($0.nameKey) } ?? "") : sessionTitle
     return SessionArea(client: client, navigation: $navigation, reachable: !covered)
       .opacity(questions == nil ? 1 : 0)

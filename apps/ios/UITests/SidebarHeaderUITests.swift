@@ -131,7 +131,9 @@ final class SidebarHeaderUITests: UITestCase {
   @MainActor
   func testRepositoryIsOnlyInOpenIn() {
     launch(["-demoDevice", "0"])
-    button("Actions for project \(isolated("octoboard"))").waitOrFail().tap()
+    let project = button("project-fold-p-octoboard")
+    scrollSidebar(to: project)
+    menu(on: project)
     button("Open in").waitOrFail()
     XCTAssertFalse(button(startingWith: "GitHub").exists)
     tap("Open in")
@@ -141,17 +143,19 @@ final class SidebarHeaderUITests: UITestCase {
   @MainActor
   func testTheProjectMenuStillOpensItsArchive() {
     launch(["-demoDevice", "0", "-demoClipboard", "YES"])
-    button("Actions for project \(isolated("octoboard"))").waitOrFail().tap()
+    let project = button("project-fold-p-octoboard")
+    scrollSidebar(to: project)
+    menu(on: project)
     XCTAssertFalse(button("Focus mode").exists)
     XCTAssertTrue(button("Pin").waitOrFail().isEnabled)
     button("Open in").waitOrFail()
     tapMenuItem("Copy project name")
     // The menu's dismissal has already used part of the brief confirmation's lifetime.
     XCTAssertTrue(text("Project name copied").exists)
-    button("Actions for project \(isolated("octoboard"))").tap()
+    menu(on: project)
     tapMenuItem("Copy absolute path")
     XCTAssertTrue(text("Path copied").exists || text("Path copied").waitForExistence(timeout: 2))
-    button("Actions for project \(isolated("octoboard"))").tap()
+    menu(on: project)
     tapMenuItem("View archive")
     app.navigationBars["Archived sessions"].waitOrFail()
     XCTAssertEqual(button("Close").exists, usesHomeColumns)

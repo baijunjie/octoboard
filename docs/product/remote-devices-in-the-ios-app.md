@@ -224,6 +224,9 @@ to switch.
 
 In iPad windows at least 680 points wide, the sidebar takes up its own column in both orientations.
 In landscape from 960 points wide, the panel opens beside the session whether the sidebar is open or closed.
+In this layout the panel is 220 to 400 points wide. Its maximum drops below 400 when necessary to leave
+room for a 400-point sidebar, system spacing and at least 240 points for the session. This limit applies
+even when the sidebar is narrower or hidden.
 In other windows with columns, the panel fills the entire session column while the sidebar is open.
 Close the panel to see the session beside the sidebar, or hide the sidebar to see the session beside the panel.
 The session and panel initially share the space equally. Showing the sidebar again hides the session and keeps your draft.
@@ -237,9 +240,19 @@ The edges and directions reverse in right-to-left languages.
 On iPadOS 26 or later, hold the edge between two columns for 0.15 seconds, then drag to adjust their widths.
 A quick swipe leaves the widths unchanged. You can start on either side of the sidebar's edge, whether
 the session or a panel is next to it. A full-height line marks the edge while you hold it. The panel has
-a shadow along its inner edge beside either the sidebar or the session. The session keeps at least 240 points.
+a shadow along its inner edge beside either the sidebar or the session. In landscape, the sidebar can be
+260 to 400 points wide. In portrait, the sidebar and the column beside it each keep at least 240 points.
+You can widen the sidebar until the other column reaches that minimum.
+In either orientation, the panel buttons other than Report move into **More** when a
+panel is beside the session or the session has less than 540 points of width with no panel open.
 With VoiceOver, swipe up or down on **Resize panel area** between the session and panel to widen or narrow
 the panel. Before iPadOS 26 the panel's width is fixed and a thin line separates it from the session.
+
+On iPadOS 27 or later, the **Sessions** tab remembers separate sidebar widths for portrait and landscape.
+Rotate the iPad to restore the width you chose for that orientation, as space permits. Use **Hide sessions**
+and **Show sessions** to hide and reopen the sidebar. With VoiceOver, select **Resize sidebar** on the divider
+to hear the sidebar’s share of the window width. Swipe up to widen it or down to narrow it, in 40-point steps
+up to the limits for that orientation.
 
 Files opens its viewer, search results and changes in a sheet. The sheet stays open when you rotate the iPad
 between two layouts with columns. Press and hold a file or folder in the tree or the filtered list to open

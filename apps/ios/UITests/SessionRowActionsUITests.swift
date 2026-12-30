@@ -2,6 +2,50 @@ import XCTest
 
 final class SessionRowActionsUITests: UITestCase {
   @MainActor
+  func testLeadingMarksOpenDetailsWithoutSelectingTheSession() {
+    launch(["-demoDevice", "0", "-demoStill", "YES"])
+    let row = button(startingWith: "Review the iOS sidebar,")
+    scrollSidebar(to: row)
+    let status = button("session-status-s-sidebar").waitOrFail()
+    let agent = button("session-agent-s-sidebar").waitOrFail()
+    for (leading, trailing) in [(status, agent), (agent, row)] {
+      XCTAssertLessThan(leading.frame.intersection(trailing.frame).width, 0.5)
+    }
+
+    let details = app.popovers.firstMatch
+    status.tap()
+    details.staticTexts["Waiting for you"].waitOrFail()
+    dismissSessionMarkDetails(details)
+    XCTAssertFalse(row.waitOrFail().isSelected)
+
+    agent.tap()
+    details.staticTexts["Claude Code"].waitOrFail()
+    for field in ["Account", "Model", "Effort"] {
+      let label = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", field, "Default")
+      details.staticTexts.matching(label).firstMatch.waitOrFail()
+    }
+    dismissSessionMarkDetails(details)
+    XCTAssertFalse(row.waitOrFail().isSelected)
+    expectSessionList()
+  }
+
+  @MainActor
+  func testLeadingMarkRetainsTheRowsLongPressMenu() {
+    launch(["-demoDevice", "0", "-demoStill", "YES"])
+    let mark = button("session-agent-s-sidebar")
+    scrollSidebar(to: mark)
+    menu(on: mark)
+    button("Copy session ID").waitOrFail()
+    XCTAssertFalse(app.popovers.firstMatch.exists)
+  }
+
+  @MainActor
+  private func dismissSessionMarkDetails(_ details: XCUIElement) {
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+    details.waitGone()
+  }
+
+  @MainActor
   func testBindPickerAsksBeforeChangingAProjectSessionOwner() {
     launch(["-demoDevice", "0", "-demoStill", "YES"])
     let title = "Review the iOS sidebar"
@@ -94,12 +138,19 @@ final class SessionRowActionsUITests: UITestCase {
 
   @MainActor
   private func swipe(_ row: XCUIElement, right: Bool, full: Bool = false) {
-    let start = row.coordinate(withNormalizedOffset: CGVector(dx: right ? 0.08 : 0.92, dy: 0.5))
-    // The accessible button excludes the cell insets and the context ring.
-    let distance = full ? row.frame.width * 0.92 + 16 : 80
-    start.press(
-      forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: right ? distance : -distance, dy: 0)),
-      withVelocity: 420, thenHoldForDuration: 0)
+    let cell = app.cells.containing(.button, identifier: row.label).firstMatch.waitOrFail()
+    let markPrefix = right ? "session-status-" : "session-context-"
+    let mark = cell.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", markPrefix)).firstMatch
+    // An overflowing title scrolls horizontally. Start on the mark when that edge has one.
+    let start =
+      mark.exists
+      ? mark.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      : row.coordinate(withNormalizedOffset: CGVector(dx: right ? 0.08 : 0.92, dy: 0.5))
+    let finish =
+      full
+      ? cell.coordinate(withNormalizedOffset: CGVector(dx: right ? 0.97 : 0.03, dy: 0.5))
+      : start.withOffset(CGVector(dx: right ? 80 : -80, dy: 0))
+    start.press(forDuration: 0.05, thenDragTo: finish, withVelocity: 420, thenHoldForDuration: 0)
   }
 
   @MainActor

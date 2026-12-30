@@ -181,6 +181,30 @@ class UITestCase: XCTestCase {
   @MainActor
   func button(_ label: String) -> XCUIElement { app.buttons[label].firstMatch }
 
+  enum SidebarAction: Equatable {
+    case hide
+    case show
+
+    var opposite: Self { self == .hide ? .show : .hide }
+  }
+
+  /// Sessions can draw its own toggle. The other tabs still use the native split button.
+  @MainActor
+  func sidebarButton(_ action: SidebarAction, onSessions: Bool = true) -> XCUIElement {
+    let native = action == .hide ? "Hide Sidebar" : "Show Sidebar"
+    guard onSessions else { return button(native) }
+    let sessions = action == .hide ? "Hide sessions" : "Show sessions"
+    return app.buttons.matching(NSPredicate(format: "label IN %@", [native, sessions])).firstMatch
+  }
+
+  @MainActor
+  func tapSidebarButton(
+    _ action: SidebarAction, onSessions: Bool = true, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let toggle = sidebarButton(action, onSessions: onSessions).waitOrFail(file: file, line: line)
+    tap(toggle.label, file: file, line: line)
+  }
+
   /// The app's own buttons named `label`, leaving out the keyboard's (an iPad's keyboard has a Hide keyboard key of its
   /// own). A key counts by its center: on an iPad mini that key reaches past the edge of the keyboard's frame.
   @MainActor

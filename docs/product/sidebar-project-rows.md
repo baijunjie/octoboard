@@ -116,6 +116,14 @@ coordinators and sessions bound to a hub session stay at the project's own level
 two levels deep. The nesting has no fold control of its own: the sessions under an owner fold away with their project,
 like every other session row.
 
+## Project rows in the iOS app
+
+Tap the folder, project name or Git summary to expand or collapse the project. Long-press the same area to open
+the project menu. On iPhone and iPad, this is the only way to open the menu by touch.
+
+The **+** at the end of the row opens the new-session form for that project without expanding or collapsing it.
+The button is disabled when no agent is available to open a session. The project menu has no **New session** item.
+
 ## Project menu keyboard shortcuts
 
 A project's action menu offers these letters on its top-level actions, in its row, its focus header and its heading

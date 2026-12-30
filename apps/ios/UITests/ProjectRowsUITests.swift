@@ -1,8 +1,9 @@
+import UIKit
 import XCTest
 
 final class ProjectRowsUITests: UITestCase {
   @MainActor
-  func testDisclosureAndProjectActionsAreIndependent() {
+  func testDisclosureNewSessionAndProjectMenuAreIndependent() {
     launch(["-demoDevice", "0"])
     expectSessionList()
     let project = button("project-fold-p-octoboard")
@@ -21,18 +22,20 @@ final class ProjectRowsUITests: UITestCase {
     XCTAssertEqual(project.frame.minX, titleLeading, accuracy: 1)
     XCTAssertTrue(project.label.contains("Waiting for you"))
     XCTAssertEqual(project.value as? String, "Collapsed")
-    let actions = button("project-actions-p-octoboard").waitOrFail()
-    assertSeparateTargets(project, actions)
-    actions.tap()
-    tap("New session")
+    let newSession = button("project-new-session-p-octoboard").waitOrFail()
+    XCTAssertEqual(newSession.label, "New session in \(isolated("octoboard"))")
+    assertSeparateTargets(project, newSession)
+    newSession.tap()
     app.navigationBars["Open session"].waitOrFail()
     tapSheetAction("Cancel", in: "Open session")
     app.navigationBars["Open session"].waitGone()
     XCTAssertEqual(project.value as? String, "Collapsed")
     session.waitGone()
 
-    actions.tap()
-    tap("Rename")
+    menu(on: project)
+    button("Pin").waitOrFail()
+    XCTAssertFalse(button("New session").exists)
+    tapMenuItem("Rename")
     app.navigationBars["Rename project"].waitOrFail()
     tapSheetAction("Cancel", in: "Rename project")
     app.navigationBars["Rename project"].waitGone()
@@ -45,20 +48,66 @@ final class ProjectRowsUITests: UITestCase {
   }
 
   @MainActor
+  func testOpeningProjectSessionKeepsThePortraitSidebarDocked() throws {
+    try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+    let device = XCUIDevice.shared
+    let original = device.orientation
+    defer { device.orientation = original }
+    device.orientation = .portrait
+    launchDetail(["-demoDevice", "0"])
+    turnWindow(to: .portrait)
+    try XCTSkipUnless(usesHomeColumns)
+
+    let project = button("project-fold-p-octoboard")
+    let newSession = button("project-new-session-p-octoboard")
+    let session = button(startingWith: "Review the iOS sidebar,")
+    let terminal = app.otherElements["Terminal input"]
+    scrollSidebar(to: project)
+
+    func expectDockedSidebar(file: StaticString = #filePath, line: UInt = #line) {
+      eventually("The session and sidebar should be visible beside one another", file: file, line: line) {
+        newSession.isHittable && terminal.isHittable && newSession.frame.maxX <= terminal.frame.minX
+      }
+      XCTAssertTrue(session.waitOrFail(file: file, line: line).isSelected, file: file, line: line)
+      XCTAssertEqual(project.value as? String, "Expanded", file: file, line: line)
+    }
+
+    expectDockedSidebar()
+    let dialog = app.navigationBars["Open session"]
+    for _ in 0..<3 {
+      newSession.tap()
+      dialog.waitOrFail()
+      XCTAssertTrue(app.staticTexts["session.context"].waitOrFail().label.contains("octoboard"))
+      tapSheetAction("Cancel", in: "Open session")
+      dialog.waitGone()
+      expectDockedSidebar()
+    }
+
+    project.tap()
+    session.waitGone()
+    XCTAssertEqual(project.value as? String, "Collapsed")
+    project.tap()
+    expectDockedSidebar()
+  }
+
+  @MainActor
   func testProjectPinChangesOnlyThroughTheMenu() {
     launch(["-demoDevice", "0"])
     let project = button("project-fold-p-docs")
-    let actions = button("project-actions-p-docs")
+    let actions = button("project-new-session-p-docs")
     scrollSidebar(to: project)
     XCTAssertTrue(project.waitOrFail().label.contains("pinned"))
     XCTAssertFalse(button("Unpin \(isolated("docs"))").exists)
     assertSeparateTargets(project, actions)
-    let indicator = project.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
-    indicator.withOffset(CGVector(dx: (actions.frame.minX - project.frame.maxX) / 2, dy: 0)).tap()
+    let indicator = actions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    for offset: CGFloat in [-22, -19] {
+      indicator.withOffset(CGVector(dx: offset, dy: 0)).tap()
+      XCTAssertFalse(app.navigationBars["Open session"].exists)
+    }
     XCTAssertTrue(project.label.contains("pinned"))
 
     let foldState = project.value as? String
-    actions.tap()
+    menu(on: project)
     tapMenuItem("Unpin")
     eventually("The project is still pinned") { project.exists && !project.label.contains("pinned") }
     XCTAssertEqual(project.value as? String, foldState)
@@ -183,14 +232,13 @@ final class ProjectRowsUITests: UITestCase {
   }
 
   @MainActor
-  func testProjectLongPressCreatesInCollapsedProject() {
+  func testProjectAddCreatesInCollapsedProject() {
     launch(["-demoDevice", "0"])
     expectSessionList()
     let project = button("project-fold-p-daemon")
     scrollSidebar(to: project)
     XCTAssertEqual(project.value as? String, "Collapsed")
-    project.press(forDuration: 1)
-    tap("New session")
+    button("project-new-session-p-daemon").waitOrFail().tap()
     openSession(titled: "Work in daemon tools", dialog: "Open session")
     backToSessions()
 
@@ -213,7 +261,7 @@ final class ProjectRowsUITests: UITestCase {
     scrollSidebar(to: project)
     scrollSidebar(to: failure)
     let previousState = project.value as? String
-    assertSeparateTargets(project, failure, button("project-actions-p-website"), minimumActionWidth: 33)
+    assertSeparateTargets(project, failure, button("project-new-session-p-website"), minimumActionWidth: 33)
 
     failure.tap()
     tap("Try again")
@@ -228,10 +276,12 @@ final class ProjectRowsUITests: UITestCase {
     expectSessionList()
     let project = button("project-fold-p-daemon")
     scrollSidebar(to: project)
-    button("project-actions-p-daemon").waitOrFail().tap()
-    XCTAssertFalse(button("New session").waitOrFail().isEnabled)
+    XCTAssertFalse(button("project-new-session-p-daemon").waitOrFail().isEnabled)
+    menu(on: project)
+    let pin = button("Pin").waitOrFail()
+    XCTAssertFalse(button("New session").exists)
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
-    button("New session").waitGone()
+    pin.waitGone()
 
     project.tap()
     let empty = emptyProjectRow("No sessions yet")
@@ -245,7 +295,7 @@ final class ProjectRowsUITests: UITestCase {
         + largeTextArguments)
     let project = button("project-fold-p-docs")
     scrollSidebar(to: project)
-    let actions = button("project-actions-p-docs").waitOrFail()
+    let actions = button("project-new-session-p-docs").waitOrFail()
     let leading = project.frame.maxX
     XCTAssertLessThan(actions.frame.midX, project.frame.midX)
     if checksLargeText { XCTAssertGreaterThan(project.frame.height, 72) }

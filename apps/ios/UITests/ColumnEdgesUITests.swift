@@ -4,6 +4,7 @@ import XCTest
 /// The edges of the iPad's columns: nothing marks one until it is held, and the panel's own button closes it.
 final class ColumnEdgesUITests: UITestCase {
   private static let panels = ["Files", "Terminal", "Processes", "Report"]
+  private static let appControlledColumns = ["-sessionColumns", "YES"]
 
   @MainActor
   private func launchColumns(
@@ -22,13 +23,17 @@ final class ColumnEdgesUITests: UITestCase {
       turnWindow(to: orientation)
       try XCTSkipUnless(usesHomeColumns)
     }
+    if arguments.starts(with: Self.appControlledColumns) {
+      app.otherElements["Resize sidebar"].firstMatch.waitOrFail()
+    }
   }
 
   @MainActor
   func testPanelEdgeShowsOnlyWhileHeld() throws {
     try launchColumns(["-demoPanel", "processes"])
     let panel = app.navigationBars["Processes"].waitOrFail()
-    checkEdge("The panel's edge", of: panel, \.minX, drag: 50)
+    let drag: CGFloat = panel.restingFrame().width > 300 ? 50 : -50
+    checkEdge("The panel's edge", of: panel, \.minX, drag: drag)
   }
 
   @MainActor
@@ -150,6 +155,228 @@ final class ColumnEdgesUITests: UITestCase {
     XCTAssertGreaterThan((sourceName.restingFrame().minX - before.minX) * drag, 0)
   }
 
+  @MainActor
+  func testPortraitFilesCanNarrowTo240AfterRotation() throws {
+    try launchColumns(Self.appControlledColumns + ["-demoPanel", "files"])
+    let files = app.navigationBars["Files"].waitOrFail()
+    turnWindow(to: .portrait)
+    let sidebar = app.navigationBars["Sessions"].waitOrFail()
+    let sources = button("Sources").waitOrFail()
+    let modes = app.segmentedControls.containing(.button, identifier: "Changes").firstMatch.waitOrFail()
+    let window = app.frame
+
+    let wideSidebar = resizeSidebar(sidebar, toward: window.maxX - 226)
+    XCTAssertGreaterThan(wideSidebar.width, 400)
+    let filesLeading = 2 * modes.restingFrame().midX - window.maxX
+    XCTAssertEqual(window.maxX - filesLeading, 240, accuracy: 20)
+    XCTAssertEqual(filesLeading, wideSidebar.maxX, accuracy: 20)
+    XCTAssertTrue(files.exists && sources.isHittable)
+    XCTAssertFalse(button("Find in folder").exists)
+
+    menu(on: sources)
+    button("Find in folder").waitOrFail()
+  }
+
+  @MainActor
+  func testPortraitSidebarResizesPast400AndKeepsBothColumnsAtLeast240Points() throws {
+    try launchColumns([], orientation: .portrait)
+    let sidebar = app.navigationBars["Sessions"].waitOrFail()
+    let terminal = app.otherElements["Terminal input"].waitOrFail()
+    let window = app.frame
+    let minimum: CGFloat = 240
+    // A small overrun reaches the resize stop without pulling the sidebar shut.
+    let overrun: CGFloat = 14
+    // UIKit insets the bar and terminal within their native columns.
+    let insetAllowance: CGFloat = 20
+
+    let wideSidebar = resizeSidebar(sidebar, toward: window.maxX - minimum + overrun)
+    let narrowTerminal = recordPortraitColumns("Widest sidebar", sidebar: wideSidebar, terminal: terminal)
+    XCTAssertGreaterThan(wideSidebar.width, 400)
+    XCTAssertEqual(window.maxX - wideSidebar.maxX, minimum, accuracy: insetAllowance)
+    XCTAssertEqual(narrowTerminal.width, minimum, accuracy: insetAllowance)
+
+    let narrowSidebar = resizeSidebar(sidebar, toward: window.minX + minimum - overrun)
+    let wideTerminal = recordPortraitColumns("Narrowest sidebar", sidebar: narrowSidebar, terminal: terminal)
+    XCTAssertEqual(narrowSidebar.width, minimum, accuracy: insetAllowance)
+    XCTAssertGreaterThan(wideTerminal.width, 400)
+    XCTAssertEqual(wideTerminal.width, window.maxX - narrowSidebar.maxX, accuracy: insetAllowance)
+  }
+
+  @MainActor
+  func testAppControlledPortraitSidebarKeepsItsWidthThroughSheetAndVisibilityChanges() throws {
+    try launchColumns(Self.appControlledColumns, orientation: .portrait)
+    let sidebar = app.navigationBars["Sessions"].waitOrFail()
+    let terminal = app.otherElements["Terminal input"].waitOrFail()
+    let window = app.frame
+    let minimum: CGFloat = 240
+    let overrun: CGFloat = 14
+    let insetAllowance: CGFloat = 20
+
+    let narrow = resizeSidebar(sidebar, toward: window.minX + minimum - overrun)
+    let wideTerminal = recordPortraitColumns("App-controlled narrowest sidebar", sidebar: narrow, terminal: terminal)
+    XCTAssertEqual(narrow.width, minimum, accuracy: insetAllowance)
+    XCTAssertGreaterThan(wideTerminal.width, 400)
+    XCTAssertEqual(wideTerminal.width, window.maxX - narrow.maxX, accuracy: insetAllowance)
+
+    let wide = resizeSidebar(sidebar, toward: window.maxX - minimum + overrun)
+    let narrowTerminal = recordPortraitColumns("App-controlled widest sidebar", sidebar: wide, terminal: terminal)
+    XCTAssertGreaterThan(wide.width, 400)
+    XCTAssertEqual(narrowTerminal.width, minimum, accuracy: insetAllowance)
+
+    let add = button("project-new-session-p-octoboard")
+    let dialog = app.navigationBars["Open session"]
+    scrollSidebar(to: add)
+    add.tap()
+    dialog.waitOrFail()
+    XCTAssertTrue(app.staticTexts["session.context"].waitOrFail().label.contains("octoboard"))
+    tapSheetAction("Cancel", in: "Open session")
+    dialog.waitGone()
+    eventually("The session should stay beside the wide sidebar after cancelling") {
+      terminal.isHittable && abs(sidebar.frame.width - wide.width) <= 2
+    }
+
+    tapSidebarButton(.hide)
+    sidebar.waitGone()
+    eventually("Hiding the sidebar should give its width to the session") {
+      terminal.isHittable && terminal.frame.width > wideTerminal.width
+    }
+    tapSidebarButton(.show)
+    sidebar.waitOrFail()
+    eventually("Showing the sidebar should restore its width beside the session") {
+      terminal.isHittable && abs(sidebar.frame.width - wide.width) <= 2
+        && abs(terminal.frame.width - narrowTerminal.width) <= 2
+    }
+  }
+
+  @MainActor
+  func testPortraitSidebarStillWidensAfterNewSessionSheetAndRotation() throws {
+    try launchColumns([], orientation: .portrait)
+    let sidebar = app.navigationBars["Sessions"].waitOrFail()
+    let terminal = app.otherElements["Terminal input"].waitOrFail()
+    let add = button("project-new-session-p-octoboard")
+    let dialog = app.navigationBars["Open session"]
+    scrollSidebar(to: add)
+    add.tap()
+    dialog.waitOrFail()
+
+    turnWindow(to: .landscapeLeft)
+    tapSheetAction("Cancel", in: "Open session")
+    dialog.waitGone()
+    eventually("The selected session should be usable after closing the sheet in landscape") { terminal.isHittable }
+
+    turnWindow(to: .portrait)
+    let window = app.frame
+    let wideSidebar = resizeSidebar(sidebar, toward: window.maxX - 240 + 14)
+    let narrowTerminal = recordPortraitColumns(
+      "Widest sidebar after sheet and rotation", sidebar: wideSidebar, terminal: terminal)
+    XCTAssertGreaterThan(wideSidebar.width, 400)
+    XCTAssertEqual(window.maxX - wideSidebar.maxX, 240, accuracy: 20)
+    XCTAssertEqual(narrowTerminal.width, 240, accuracy: 20)
+  }
+
+  @MainActor
+  private func recordPortraitColumns(
+    _ label: String, sidebar: CGRect, terminal: XCUIElement, file: StaticString = #filePath, line: UInt = #line
+  ) -> CGRect {
+    let content = terminal.restingFrame(file: file, line: line)
+    print("\(label). Window \(app.frame), sidebar \(sidebar), terminal \(content)")
+    let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    screenshot.name = label
+    screenshot.lifetime = .keepAlways
+    add(screenshot)
+    XCTAssertTrue(terminal.isHittable, file: file, line: line)
+    XCTAssertGreaterThanOrEqual(content.minX, sidebar.maxX - 2, file: file, line: line)
+    return content
+  }
+
+  @MainActor
+  func testLandscapeSidebarResizesBetween260And400AndKeepsTheToolbarExpanded() throws {
+    try launchColumns(Self.appControlledColumns)
+    turnWindow(to: .landscapeLeft)
+    let sidebar = app.navigationBars["Sessions"].waitOrFail()
+    let session = app.navigationBars["Review the iOS sidebar"]
+    let showFiles = session.buttons["Show files panel"].firstMatch
+    let more = session.buttons["More"].firstMatch
+    let files = app.navigationBars["Files"]
+    let terminal = app.otherElements["Terminal input"].waitOrFail()
+    let left = app.frame.minX
+    let insetAllowance: CGFloat = 15
+
+    func expectExpandedToolbar(file: StaticString = #filePath, line: UInt = #line) {
+      eventually("The landscape session should offer Files in its toolbar", file: file, line: line) {
+        showFiles.isHittable && more.isOutOfReach
+      }
+    }
+
+    expectExpandedToolbar()
+    let wide = resizeSidebar(sidebar, toward: left + 480)
+    XCTAssertEqual(wide.width, 400, accuracy: insetAllowance)
+    expectExpandedToolbar()
+
+    showFiles.tap()
+    let hideFiles = files.buttons["Hide files panel"].waitOrFail()
+    eventually("Files should open beside the usable terminal in landscape") {
+      hideFiles.isHittable && terminal.isHittable && terminal.frame.maxX <= files.frame.minX + 2
+    }
+    hideFiles.tap()
+    files.waitGone()
+    expectExpandedToolbar()
+
+    let narrow = resizeSidebar(sidebar, toward: left + 248)
+    XCTAssertEqual(narrow.width, 260, accuracy: insetAllowance)
+    expectExpandedToolbar()
+  }
+
+  @MainActor
+  func testLandscapeFilesResizesBetweenItsLimitsWithoutMovingTheSidebar() throws {
+    try launchColumns(Self.appControlledColumns + ["-demoPanel", "files"])
+    turnWindow(to: .landscapeLeft)
+    let sidebar = app.navigationBars["Sessions"].waitOrFail()
+    let files = app.navigationBars["Files"].waitOrFail()
+    let terminal = app.otherElements["Terminal input"].waitOrFail()
+    let window = app.frame
+    let resizeArea = app.otherElements["Resize panel area"].firstMatch.waitOrFail()
+    // Exercise the tighter available-width limit too when the landscape window is narrow.
+    if sidebar.restingFrame().width < 390 {
+      resizeSidebar(sidebar, toward: window.minX + 480)
+    }
+    let baseline = sidebar.restingFrame()
+    let maximum = min(400, window.maxX - baseline.maxX - 240)
+
+    @discardableResult
+    func resizeFiles(toward width: CGFloat, file: StaticString = #filePath, line: UInt = #line) -> CGRect {
+      let frame = files.restingFrame()
+      // A software keyboard can leave only part of the resize area reachable.
+      let start = resizeArea.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      let target = start.withOffset(CGVector(dx: frame.width - width, dy: 0))
+      XCTAssertTrue(
+        resizes(files, \.minX, from: frame.minX) {
+          start.press(forDuration: 0.3, thenDragTo: target, withVelocity: .default, thenHoldForDuration: 0.3)
+        }, "Files should resize toward \(width) points", file: file, line: line)
+      let left = sidebar.restingFrame(file: file, line: line)
+      let center = terminal.restingFrame(file: file, line: line)
+      let right = files.restingFrame(file: file, line: line)
+      XCTAssertEqual(left.minX, baseline.minX, accuracy: 2, file: file, line: line)
+      XCTAssertEqual(left.maxX, baseline.maxX, accuracy: 2, file: file, line: line)
+      XCTAssertTrue(terminal.isHittable, file: file, line: line)
+      XCTAssertGreaterThanOrEqual(center.minX, left.maxX - 2, file: file, line: line)
+      XCTAssertLessThanOrEqual(center.maxX, right.minX + 2, file: file, line: line)
+      XCTAssertGreaterThanOrEqual(center.width, 220, "The terminal may have content insets", file: file, line: line)
+      return right
+    }
+
+    // The default width can already be at either stop.
+    if files.restingFrame().width <= 223 {
+      resizeFiles(toward: 275)
+    }
+    let narrow = resizeFiles(toward: 190)
+    XCTAssertEqual(narrow.width, 220, accuracy: 8)
+
+    let wide = resizeFiles(toward: 465)
+    XCTAssertEqual(wide.width, maximum, accuracy: 15)
+    XCTAssertLessThanOrEqual(wide.width, 402)
+  }
+
   /// The system resizes from well beside the edge too, over the columns' content, and not from further away.
   @MainActor
   func testSidebarEdgeShowsWhereverTheSystemResizes() throws {
@@ -160,7 +387,7 @@ final class ColumnEdgesUITests: UITestCase {
     for offset: CGFloat in [-30, -18, -8, 8, 18, 30] {
       let edge = sidebar.restingFrame().maxX
       let start = origin.withOffset(CGVector(dx: edge + offset, dy: app.frame.height * 0.75))
-      // Towards the side with room: the sidebar takes between 340 and 400 pt, and floats 10 pt in.
+      // Reverse direction as the sidebar widens to leave space for the next drag.
       let drag: CGFloat = edge > 380 ? -50 : 50
       let before = shot()
       let shown = held { start.press(forDuration: $0) }.contains { line(in: $0, over: before, near: edge) != nil }
@@ -182,7 +409,8 @@ final class ColumnEdgesUITests: UITestCase {
     XCTAssertLessThan(panel.restingFrame().maxX, sidebar.restingFrame().minX)
     checkShadow(
       from: panel.frame.maxX, like: sidebar.frame.minX, towards: -1, at: [4, app.frame.height - 3])
-    checkEdge("The mirrored panel's edge", of: panel, \.maxX, drag: -50)
+    let panelDrag: CGFloat = panel.restingFrame().width > 300 ? -50 : 50
+    checkEdge("The mirrored panel's edge", of: panel, \.maxX, drag: panelDrag)
     checkEdge("The mirrored sidebar's edge", of: sidebar, \.minX, drag: 40)
   }
 
@@ -285,7 +513,8 @@ final class ColumnEdgesUITests: UITestCase {
       try launchColumns(open.map { ["-demoPanel", $0.lowercased()] } ?? [])
       let sidebar = app.navigationBars["Sessions"].waitOrFail()
       // Further than the 56 pt that make a swipe.
-      for drag: CGFloat in [-100, 100] {
+      let firstDrag: CGFloat = sidebar.restingFrame().width > 330 ? -100 : 100
+      for drag in [firstDrag, -firstDrag] {
         let edge = sidebar.restingFrame().maxX
         let start = app.coordinate(withNormalizedOffset: .zero)
           .withOffset(CGVector(dx: edge + 10, dy: app.frame.height * 0.4))
@@ -420,6 +649,28 @@ final class ColumnEdgesUITests: UITestCase {
       dragged.contains { self.line(in: $0.pixels, over: after, near: moved, at: heights) != nil },
       "\(name) should stay marked where it was dragged", file: file, line: number)
     XCTAssertNil(line(in: after, near: moved), "\(name) stays after a drag", file: file, line: number)
+  }
+
+  @MainActor
+  @discardableResult
+  private func resizeSidebar(
+    _ sidebar: XCUIElement, toward target: CGFloat, file: StaticString = #filePath, line: UInt = #line
+  ) -> CGRect {
+    let window = app.frame
+    let edge = sidebar.restingFrame().maxX
+    let resizeArea = app.otherElements["Resize sidebar"].firstMatch
+    let start =
+      resizeArea.exists
+      ? resizeArea.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      : app.coordinate(withNormalizedOffset: .zero).withOffset(
+        CGVector(dx: edge - window.minX + 10, dy: window.height * 0.4))
+    XCTAssertTrue(
+      resizes(sidebar, \.maxX, from: edge) {
+        start.press(
+          forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: target - edge, dy: 0)),
+          withVelocity: .default, thenHoldForDuration: 0.3)
+      }, "The sidebar should resize toward \(target)", file: file, line: line)
+    return sidebar.restingFrame()
   }
 
   /// Whether `drag` moves the edge, in three tries: a single synthesized drag is now and then lost, for a reason not

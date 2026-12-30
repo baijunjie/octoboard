@@ -161,25 +161,155 @@ struct SidebarAcrossTabsTests {
     window.isHidden = false
     window.layoutIfNeeded()
 
-    // Read the first layout with visible detail content, even if a later layout changes its display mode.
-    var opening: (split: UISplitViewController, mode: UISplitViewController.DisplayMode)?
-    await eventually {
-      let split = Self.visibleSplits(in: window).first {
-        guard let detail = $0.viewController(for: .secondary)?.viewIfLoaded else { return false }
-        return detail.window === window && !detail.bounds.isEmpty
-      }
-      opening = split.map { ($0, $0.displayMode) }
-      return opening != nil
+    let appControlsColumns: Bool
+    if #available(iOS 27, *) {
+      appControlsColumns = true
+    } else {
+      #if DEBUG
+        appControlsColumns = UserDefaults.standard.bool(forKey: "sessionColumns")
+      #else
+        appControlsColumns = false
+      #endif
     }
-    #expect(opening?.mode == .oneBesideSecondary)
 
-    if #available(iOS 26, *) {
-      let split = try #require(opening?.split)
-      #expect(split.minimumSecondaryColumnWidth == 240)
+    // Read the first layout that exposes the selected session, before a later layout can correct the sidebar.
+    if appControlsColumns {
+      var opening: (sidebar: CGRect?, session: CGRect)?
+      await eventually {
+        let stacks = Self.visibleControllers(UINavigationController.self, in: window)
+        func frame(named title: String) -> CGRect? {
+          guard
+            let stack = stacks.first(where: {
+              $0.navigationBar.topItem?.title == title || $0.topViewController?.title == title
+            }), let view = stack.viewIfLoaded
+          else { return nil }
+          return view.convert(view.bounds, to: window)
+        }
+        guard let session = frame(named: "Selected session"), !session.isEmpty else { return false }
+        opening = (frame(named: "Sessions"), session)
+        return true
+      }
+      let frames = try #require(opening)
+      let sidebar = try #require(frames.sidebar)
+      #expect(sidebar.intersection(window.bounds).width >= 240)
+      #expect(frames.session.intersection(window.bounds).width >= 240)
+      #expect(sidebar.maxX <= frames.session.minX + 1)
+    } else {
+      var opening: (split: UISplitViewController, mode: UISplitViewController.DisplayMode)?
+      await eventually {
+        let split = Self.visibleSplits(in: window).first {
+          guard let detail = $0.viewController(for: .secondary)?.viewIfLoaded else { return false }
+          return detail.window === window && !detail.bounds.isEmpty
+        }
+        opening = split.map { ($0, $0.displayMode) }
+        return opening != nil
+      }
+      #expect(opening?.mode == .oneBesideSecondary)
+
+      if #available(iOS 26, *) {
+        let split = try #require(opening?.split)
+        #expect(split.minimumSecondaryColumnWidth == 240)
+      }
     }
 
     // Let UIKit finish opening the host before hiding the window.
     await eventually { host.appeared }
+  }
+
+  @available(iOS 26, *)
+  @Test(arguments: [CGFloat(744), CGFloat(834)])
+  func sidebarAndSessionShareTheSameMinimumWidth(width: CGFloat) async throws {
+    let tabs = try Tabs(size: CGSize(width: width, height: 1133))
+    defer { tabs.close() }
+    try await tabs.open(0)
+    try await tabs.expectSidebar(shown: true)
+    let split = try tabs.split()
+    #expect(split.minimumPrimaryColumnWidth == 240)
+    #expect(split.minimumSecondaryColumnWidth == 240)
+
+    let available = split.view.bounds.width
+    let maximum = split.maximumPrimaryColumnWidth
+    #expect(maximum > 400)
+    #expect(maximum <= available - 240)
+    // The sidebar and divider can consume some of the window beyond the requested column width.
+    #expect(maximum >= available - 240 - 20)
+  }
+
+  @available(iOS 26, *)
+  @Test func keyboardShortenedPortraitKeepsItsWiderSidebarLimit() async throws {
+    let width: CGFloat = 756
+    let tabHost = HomeTabHost()
+    // The tab bar measures the full portrait window while the keyboard reduces the proposed page height.
+    tabHost.barEdge = .init(width: width, bottom: 1133)
+    tabHost.keyboardPresented = true
+    let tabs = try Tabs(size: CGSize(width: width, height: 650), tabHost: tabHost)
+    defer { tabs.close() }
+    try await tabs.open(0)
+    try await tabs.expectSidebar(shown: true)
+    let split = try tabs.split()
+    try #require(split.view.bounds.height < split.view.bounds.width)
+
+    #expect(split.minimumPrimaryColumnWidth == 240)
+    #expect(split.maximumPrimaryColumnWidth > 400)
+    #expect(split.maximumPrimaryColumnWidth <= width - 240)
+  }
+
+  @available(iOS 26, *)
+  @Test func landscapeSidebarKeepsIts260To400PointBounds() async throws {
+    let tabs = try Tabs(size: CGSize(width: 1133, height: 756))
+    defer { tabs.close() }
+    try await tabs.open(0)
+    try await tabs.expectSidebar(shown: true)
+    let split = try tabs.split()
+    #expect(split.minimumPrimaryColumnWidth == 260)
+    #expect(split.maximumPrimaryColumnWidth == 400)
+  }
+
+  @available(iOS 26, *)
+  @Test(arguments: [CGSize(width: 756, height: 1133), CGSize(width: 1133, height: 756)])
+  func primaryMaximumReturnsToTheOrientationLimitAfterUIKitResetsIt(size: CGSize) async throws {
+    let tabs = try Tabs(size: size)
+    defer { tabs.close() }
+    try await tabs.open(0)
+    try await tabs.expectSidebar(shown: true)
+    let split = try tabs.split()
+    let original = split.maximumPrimaryColumnWidth
+    let portrait = size.height > size.width
+    if portrait {
+      try #require(original > 400)
+    } else {
+      try #require(original == 400)
+    }
+
+    let reset = portrait ? split.view.bounds.width * 0.4 : 520
+    split.maximumPrimaryColumnWidth = reset
+    #expect(split.maximumPrimaryColumnWidth == reset)
+
+    await eventually { split.maximumPrimaryColumnWidth == original }
+    #expect(split.maximumPrimaryColumnWidth == original)
+    try await tabs.expectSidebar(shown: true)
+  }
+
+  @available(iOS 26, *)
+  @Test func portraitPreferredDetailWidthReturnsAfterAnIndependentReset() async throws {
+    let tabs = try Tabs(size: CGSize(width: 756, height: 1133))
+    defer { tabs.close() }
+    try await tabs.open(0)
+    try await tabs.expectSidebar(shown: true)
+    let split = try tabs.split()
+    await eventually { split.preferredSecondaryColumnWidth == 240 }
+    try #require(split.preferredSecondaryColumnWidth == 240)
+    try #require(split.minimumSecondaryColumnWidth == 240)
+
+    // UIKit can reset the preferred width while leaving the minimum set.
+    split.preferredSecondaryColumnWidth = UISplitViewController.automaticDimension
+    #expect(split.preferredSecondaryColumnWidth == UISplitViewController.automaticDimension)
+    #expect(split.minimumSecondaryColumnWidth == 240)
+
+    await eventually { split.preferredSecondaryColumnWidth == 240 }
+    #expect(split.preferredSecondaryColumnWidth == 240)
+    #expect(split.minimumSecondaryColumnWidth == 240)
+    try await tabs.expectSidebar(shown: true)
   }
 
   @Test func aShownSidebarReturnsToItsColumnAfterAnOverlayLayout() async throws {
@@ -229,6 +359,37 @@ struct SidebarAcrossTabsTests {
     try await tabs.setSidebar(shown: true)
   }
 
+  @available(iOS 26, *)
+  @Test func detailWidthsReturnAfterAnAppSheetDismisses() async throws {
+    let sheets = SheetPresenter()
+    let tabs = try Tabs(size: CGSize(width: 756, height: 1133), sheets: sheets)
+    defer { tabs.close() }
+    try await tabs.open(0)
+    try await tabs.expectSidebar(shown: true)
+
+    sheets.present(SheetRoute(id: "new-session") { Text("Open session") })
+    await eventually { tabs.hasPresentedSheet }
+    try #require(tabs.hasPresentedSheet)
+    let split = try tabs.split()
+    let automatic = UISplitViewController.automaticDimension
+    UIView.performWithoutAnimation {
+      split.preferredSecondaryColumnWidth = automatic
+      split.minimumSecondaryColumnWidth = automatic
+    }
+    await afterNativeCallbacks()
+    #expect(split.minimumSecondaryColumnWidth == automatic)
+    #expect(split.preferredSecondaryColumnWidth == automatic)
+
+    sheets.dismiss()
+    await eventually {
+      !tabs.hasPresentedSheet && split.minimumSecondaryColumnWidth == 240 && split.preferredSecondaryColumnWidth == 240
+    }
+    try #require(!tabs.hasPresentedSheet)
+    #expect(split.minimumSecondaryColumnWidth == 240)
+    #expect(split.preferredSecondaryColumnWidth == 240)
+    try await tabs.expectSidebar(shown: true)
+  }
+
   @Test(arguments: [CGFloat(744), CGFloat(1024)])
   func aSwipeStartCountsAsAnEdgeOnlyInTheOuter24Points(width: CGFloat) {
     let edge = SideSwipeGesture.Coordinator.edge(at:width:)
@@ -252,6 +413,7 @@ struct SidebarAcrossTabsTests {
 
   private struct Root: View {
     @Bindable var window: WindowState
+    let tabHost: HomeTabHost?
 
     var body: some View {
       TabView(selection: $window.tab) {
@@ -266,6 +428,7 @@ struct SidebarAcrossTabsTests {
         }
       }
       .environment(\.homeSidebar, window.held)
+      .environment(\.homePicker, tabHost)
     }
   }
 
@@ -274,13 +437,21 @@ struct SidebarAcrossTabsTests {
     let window = WindowState()
     private let host: UIWindow
 
-    init(size: CGSize? = nil) throws {
+    init(size: CGSize? = nil, sheets: SheetPresenter? = nil, tabHost: HomeTabHost? = nil) throws {
       let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
       host = UIWindow(windowScene: scene)
       if let size { host.frame.size = size }
-      host.rootViewController = UIHostingController(rootView: Root(window: window))
+      let root = Root(window: window, tabHost: tabHost)
+      if let sheets {
+        host.rootViewController = UIHostingController(
+          rootView: root.presentingSheets(sheets, localizer: Localizer(language: "en")))
+      } else {
+        host.rootViewController = UIHostingController(rootView: root)
+      }
       host.isHidden = false
     }
+
+    var hasPresentedSheet: Bool { host.rootViewController?.presentedViewController != nil }
 
     func close() { host.isHidden = true }
 
@@ -337,10 +508,14 @@ struct SidebarAcrossTabsTests {
   }
 
   private static func visibleSplits(in window: UIWindow) -> [UISplitViewController] {
-    func splits(in controller: UIViewController) -> [UISplitViewController] {
-      ([controller as? UISplitViewController].compactMap { $0 }) + controller.children.flatMap { splits(in: $0) }
+    visibleControllers(UISplitViewController.self, in: window)
+  }
+
+  private static func visibleControllers<T: UIViewController>(_: T.Type, in window: UIWindow) -> [T] {
+    func descendants(of controller: UIViewController) -> [T] {
+      ([controller as? T].compactMap { $0 }) + controller.children.flatMap { descendants(of: $0) }
     }
-    return window.rootViewController.map { splits(in: $0).filter { $0.viewIfLoaded?.window === window } } ?? []
+    return window.rootViewController.map { descendants(of: $0).filter { $0.viewIfLoaded?.window === window } } ?? []
   }
 
   private final class AppearanceHost<Content: View>: UIHostingController<Content> {

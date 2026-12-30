@@ -4,8 +4,9 @@ final class RenameUITests: UITestCase {
   @MainActor
   func testProjectNameCountAppearsAtNinetyCharacters() {
     launch(["-demoDevice", "0"])
-    scrollSidebar(to: button("project-fold-p-octoboard"))
-    button("project-actions-p-octoboard").tap()
+    let project = button("project-fold-p-octoboard")
+    scrollSidebar(to: project)
+    menu(on: project)
     tapMenuItem("Rename")
     let name = field("Name").waitOrFail()
     name.typeText(String(repeating: "a", count: 80))
@@ -19,10 +20,9 @@ final class RenameUITests: UITestCase {
     launch(["-demoDevice", "0"])
     let dialog = "Rename project"
     let project = button("project-fold-p-octoboard")
-    let actions = button("project-actions-p-octoboard")
     scrollSidebar(to: project)
 
-    actions.tap()
+    menu(on: project)
     tapMenuItem("Rename")
     app.navigationBars[dialog].waitOrFail()
     let name = field("Name").waitOrFail()
@@ -37,7 +37,7 @@ final class RenameUITests: UITestCase {
     app.navigationBars[dialog].waitGone()
     eventually("The project name was not saved") { project.label.contains("New project name") }
 
-    actions.tap()
+    menu(on: project)
     tapMenuItem("Rename")
     XCTAssertEqual(name.waitOrFail().value as? String, "New project name")
     name.typeText(" draft")

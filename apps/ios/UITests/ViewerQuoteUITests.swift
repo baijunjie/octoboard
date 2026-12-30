@@ -40,9 +40,9 @@ final class ViewerQuoteUITests: UITestCase {
   @MainActor
   func testNoTarget() {
     launch(["-demoDevice", "0", "-demoOpenFile", ".editorconfig"])
-    let actions = button("project-actions-p-octoboard")
-    scrollSidebar(to: actions)
-    actions.tap()
+    let projectRow = button("project-fold-p-octoboard")
+    scrollSidebar(to: projectRow)
+    menu(on: projectRow)
     tapMenuItem("Open panel")
     tapMenuItem("Files")
     app.navigationBars[".editorconfig"].waitOrFail()

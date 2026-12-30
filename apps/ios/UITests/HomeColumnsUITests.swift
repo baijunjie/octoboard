@@ -16,9 +16,6 @@ extension UITestCase {
 }
 
 final class HomeColumnsUITests: UITestCase {
-  /// What the button that shows the sidebar is called beside an open panel, where the app draws it (`HomeSplitView`).
-  private static let revealBesidePanel = "Show sessions"
-
   @MainActor
   func testSidebarTitlesAndTogglesStayAlignedAcrossTabs() throws {
     try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
@@ -38,7 +35,7 @@ final class HomeColumnsUITests: UITestCase {
       app.navigationBars[title].waitOrFail()
       eventually("The \(title) title and sidebar toggle should line up with Remote devices") {
         guard let frame = self.heading(title) else { return false }
-        let buttonFrame = self.button("Hide Sidebar").frame
+        let buttonFrame = self.sidebarButton(.hide, onSessions: title == "Sessions").frame
         return abs(frame.minX - reference.minX) <= 1 && frame.maxX < buttonFrame.minX
           && abs(frame.midY - reference.midY) <= 1 && abs(frame.height - reference.height) <= 1
           && abs(buttonFrame.midX - toggle.midX) <= 1 && abs(buttonFrame.midY - toggle.midY) <= 1
@@ -106,12 +103,13 @@ final class HomeColumnsUITests: UITestCase {
         }
         // Shown and hidden, whichever the tab opens with: `testSidebarVisibilityFollowsTheWindowAcrossTabs` checks that.
         for _ in 0..<2 {
-          let hidden = button("Show Sidebar").exists
-          let toggle = hidden ? "Show Sidebar" : "Hide Sidebar"
-          tap(toggle)
-          button(hidden ? "Hide Sidebar" : "Show Sidebar").waitOrFail()
+          let sessions = tab == "Sessions"
+          let action: SidebarAction = sidebarButton(.show, onSessions: sessions).exists ? .show : .hide
+          let label = sidebarButton(action, onSessions: sessions).waitOrFail().label
+          tapSidebarButton(action, onSessions: sessions)
+          sidebarButton(action.opposite, onSessions: sessions).waitOrFail()
           expectOneBackground(
-            "\(tab), \(theme), after \(toggle)", dark: theme == "Dark",
+            "\(tab), \(theme), after \(label)", dark: theme == "Dark",
             and: [CGPoint(x: 4, y: 4)])
         }
         if tab == "Sessions" {
@@ -181,11 +179,12 @@ final class HomeColumnsUITests: UITestCase {
     launchDetail(["-demoDevice", "0"])
     try XCTSkipUnless(usesHomeColumns)
     let row = button(startingWith: "Review the iOS sidebar,").waitOrFail()
+    let cell = app.cells.containing(.button, identifier: row.label).firstMatch.waitOrFail()
     let terminal = app.otherElements["Terminal input"].waitOrFail()
     XCTAssertLessThan(row.frame.maxX, terminal.frame.minX)
     XCTAssertGreaterThanOrEqual(terminal.frame.width, 380)
     if app.frame.width >= 1000 {
-      XCTAssertGreaterThanOrEqual(row.frame.width, 320)
+      XCTAssertGreaterThanOrEqual(cell.frame.width, 320)
     }
 
     turnWindow(to: .landscapeLeft)
@@ -195,7 +194,7 @@ final class HomeColumnsUITests: UITestCase {
     XCTAssertLessThan(row.frame.maxX, terminal.frame.minX)
     XCTAssertLessThan(terminal.frame.maxX, files.frame.minX)
     if app.frame.width >= 1300 {
-      XCTAssertGreaterThanOrEqual(row.frame.width, 320)
+      XCTAssertGreaterThanOrEqual(cell.frame.width, 320)
     }
     expectHomeTabs()
     let originalFrame = homeTabsFrame()
@@ -308,7 +307,7 @@ final class HomeColumnsUITests: UITestCase {
     let laptop = app.descendants(matching: .any)["device-sidebar-laptop"].firstMatch
     let task = button(startingWith: "Dependency updates")
     let general = button("General")
-    tap("Hide Sidebar")
+    tapSidebarButton(.hide)
     sessions.waitGone()
     for (tab, row, detail) in [
       ("Devices", laptop, field("Host")),
@@ -321,7 +320,7 @@ final class HomeColumnsUITests: UITestCase {
       XCTAssertFalse(row.exists, tab)
     }
 
-    tap(Self.revealBesidePanel)
+    tapSidebarButton(.show)
     sessions.waitOrFail()
     for (tab, row) in [
       ("Devices", laptop), ("Scheduled tasks", task), ("Settings", general), ("Sessions", sessions),
@@ -353,7 +352,7 @@ final class HomeColumnsUITests: UITestCase {
       setSidebar(shown: false)
       for tab in ["Devices", "Scheduled tasks", "Settings", "Sessions"] {
         homeTab(tab).waitOrFail().tap()
-        expectSidebar(shown: false, "\(tab), \(app.frame.size)")
+        expectSidebar(shown: false, "\(tab), \(app.frame.size)", onSessions: tab == "Sessions")
       }
       setSidebar(shown: true)
     }
@@ -371,27 +370,32 @@ final class HomeColumnsUITests: UITestCase {
     try XCTSkipUnless(usesHomeColumns)
     button("Switch workspace").waitOrFail()
     homeTab("Settings").waitOrFail().tap()
-    expectSidebar(shown: true, "Settings, opened first")
+    expectSidebar(shown: true, "Settings, opened first", onSessions: false)
     for tab in ["Sessions", "Devices", "Scheduled tasks", "Settings", "Sessions", "Devices"] {
       homeTab(tab).waitOrFail().tap()
-      expectSidebar(shown: true, tab)
-      setSidebar(shown: false)
-      setSidebar(shown: true)
+      let sessions = tab == "Sessions"
+      expectSidebar(shown: true, tab, onSessions: sessions)
+      setSidebar(shown: false, onSessions: sessions)
+      setSidebar(shown: true, onSessions: sessions)
     }
   }
 
   /// Uses the sidebar's own button and waits for the sidebar to follow.
   @MainActor
-  private func setSidebar(shown: Bool, file: StaticString = #filePath, line: UInt = #line) {
-    tap(shown ? "Show Sidebar" : "Hide Sidebar", file: file, line: line)
-    button(shown ? "Hide Sidebar" : "Show Sidebar").waitOrFail(file: file, line: line)
+  private func setSidebar(shown: Bool, onSessions: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
+    let action: SidebarAction = shown ? .show : .hide
+    tapSidebarButton(action, onSessions: onSessions, file: file, line: line)
+    sidebarButton(action.opposite, onSessions: onSessions).waitOrFail(file: file, line: line)
   }
 
   /// The sidebar's button names what the split shows. The opposite name must not come up late either.
   @MainActor
-  private func expectSidebar(shown: Bool, _ place: String, file: StaticString = #filePath, line: UInt = #line) {
-    button(shown ? "Hide Sidebar" : "Show Sidebar").waitOrFail(file: file, line: line)
-    button(shown ? "Show Sidebar" : "Hide Sidebar").staysAbsent(
+  private func expectSidebar(
+    shown: Bool, _ place: String, onSessions: Bool, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let action: SidebarAction = shown ? .hide : .show
+    sidebarButton(action, onSessions: onSessions).waitOrFail(file: file, line: line)
+    sidebarButton(action.opposite, onSessions: onSessions).staysAbsent(
       "The sidebar should be \(shown ? "shown" : "hidden"): \(place)", file: file, line: line)
   }
 
@@ -466,14 +470,14 @@ final class HomeColumnsUITests: UITestCase {
         questions.exists && abs(questions.frame.minX - self.app.frame.minX) <= 1 && terminal.isOutOfReach
       }
     }
-    tap("Hide Sidebar")
+    tapSidebarButton(.hide)
     expectQuestionsWithSidebarHidden()
-    tap(Self.revealBesidePanel)
+    tapSidebarButton(.show)
     eventually("The sidebar should reappear beside the expanded Questions") {
       sidebar.exists && sidebar.isHittable && questions.exists
         && sidebar.frame.maxX <= questions.frame.minX && terminal.isOutOfReach
     }
-    tap("Hide Sidebar")
+    tapSidebarButton(.hide)
     expectQuestionsWithSidebarHidden()
     tap("Collapse questions")
     questions.waitGone()
@@ -495,7 +499,7 @@ final class HomeColumnsUITests: UITestCase {
     tap("Show files panel")
     files.waitOrFail()
     XCTAssertFalse(sidebar.exists)
-    tap(Self.revealBesidePanel)
+    tapSidebarButton(.show)
     sidebar.waitOrFail()
     XCTAssertLessThan(sidebar.frame.maxX, terminal.frame.minX)
     XCTAssertLessThan(terminal.frame.maxX, files.frame.minX)
@@ -517,7 +521,7 @@ final class HomeColumnsUITests: UITestCase {
     try XCTSkipUnless(usesHomeColumns)
 
     let sidebar = button("Switch workspace").waitOrFail()
-    let hide = button("Hide Sidebar")
+    let hide = sidebarButton(.hide)
     func expectDockedSidebar() {
       eventually("The portrait sidebar should leave the session visible beside it") {
         sidebar.isHittable && hide.isHittable && terminal.isHittable && terminal.frame.minX >= hide.frame.maxX
@@ -527,10 +531,10 @@ final class HomeColumnsUITests: UITestCase {
     expectHomeTabs()
     let tabs = homeTabsFrame()
     XCTAssertEqual(tabs.midX, app.frame.midX, accuracy: 2)
-    let lastActions = button("project-actions-p-daemon")
-    scrollSidebar(to: lastActions)
-    XCTAssertTrue(lastActions.isHittable)
-    XCTAssertLessThanOrEqual(lastActions.restingFrame().maxY, tabs.minY)
+    let lastNewSession = button("project-new-session-p-daemon")
+    scrollSidebar(to: lastNewSession)
+    XCTAssertTrue(lastNewSession.isHittable)
+    XCTAssertLessThanOrEqual(lastNewSession.restingFrame().maxY, tabs.minY)
     func expectFixedTabs() {
       let frame = homeTabsFrame()
       XCTAssertEqual(frame.midX, tabs.midX, accuracy: 1)
@@ -581,7 +585,7 @@ final class HomeColumnsUITests: UITestCase {
     expectFixedTabs()
     keepPanelScreenshot("Portrait panel with sidebar")
 
-    tap("Hide Sidebar")
+    tapSidebarButton(.hide)
     expectBesideSession()
     let initial = files.restingFrame()
     XCTAssertEqual(initial.width, app.frame.width / 2, accuracy: 4)
@@ -599,9 +603,9 @@ final class HomeColumnsUITests: UITestCase {
     expectFixedTabs()
     keepPanelScreenshot("Portrait panel after resizing")
 
-    tap(Self.revealBesidePanel)
+    tapSidebarButton(.show)
     expectCoveringSession()
-    tap("Hide Sidebar")
+    tapSidebarButton(.hide)
     expectBesideSession()
     let restored = files.restingFrame()
     XCTAssertEqual(restored.width, resized.width, accuracy: 2)
@@ -648,10 +652,11 @@ final class HomeColumnsUITests: UITestCase {
     button("Sources").waitOrFail()
     let files = app.navigationBars["Files"].waitOrFail()
     let terminal = app.otherElements["Terminal input"].waitOrFail()
-    let origin = app.coordinate(withNormalizedOffset: .zero)
-    for delta: CGFloat in [-60, 60] {
-      let before = files.frame.minX
-      let start = origin.withOffset(CGVector(dx: before, dy: terminal.frame.midY))
+    let resizeArea = app.otherElements["Resize panel area"].firstMatch.waitOrFail()
+    let firstDrag: CGFloat = files.restingFrame().width > 300 ? 60 : -60
+    for delta in [firstDrag, -firstDrag] {
+      let before = files.restingFrame().minX
+      let start = resizeArea.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
       start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: delta, dy: 0)))
       eventually("The divider should move in the drag direction without switching panels") {
         files.exists && (files.frame.minX - before) * delta > 0
@@ -688,7 +693,7 @@ final class HomeColumnsUITests: UITestCase {
         tap("Sources")
         button("Sidebar").waitOrFail()
       }
-      tap("Hide Sidebar")
+      tapSidebarButton(.hide)
       sidebar.waitGone()
       XCTAssertEqual(panel.frame.width, resized.width, accuracy: 1, title)
       XCTAssertEqual(panel.frame.minX, resized.minX, accuracy: 1, title)
@@ -709,7 +714,7 @@ final class HomeColumnsUITests: UITestCase {
         XCTAssertFalse(sidebar.exists)
         XCTAssertEqual(panel.frame.width, resized.width, accuracy: 1)
       }
-      tap(Self.revealBesidePanel)
+      tapSidebarButton(.show)
       sidebar.waitOrFail()
       XCTAssertEqual(toggle.frame.midY, actionY, accuracy: 1, title)
       XCTAssertEqual(panel.frame.width, resized.width, accuracy: 1, title)

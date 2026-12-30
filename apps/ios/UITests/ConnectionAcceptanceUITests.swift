@@ -612,14 +612,14 @@ final class ConnectionAcceptanceUITests: UITestCase {
       String(try String(contentsOf: project.appendingPathComponent(name), encoding: .utf8).prefix(30))
     }
     try open(slow)
-    let actions = button("project-actions-\(slow.project)")
-    actions.waitOrFail(40)
+    let projectRow = button("project-fold-\(slow.project)")
+    projectRow.waitOrFail(40)
 
     addTeardownBlock { try AcceptanceHost.tell(Self.first, "throttle", "off") }
     try AcceptanceHost.tell(Self.first, "throttle", "1000", "500", "80")
     let closed = try closedConnections()
-    scrollSidebar(to: actions)
-    actions.tap()
+    scrollSidebar(to: projectRow)
+    menu(on: projectRow)
     tapMenuItem("Open panel")
     tapMenuItem("Files")
     app.navigationBars["Files"].waitOrFail(30)

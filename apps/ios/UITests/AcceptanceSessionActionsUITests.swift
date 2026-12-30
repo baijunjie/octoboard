@@ -14,8 +14,7 @@ final class AcceptanceSessionActionsUITests: AcceptanceTestCase {
     waitUntilIdle(lead)
     let model = try modelToPick()
     try open()
-    projectAction("New session", project)
-    app.navigationBars["Open session"].waitOrFail()
+    openProjectSessionForm(project)
     replaceText(in: field("Name prefix"), with: "Made in the app\n")
     pick("Lead｜\(workspace)", in: "Report to")
     reveal(button("Advanced"))
@@ -496,17 +495,24 @@ final class AcceptanceSessionActionsUITests: AcceptanceTestCase {
 
   @MainActor
   private func projectAction(_ action: String, _ project: String) {
-    let actions = button("project-actions-\(project)")
-    scrollSidebar(to: actions)
-    actions.tap()
+    let projectRow = button("project-fold-\(project)")
+    scrollSidebar(to: projectRow)
+    menu(on: projectRow)
     tapMenuItem(action)
+  }
+
+  @MainActor
+  private func openProjectSessionForm(_ project: String) {
+    let add = button("project-new-session-\(project)")
+    scrollSidebar(to: add)
+    add.tap()
+    app.navigationBars["Open session"].waitOrFail()
   }
 
   /// Opens the dialog for a new session of `project` at its Resume tab with the session ID `id`.
   @MainActor
   private func askToResume(_ id: String, _ project: String) {
-    projectAction("New session", project)
-    app.navigationBars["Open session"].waitOrFail()
+    openProjectSessionForm(project)
     tap("Resume conversation")
     replaceText(in: field("Session ID"), with: "\(id)\n")
   }

@@ -253,9 +253,9 @@ final class DecisionDialogUITests: UITestCase {
   @MainActor
   func testClosingABusyTerminalIsAlwaysAsked() {
     launch(["-demoDevice", "0", "-demoBusyTerminal", "YES"])
-    let actions = button("project-actions-p-octoboard")
-    scrollSidebar(to: actions)
-    actions.tap()
+    let projectRow = button("project-fold-p-octoboard")
+    scrollSidebar(to: projectRow)
+    menu(on: projectRow)
     tapMenuItem("Open panel")
     tapMenuItem("Terminal")
     let terminal = button(startingWith: "Actions for terminal")

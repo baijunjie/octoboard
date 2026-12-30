@@ -41,7 +41,7 @@ final class IPadLayoutUITests: UITestCase {
       turnWindow(to: orientation)
       expectDeviceBesideSidebar()
       expectTabsAtWindowBottom()
-      toggleSidebarAndRestore(laptop)
+      toggleSidebarAndRestore(laptop, onSessions: false)
       expectDeviceBesideSidebar()
     }
     homeTab("Settings").tap()
@@ -58,9 +58,9 @@ final class IPadLayoutUITests: UITestCase {
     try XCTSkipUnless(usesHomeColumns)
 
     let row = button(startingWith: "Review the iOS sidebar,").waitOrFail()
-    tap("Hide Sidebar")
+    tapSidebarButton(.hide)
     row.waitGone()
-    button("Show Sidebar").waitOrFail()
+    sidebarButton(.show).waitOrFail()
     let editor = app.textViews["Message to the session"].waitOrFail()
     XCTAssertFalse(editor.hasKeyboardFocus)
 
@@ -72,7 +72,7 @@ final class IPadLayoutUITests: UITestCase {
     editor.tap()
     editor.typeText("Back to the draft")
     XCTAssertEqual(editor.value as? String, "Back to the draft")
-    tap("Show Sidebar")
+    tapSidebarButton(.show)
     expectSessionBesideSidebar(row)
   }
 
@@ -126,10 +126,12 @@ final class IPadLayoutUITests: UITestCase {
   }
 
   @MainActor
-  private func toggleSidebarAndRestore(_ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-    tap("Hide Sidebar", file: file, line: line)
+  private func toggleSidebarAndRestore(
+    _ row: XCUIElement, onSessions: Bool = true, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    tapSidebarButton(.hide, onSessions: onSessions, file: file, line: line)
     row.waitGone(file: file, line: line)
-    tap("Show Sidebar", file: file, line: line)
+    tapSidebarButton(.show, onSessions: onSessions, file: file, line: line)
     row.waitOrFail(file: file, line: line)
   }
 

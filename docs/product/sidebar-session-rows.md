@@ -156,6 +156,15 @@ also names the session ("Delete session …" or "Archive session …"). It shows
 names and keyboard focus" in `docs/product/sidebar.md`). When a shortcut goes away while holding keyboard focus, focus
 goes to the row.
 
+## Session details in the iOS app
+
+On iPhone and iPad, tap either icon before a live session's title to open a popover without selecting or resuming
+the session. The status glyph shows the current status in words. The agent icon shows the same details as the
+desktop tooltip described under "Session rows" above, including the account when known, model and reasoning effort.
+
+Tap the title to select the session. Long-press the row to open its menu. A swipe can start on either icon
+(see "Swiping a session row in the iOS app" below).
+
 ## Swiping a session row in the iOS app
 
 Swipe a hub or project session row left or right in the sidebar to reveal the same action as its menu.

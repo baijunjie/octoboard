@@ -116,10 +116,11 @@ final class OpenMenuUITests: UITestCase {
   @MainActor
   func testAProjectsMenuTakesATapAsASessionChanges() {
     launch(changing)
-    let menu = button("project-actions-p-octoboard")
+    let project = button("project-fold-p-octoboard")
+    scrollSidebar(to: project)
     for round in 0..<4 {
-      menu.waitOrFail().tap()
-      tapAsTheSessionChanges(button("Rename"), round: round)
+      menu(on: project)
+      tapAsTheSessionChanges(showMenuItem("Rename"), round: round)
       let dialog = app.navigationBars["Rename project"].waitOrFail()
       dialog.buttons["Cancel"].tap()
       dialog.waitGone()

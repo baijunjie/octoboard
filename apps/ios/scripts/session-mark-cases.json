@@ -1,0 +1,12 @@
+{
+  "display": {"family_version":true,"id_prefix":"acme-","aliases":["nova"],"retired":["old"]},
+  "inherited": {"model":"acme-spark-2-1","effort":"low","compatibility":{}},
+  "cases": [
+    {"name":"observed model and effort","session":{"observed_model":"acme-nova-3-2[1m]","observed_effort":"xhigh","default_effort":"high","model":"nova","effort":"medium"},"expected":{"model":"Nova 3.2 [1m]","effort":"xhigh"}},
+    {"name":"observed default effort","session":{"model":"nova","effort":"medium","default_effort":"high"},"expected":{"model":"Nova","effort":"high"}},
+    {"name":"session overrides","session":{"model":"nova","effort":"medium"},"expected":{"model":"Nova","effort":"medium"}},
+    {"name":"inherited values","session":{},"expected":{"model":"Spark 2.1","effort":"low"}},
+    {"name":"explicit default","session":{"model":null,"effort":null},"expected":{"model":null,"effort":null}},
+    {"name":"retired alias","session":{"model":"old"},"expected":{"model":null,"effort":"low"}}
+  ]
+}

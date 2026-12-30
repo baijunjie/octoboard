@@ -11,7 +11,7 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     let session = try openSession("Watched session")
     waitUntilIdle(session)
     try open()
-    button("project-actions-\(project)").waitOrFail()
+    button("project-fold-\(project)").waitOrFail()
     // A hub session's row names its workspace after the title.
     let row = { (title: String) in
       self.button(startingWith: "\(self.isolated(title))｜\(self.isolated(self.workspace)), ")
@@ -26,7 +26,7 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     try peer.ask("archive_session", ["session": session])
     row("Renamed elsewhere").waitGone()
     try peer.ask("delete_project", ["project": project])
-    button("project-actions-\(project)").waitGone()
+    button("project-fold-\(project)").waitGone()
   }
 
   @MainActor
@@ -38,14 +38,14 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     addTeardownBlock { try other.ask("delete_workspace", ["workspace": otherID]) }
     let project = try addProject("library", name: "On the first")
     try open([host, second])
-    button("project-actions-\(project)").waitOrFail()
+    button("project-fold-\(project)").waitOrFail()
 
     show(second)
     choose(workspace: otherWorkspace)
-    button("project-actions-\(project)").waitGone()
+    button("project-fold-\(project)").waitGone()
     show(host)
     eventually("The first device's workspace is not the one shown") { self.shownWorkspace() == self.workspace }
-    button("project-actions-\(project)").waitOrFail()
+    button("project-fold-\(project)").waitOrFail()
 
     // What changes while the link is down can only reach the app in the snapshot of its next connection.
     try AcceptanceHost.tell(Self.hostVariable, "ssh", "down")
@@ -98,7 +98,7 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     projectAction("Remove project", project)
     text("The project \(isolated("Edited in the app")) will be removed.").waitOrFail()
     frontButton("Remove").tap()
-    button("project-actions-\(project)").waitGone()
+    button("project-fold-\(project)").waitGone()
     eventually("The daemon still has the project") { self.peer.record("projects", project) == nil }
     XCTAssertTrue(FileManager.default.fileExists(atPath: host.fixture("added-later")), "The folder was removed")
   }
@@ -148,9 +148,9 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
 
   @MainActor
   private func projectAction(_ action: String, _ project: String) {
-    let actions = button("project-actions-\(project)")
-    scrollSidebar(to: actions)
-    actions.tap()
+    let projectRow = button("project-fold-\(project)")
+    scrollSidebar(to: projectRow)
+    menu(on: projectRow)
     tapMenuItem(action)
   }
 
@@ -366,9 +366,9 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     try open()
     workspaceAction("Memory", workspace)
     try keepMemory("Workspace memory", scope: ["workspace": workspaceID])
-    let actions = button("project-actions-\(project)")
-    scrollSidebar(to: actions)
-    actions.tap()
+    let projectRow = button("project-fold-\(project)")
+    scrollSidebar(to: projectRow)
+    menu(on: projectRow)
     tapMenuItem("Memory")
     try keepMemory("Project memory", scope: ["project": project])
   }

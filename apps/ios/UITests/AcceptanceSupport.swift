@@ -203,9 +203,9 @@ class AcceptanceTestCase: UITestCase {
   /// Opens `panel` of the project `id` from its actions in the sidebar.
   @MainActor
   func openPanel(_ panel: String, ofProject id: String) {
-    let actions = button("project-actions-\(id)")
-    scrollSidebar(to: actions)
-    actions.tap()
+    let projectRow = button("project-fold-\(id)")
+    scrollSidebar(to: projectRow)
+    menu(on: projectRow)
     tapMenuItem("Open panel")
     tapMenuItem(panel)
     app.navigationBars[panel].waitOrFail()

@@ -11,6 +11,7 @@
     "generate:markdown-cases": "node scripts/markdown-cases.mjs",
     "generate:text-markdown-cases": "node scripts/text-markdown-cases.mjs",
     "generate:context-usage-cases": "node scripts/context-usage-cases.mjs",
+    "generate:session-mark-cases": "node scripts/session-mark-cases.mjs",
     "generate:account-usage-cases": "node scripts/account-usage-cases.mjs",
     "generate:error-cases": "node scripts/error-cases.mjs",
     "generate:queue-cases": "node scripts/queue-cases.mjs",

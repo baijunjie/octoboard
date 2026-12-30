@@ -3,7 +3,7 @@ import OctoboardProtocol
 import SwiftUI
 
 /// The actions of a project, as a project row's context menu ("The project's menu" in
-/// `docs/product/sidebar-project-rows.md`): new session, pin, archive, copying, opening panels, Git, rename, settings, memory
+/// `docs/product/sidebar-project-rows.md`): pin, archive, copying, opening panels, Git, rename, settings, memory
 /// (while the memory setting is on), remove. Actions that open something on the daemon's machine (its folder, a system
 /// terminal) are not offered. Open panel gives the right pane to the project and opens a panel of it, as the layout the
 /// window is in does it (`NavigationState.openPanel`).
@@ -15,13 +15,11 @@ struct ProjectMenu: View {
   @Binding var restoring: ControlOutput.Project?
 
   @Environment(\.localizer) private var l
-  var canOpenSession = true
   @Environment(\.sheets) private var sheets
   @Environment(\.screenQuestions) private var questions
   @Environment(\.toasts) private var toasts
 
   private struct ShownItems: Equatable {
-    var canOpenSession: Bool
     var pinned: Bool
     var remoteUrl: String?
     var panels: [PanelKind]
@@ -43,7 +41,7 @@ struct ProjectMenu: View {
     let status = client.store.gitStatuses[project.id]
     let confirmed = ConfirmedActions.of(client)
     return ShownItems(
-      canOpenSession: canOpenSession, pinned: project.pinned, remoteUrl: project.remoteUrl,
+      pinned: project.pinned, remoteUrl: project.remoteUrl,
       panels: navigation.panelsToOffer(for: project.id),
       git: status?.repository == true
         ? ShownGit(
@@ -60,12 +58,6 @@ struct ProjectMenu: View {
   }
 
   @ViewBuilder private func items(_ shown: ShownItems, _ latest: Latest<Self>) -> some View {
-    Button {
-      latest.value.openSession()
-    } label: {
-      Label(l.shared("sidebar.project.openSession"), lucide: .plus)
-    }
-    .disabled(!shown.canOpenSession)
     Button {
       latest.value.togglePin()
     } label: {
@@ -175,12 +167,6 @@ struct ProjectMenu: View {
     } label: {
       Label(l.shared("sidebar.project.git"), lucide: .gitBranch)
     }
-  }
-
-  private func openSession() {
-    sheets?.present(
-      SessionDialogs.newSession(
-        client: client, navigation: $navigation, workspace: project.workspaceId, project: project.id, owner: nil))
   }
 
   private func togglePin() {

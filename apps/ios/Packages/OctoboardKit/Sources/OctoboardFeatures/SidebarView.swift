@@ -249,6 +249,7 @@ struct SidebarView: View {
             SidebarProjectRow(
               entry: entry, collapsed: collapsed, client: client, navigation: $navigation,
               restoring: $restoring, canOpen: noAgents == nil,
+              newSession: { openSession(workspace: entry.project.workspaceId, project: entry.id) },
               toggle: {
                 withAnimation(reduceMotion ? nil : .snappy) { navigation.setCollapsed(!collapsed, entry) }
               }
@@ -341,7 +342,7 @@ struct SidebarView: View {
     let removal = shortcut.map { removalButton($0, session: session, name: name, fullSwipe: fullSwipe) }
     return SessionRow(
       session: session, status: store.statuses.shown(session), nested: row.under != nil, owner: owner,
-      selected: selected, provider: store.provider(session.agent)
+      selected: selected, store: store
     ) {
       SessionSelection.select(session, client: client, navigation: $navigation, localizer: l)
     }
@@ -767,7 +768,7 @@ struct SessionRow: View {
   var nested: Bool
   var owner: ControlOutput.Session?
   var selected: Bool
-  var provider: ControlOutput.ProviderInfo?
+  var store: DeviceStore
   var select: () -> Void
   @Environment(\.localizer) private var l
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -785,7 +786,7 @@ struct SessionRow: View {
     let title = SessionFormat.title(session)
     let colour = HubSessionPalette.rowColour(session, owner: owner)
     let binding = owner.map { l.shared("sidebar.session.boundTo", l.isolated(SessionFormat.title($0))) }
-    let label = [title, provider?.label ?? session.agent, l.shared(status.labelKey), binding]
+    let label = [title, store.provider(session.agent)?.label ?? session.agent, l.shared(status.labelKey), binding]
       .compactMap { $0 }.joined(separator: ", ")
     // The largest text sizes leave a title no room beside the marks, so those take a line of their own below it.
     let usage = SessionContextUsage(session.context)
@@ -796,29 +797,31 @@ struct SessionRow: View {
       stacked
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
     layout {
-      Button(action: select) {
-        HStack(spacing: Self.spacing) {
-          if nested {
-            Self.turnArrow
-          }
-          StatusGlyph(status)
-          AgentMark(agent: session.agent, provider: provider)
-          SidebarText(title).font(.subheadline).foregroundStyle(.primary)
-          Spacer(minLength: 4)
-          if let colour, !stacked {
-            SessionColourSwatch.Dot(colour)
-              .frame(width: columns.width)
-              .padding(.trailing, ringBesideTitle ? -columns.menuOverhang : 0)
-          }
+      HStack(spacing: 0) {
+        if nested {
+          Self.turnArrow.padding(.trailing, Self.spacing).accessibilityHidden(true)
         }
-        .contentShape(Rectangle())
+        SessionMarks(session: session, status: status, store: store)
+        Button(action: select) {
+          HStack(spacing: Self.spacing) {
+            SidebarText(title).font(.subheadline).foregroundStyle(.primary)
+            Spacer(minLength: 4)
+            if let colour, !stacked {
+              SessionColourSwatch.Dot(colour)
+                .frame(width: columns.width)
+                .padding(.trailing, ringBesideTitle ? -columns.menuOverhang : 0)
+            }
+          }
+          .frame(minHeight: touchTargetSide)
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(RowTapStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(markStatus)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { select() }
       }
-      .buttonStyle(RowTapStyle())
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(label)
-      .accessibilityValue(markStatus)
-      .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-      .accessibilityAction { select() }
 
       HStack(spacing: 0) {
         if let colour, stacked {

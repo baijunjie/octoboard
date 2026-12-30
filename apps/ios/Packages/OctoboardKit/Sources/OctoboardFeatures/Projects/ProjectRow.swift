@@ -15,6 +15,7 @@ struct SidebarProjectRow: View {
   /// The project whose changes are asked about, held by the list since its rows come and go.
   @Binding var restoring: ControlOutput.Project?
   let canOpen: Bool
+  let newSession: () -> Void
   let toggle: () -> Void
 
   @Environment(\.localizer) private var l
@@ -91,9 +92,10 @@ struct SidebarProjectRow: View {
       if collapsed, let top = entry.top {
         StatusGlyph(top, small: true)
           .frame(width: columns.width)
-          .padding(.trailing, failure != nil || !pinned ? -overhang : 0)
           .accessibilityHidden(true)
-          .allowsHitTesting(false)
+          .ignoresTaps()
+          .padding(.trailing, failure != nil || !pinned ? -overhang : 0)
+          .zIndex(1)
       }
       if let failure {
         ProjectGitFailureButton(client: client, project: entry.project, badge: failure)
@@ -104,27 +106,26 @@ struct SidebarProjectRow: View {
           .frame(width: columns.width)
           .foregroundStyle(SemanticForeground.muted.color)
           .accessibilityHidden(true)
-          .allowsHitTesting(false)
+          .ignoresTaps()
+          .zIndex(1)
       }
-      Menu {
-        projectMenu
-      } label: {
+      DimmingTapButton(name: l.shared("sidebar.focus.newSessionIn", l.isolated(entry.project.name)), action: newSession)
+      {
         // Adjacent actions meet halfway between glyphs. Only decorative marks can share their empty margins.
-        ListActionIcon.more
+        ListActionIcon(lucide: .plus)
           .frame(width: columns.menuWidth)
           .padding(.leading, adjacent ? -overhang : 0)
           .contentShape(Rectangle())
       }
       .padding(.leading, pinned ? -overhang : 0)
-      .accessibilityLabel(l.shared("sidebar.project.actions", l.isolated(entry.project.name)))
-      .accessibilityIdentifier("project-actions-\(entry.id)")
+      .disabled(!canOpen)
+      .accessibilityIdentifier("project-new-session-\(entry.id)")
     }
-    .buttonStyle(.borderless)
     .fixedSize(horizontal: true, vertical: false)
   }
 
   private var projectMenu: some View {
     ProjectMenu(
-      client: client, project: entry.project, navigation: $navigation, restoring: $restoring, canOpenSession: canOpen)
+      client: client, project: entry.project, navigation: $navigation, restoring: $restoring)
   }
 }

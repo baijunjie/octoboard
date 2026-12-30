@@ -173,6 +173,8 @@ export const IOS_SESSION_ORDER = ["packages/ui/src/sessions/order.ts", "packages
 // The desktop's calculation of a session's context use, which generates the case table of the iOS app's port
 // (`context-usage-cases.mjs`), held to a fresh run by a test of its scripts (`context-usage-cases.test.mjs`).
 export const IOS_CONTEXT_USAGE = "packages/ui/src/sessions/contextUsage.ts";
+// The desktop tooltip rules used to generate the iOS session mark case table (session-mark-cases.mjs).
+export const IOS_SESSION_MARK = "packages/ui/src/sessions/sessionModel.ts";
 // What the desktop draws and says of an account's usage in a picker, which generates the case table of the iOS app's port
 // (`apps/ios/scripts/account-usage-cases.mjs`), held to a fresh run by a test of the app's scripts
 // (`account-usage-cases.test.mjs`).
@@ -232,6 +234,7 @@ export const IOS_READS_UI = [...new Set([
   ...uiImportClosure(root, [IOS_STATUS_GLYPHS]),
   ...uiImportClosure(root, IOS_SESSION_ORDER),
   ...uiImportClosure(root, [IOS_CONTEXT_USAGE]),
+  ...uiImportClosure(root, [IOS_SESSION_MARK]),
   ...uiImportClosure(root, IOS_ACCOUNT_USAGE),
   ...uiImportClosure(root, [IOS_LIVE_MARKDOWN, "packages/ui/src/composer/editor/listEditing.ts"]),
   "packages/ui/src/composer/editor/composerEditor.css",

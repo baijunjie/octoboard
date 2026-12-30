@@ -209,7 +209,7 @@ final class PanelsUITests: UITestCase {
     let tools = ["Terminal size", "Show terminal panel", "Show files panel", "Show processes panel"]
     for hidden in [false, true] {
       if hidden {
-        tap("Hide Sidebar")
+        tapSidebarButton(.hide)
         sidebar.waitGone()
       }
       let width = session.frame.width
@@ -562,9 +562,9 @@ final class PanelsUITests: UITestCase {
   func testProjectPanelReturnsDirectlyToTheList() throws {
     try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
     launch(["-demoDevice", "0"])
-    let actions = button("project-actions-p-octoboard")
-    scrollSidebar(to: actions)
-    actions.tap()
+    let projectRow = button("project-fold-p-octoboard")
+    scrollSidebar(to: projectRow)
+    menu(on: projectRow)
     tapMenuItem("Open panel")
     tapMenuItem("Files")
     button("Sources").waitOrFail()
