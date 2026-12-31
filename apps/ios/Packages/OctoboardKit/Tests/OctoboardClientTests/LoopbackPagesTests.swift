@@ -247,36 +247,60 @@ private final class PagesLink: DaemonLink, Sendable {
     await pages.authorize(run, on: client, name: "Docs", words: words)
     let page = try #require(pages.page)
     let original = try #require(link.current)
-    pages.browserPresented(page.id)
-    await eventually {
-      original.sent.contains { $0.body == .confirmConnectorSignInOpen(.init(extension: "docs", run: 7)) }
+    var acknowledged: Set<String> = []
+    var extensionListID: String?
+    let observer = client.addObserver { event in
+      switch event {
+      case .ack(let ack):
+        if let id = ack.id { acknowledged.insert(id) }
+      case .extensionList(let list):
+        extensionListID = list.id
+      default: break
+      }
     }
+    defer { client.removeObserver(observer) }
+
+    let confirm = ControlInput.RequestBody.confirmConnectorSignInOpen(.init(extension: "docs", run: 7))
+    pages.browserPresented(page.id)
+    // The original connection stays up until the app has received the browser's confirmation reply.
+    await eventually {
+      guard let id = original.sent.first(where: { $0.body == confirm })?.id else { return false }
+      return acknowledged.contains(id)
+    }
+    try Task.checkCancellation()
 
     link.dropCurrent()
     await eventually {
-      guard let current = link.current, current !== original else { return false }
-      return current.sent.contains { $0.body == .listExtensions }
+      guard let current = link.current, current !== original,
+        let id = current.sent.first(where: { $0.body == .listExtensions })?.id
+      else { return false }
+      return id == extensionListID
     }
+    try Task.checkCancellation()
+    let reconnected = try #require(link.current)
 
     if waitingRun == run.run {
-      #expect(pages.page == page)
+      try #require(pages.page == page)
       let browser = try await LoopbackClient.connect(port)
       defer { browser.close() }
       let host = "127.0.0.1:\(port)"
       let path = "/callback?code=approved&state=chosen"
       try await browser.send(Data("GET \(path) HTTP/1.1\r\nHost: \(host)\r\n\r\n".utf8))
+      let submit = ControlInput.RequestBody.submitConnectorSignInCallback(
+        .init(extension: "docs", address: "http://\(host)\(path)"))
       await eventually {
-        link.current?.sent.contains {
-          $0.body == .submitConnectorSignInCallback(.init(extension: "docs", address: "http://\(host)\(path)"))
-        } == true
+        guard let id = reconnected.sent.first(where: { $0.body == submit })?.id else { return false }
+        return acknowledged.contains(id)
       }
       #expect(pages.page == page)
       pages.close()
     } else {
       await eventually { pages.page == nil }
-      #expect(link.current?.sent.contains { $0.body.tag == "cancel_connector_sign_in" } == false)
     }
     await eventually { !(await takesConnections(port)) }
+    if waitingRun != run.run {
+      #expect(!reconnected.sent.contains { $0.body.tag == "cancel_connector_sign_in" })
+    }
   }
 
   @Test func theUserClosingThePageLetsThePortGoAndSaysNothing() async throws {

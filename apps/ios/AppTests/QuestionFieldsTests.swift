@@ -48,8 +48,9 @@ import UIKit
     #expect(type == "toggle" ? heights[0] < 1 : heights[0] >= 20)
     #expect(heights[1] >= heights[0] + 15)
     if type != "toggle" {
-      // The same gap under every name. The written field's row holds 4 pt of it.
-      let gap = heights[0] + (type == "textarea" ? 4 : 0) - UIFont.preferredFont(forTextStyle: .headline).lineHeight
+      // The written field's row holds 8 pt above the editor to make room for its shadow.
+      let controlTopInset: CGFloat = type == "textarea" ? 8 : 0
+      let gap = heights[0] + controlTopInset - UIFont.preferredFont(forTextStyle: .headline).lineHeight
       #expect(abs(gap - 8) < 0.5)
     }
   }
