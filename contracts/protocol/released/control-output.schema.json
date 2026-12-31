@@ -10,6 +10,16 @@
   },
   "$ref": "#/$defs/Event",
   "$defs": {
+    "AccessVia": {
+      "type": "string",
+      "enum": [
+        "local",
+        "ssh",
+        "browser",
+        "direct"
+      ],
+      "description": "The listener or authenticated transport carrying this control connection. SSH includes\nbrowsers forwarded to the owner socket. Browser is the independent loopback browser port."
+    },
     "Account": {
       "type": "object",
       "properties": {
@@ -3662,6 +3672,10 @@
           "type": "boolean",
           "description": "Derived from live authenticated sessions, never persisted."
         },
+        "current": {
+          "type": "boolean",
+          "description": "Present and true on the device carrying this Direct control connection. It cannot revoke itself."
+        },
         "paired_at": {
           "type": "integer",
           "format": "int64"
@@ -4504,6 +4518,13 @@
                 "null"
               ]
             },
+            "configured_port": {
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 0,
+              "maximum": 65535,
+              "description": "The selected MCP port, also while disabled. Absent until first assigned."
+            },
             "unavailable_port": {
               "type": "integer",
               "format": "uint16",
@@ -4517,8 +4538,16 @@
                 "$ref": "#/$defs/ExternalMcpToken"
               }
             },
+            "internet": {
+              "description": "Absent on daemons without internet access support.",
+              "$ref": "#/$defs/McpInternetStatus"
+            },
             "secret": {
               "type": "string"
+            },
+            "issued_token_id": {
+              "type": "string",
+              "description": "Only on issuance, to stop offering the configuration after revocation."
             },
             "type": {
               "type": "string",
@@ -9405,6 +9434,10 @@
             "null"
           ],
           "format": "int64"
+        },
+        "audience": {
+          "type": "string",
+          "description": "Absent for a loopback-only grant. Otherwise identifies one trust destination."
         }
       },
       "required": [
@@ -9933,13 +9966,17 @@
           "type": "boolean",
           "description": "Whether `export_configuration` reads `projects`: always true for this daemon. Absent from\na daemon that predates it, which exports every project of the workspace asked for whatever\nthe request lists, so a client offers the choice of projects only where this is true."
         },
+        "access_via": {
+          "description": "The access path protected from disconnection. Absent on older daemons, where remote\nwindows and browsers only inspect access settings.",
+          "$ref": "#/$defs/AccessVia"
+        },
         "direct_access": {
           "type": "boolean",
-          "description": "True when this connection can read Direct status and devices. Only the local daemon\nlistener with the launch key permits changes. Absent means unavailable."
+          "description": "True when this connection can read Direct status and devices. Absent means unavailable."
         },
         "direct_device_rename": {
           "type": "boolean",
-          "description": "This local management connection can rename devices in the Direct roster."
+          "description": "This connection can rename devices in the Direct roster."
         },
         "external_mcp": {
           "type": "boolean",
@@ -11555,6 +11592,76 @@
       ],
       "description": "A match within a [`ContentMatch`]'s line: `start` to `end` (exclusive), in UTF-16 code units of\nthe whole line."
     },
+    "McpInternetState": {
+      "type": "string",
+      "enum": [
+        "setup_required",
+        "invalid_configuration",
+        "disabled",
+        "connecting",
+        "online",
+        "reconnecting",
+        "replaced",
+        "refused"
+      ]
+    },
+    "McpInternetStatus": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "state": {
+          "$ref": "#/$defs/McpInternetState"
+        },
+        "signing_failed": {
+          "type": "boolean",
+          "description": "Outcome of the latest signing attempt, independent of tunnel registration."
+        },
+        "replacement": {
+          "description": "Present only while another destination of this kind is still running.",
+          "$ref": "#/$defs/McpRelayDestination"
+        },
+        "profile_unavailable": {
+          "type": "boolean",
+          "description": "The running profile can no longer be loaded from disk."
+        },
+        "relay": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "audience": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Available only while this tunnel is registered."
+        },
+        "tokens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExternalMcpToken"
+          }
+        }
+      },
+      "required": [
+        "enabled",
+        "state",
+        "relay",
+        "audience",
+        "address",
+        "tokens"
+      ],
+      "description": "Private to the launch connection. A profile identifier conveys no authority."
+    },
     "McpInventoryFailure": {
       "oneOf": [
         {
@@ -11643,6 +11750,22 @@
         }
       ],
       "description": "Why a server of an MCP JSON would not be created. A later reason may be added; a client reads\nan unknown one as a server that would not be created."
+    },
+    "McpRelayDestination": {
+      "type": "object",
+      "properties": {
+        "relay": {
+          "type": "string"
+        },
+        "audience": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "relay",
+        "audience"
+      ],
+      "description": "A managed replacement still awaiting explicit approval."
     },
     "McpRuntimeState": {
       "type": "string",
@@ -11745,6 +11868,10 @@
         "updated_by": {
           "$ref": "#/$defs/MemoryWriter"
         },
+        "creator_session_id": {
+          "type": "string",
+          "description": "The session that created this entry, if recorded. The session may since have been deleted."
+        },
         "version": {
           "type": "integer",
           "format": "int64",
@@ -11789,6 +11916,10 @@
         },
         "updated_by": {
           "$ref": "#/$defs/MemoryWriter"
+        },
+        "creator_session_id": {
+          "type": "string",
+          "description": "The session that created this entry, if recorded. The session may since have been deleted."
         },
         "version": {
           "type": "integer",
@@ -13713,7 +13844,7 @@
             "string",
             "null"
           ],
-          "description": "The address a browser opens, `http://127.0.0.1:<port>/?key=<owner key>`; set while the\nbrowser port serves (the port is `browser_port`, which a browser on this computer opens as\nit is), else while `state` is `serving` and the daemon has an owner socket (the port is the\none the socket's forward binds on the browser's machine, which stays the same across\nlaunches, so the address can be bookmarked); null otherwise."
+          "description": "The address a browser opens, `http://127.0.0.1:<port>/?key=<owner key>`; set while the\nbrowser port serves (the port is `browser_port`, which a browser on this computer opens as\nit is), else while `state` is `serving` and the daemon has an owner socket (the port is the\none the socket's forward binds on the browser's machine, which stays the same across\nlaunches, so the address can be bookmarked); null otherwise.\nNever sent to a Direct client, since it includes the owner key."
         },
         "forward_command": {
           "type": [
@@ -15306,6 +15437,11 @@
           "type": "string",
           "const": "update_plugin_server",
           "description": "Configures the MCP server `extension.server` of the plugin `extension.extension`, as\n`extension.plugin_server` says."
+        },
+        {
+          "type": "string",
+          "const": "sign_in_connector",
+          "description": "Opens the OAuth sign-in of the connector or plugin server on the approving client."
         }
       ],
       "description": "What approving a `session_request` does."

@@ -3913,7 +3913,7 @@ dependencies = [
 
 [[package]]
 name = "octoboard"
-version = "0.3.0-beta.2"
+version = "0.3.0-beta.3"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3956,7 +3956,7 @@ dependencies = [
 
 [[package]]
 name = "octoboard-direct"
-version = "0.3.0-beta.2"
+version = "0.3.0-beta.3"
 dependencies = [
  "base64 0.22.1",
  "boot-time",
@@ -3991,7 +3991,7 @@ dependencies = [
 
 [[package]]
 name = "octoboard-mcp-authority"
-version = "0.3.0-beta.2"
+version = "0.3.0-beta.3"
 dependencies = [
  "notify",
  "octoboard-mcp-device",
@@ -4013,7 +4013,7 @@ dependencies = [
 
 [[package]]
 name = "octoboard-mcp-device"
-version = "0.3.0-beta.2"
+version = "0.3.0-beta.3"
 dependencies = [
  "curve25519-dalek",
  "ed25519-dalek",
@@ -4035,7 +4035,7 @@ dependencies = [
 
 [[package]]
 name = "octoboardd"
-version = "0.3.0-beta.2"
+version = "0.3.0-beta.3"
 dependencies = [
  "alacritty_terminal",
  "anyhow",

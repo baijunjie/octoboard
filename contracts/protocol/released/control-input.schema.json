@@ -1922,6 +1922,19 @@
         {
           "type": "object",
           "properties": {
+            "type": {
+              "type": "string",
+              "const": "refresh_external_mcp_profiles"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "description": "Read the managed profile without moving or starting a tunnel."
+        },
+        {
+          "type": "object",
+          "properties": {
             "enabled": {
               "type": "boolean"
             },
@@ -1933,6 +1946,25 @@
           "required": [
             "type",
             "enabled"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "port": {
+              "type": "integer",
+              "format": "uint16",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "type": {
+              "type": "string",
+              "const": "set_external_mcp_port"
+            }
+          },
+          "required": [
+            "type",
+            "port"
           ]
         },
         {
@@ -1950,6 +1982,114 @@
             "type",
             "name"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "audience": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "enable_external_mcp_internet"
+            }
+          },
+          "required": [
+            "type",
+            "audience"
+          ],
+          "description": "Bind explicit consent to the exact secure profile in the private status reply."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "audience": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "enable_managed_external_mcp"
+            }
+          },
+          "required": [
+            "type",
+            "audience"
+          ],
+          "description": "Approve the installed service only while offline. A competing approval wins."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "audience": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "retry_external_mcp_internet"
+            }
+          },
+          "required": [
+            "type",
+            "audience"
+          ],
+          "description": "Wake only the currently approved tunnel. Never restore a withdrawn approval."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "disable_external_mcp_internet"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "audience": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "issue_external_mcp_internet_token"
+            }
+          },
+          "required": [
+            "type",
+            "name",
+            "audience"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "token_id": {
+              "type": "string"
+            },
+            "audience": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "type": {
+              "type": "string",
+              "const": "set_external_mcp_token_internet"
+            }
+          },
+          "required": [
+            "type",
+            "token_id",
+            "audience",
+            "enabled"
+          ],
+          "description": "Change the secure endpoint allowed for one app without rotating its secret."
         },
         {
           "type": "object",
@@ -5635,7 +5775,7 @@
             "type",
             "operation"
           ],
-          "description": "Read Direct status and devices on owner or launch connections. Changes require the\nlaunch key on the local daemon listener. Answered privately with `direct_result`."
+          "description": "Manage Direct on authenticated application connections. A paired client cannot disable\nDirect or revoke its own pairing. Answered privately with `direct_result`."
         },
         {
           "type": "object",
@@ -5652,7 +5792,7 @@
             "type",
             "allowed"
           ],
-          "description": "Turns Allow remote access on or off for the desktop application's daemon: whether another\ncomputer reaches it over its owner socket (on Windows, its owner pipe), apart from Allow\nbrowser access. Answered with `ack` once it has taken effect, and broadcast as\n`remote_access_updated` (also when the way in could not be opened, which `failure` says).\nRefused with `remote_access_unavailable` where the snapshot carries no `remote_access` or the\ndaemon is the server form's, and with `remote_access_refused_to_browser` outside a local\nlaunch connection. Turning it off closes the owner socket or pipe and\nevery connection made through it, and refuses the owner key once browser access is off too.\nNot offered to agents' settings tools."
+          "description": "Turns Allow remote access on or off for the desktop application's daemon: whether another\ncomputer reaches it over its owner socket (on Windows, its owner pipe), apart from Allow\nbrowser access. Answered with `ack` once it has taken effect, and broadcast as\n`remote_access_updated` (also when the way in could not be opened, which `failure` says).\nRefused with `remote_access_unavailable` where the snapshot carries no `remote_access` or the\ndaemon is the server form's, and with `remote_access_refused_to_browser` when the caller would\nclose its own socket or pipe. Turning it off closes the owner socket or pipe and\nevery connection made through it, and refuses the owner key once browser access is off too.\nNot offered to agents' settings tools."
         },
         {
           "type": "object",
@@ -5669,7 +5809,7 @@
             "type",
             "allowed"
           ],
-          "description": "Turns Allow browser access on or off: whether the daemon serves the browser at its loopback\nbrowser port (`remote_access.browser_port`), apart from Allow remote access. Answered with\n`ack` once it has taken effect, and broadcast as `remote_access_updated` (also when the port\ncould not be opened, which `browser_failure` says). Refused with `remote_access_unavailable`\nwhere the snapshot's `remote_access` carries no `browser_port`, and with\n`remote_access_refused_to_browser` outside a local launch connection. Turning it off\ncloses the port and every connection made through it, and refuses the owner key once remote\naccess is off too (the server form's daemon always holds it). Not offered to agents'\nsettings tools."
+          "description": "Turns Allow browser access on or off: whether the daemon serves the browser at its loopback\nbrowser port (`remote_access.browser_port`), apart from Allow remote access. Answered with\n`ack` once it has taken effect, and broadcast as `remote_access_updated` (also when the port\ncould not be opened, which `browser_failure` says). Refused with `remote_access_unavailable`\nwhere the snapshot's `remote_access` carries no `browser_port`, and with\n`remote_access_refused_to_browser` when the caller would close its own browser port. Turning it off\ncloses the port and every connection made through it, and refuses the owner key once remote\naccess is off too (the server form's daemon always holds it). Not offered to agents'\nsettings tools."
         },
         {
           "type": "object",
@@ -5682,7 +5822,7 @@
           "required": [
             "type"
           ],
-          "description": "Replaces the owner key with a new one, as `octoboardd address --rotate` does: every page\nopened with the old one is cut off. Answered with `ack`, and broadcast as\n`remote_access_updated` with the new address. Refused with `remote_access_unavailable` where\nthe snapshot carries no `remote_access` or neither `state` nor `browser_state` is\n`serving`, and with `remote_access_refused_to_browser` outside a local launch connection."
+          "description": "Replaces the owner key with a new one, as `octoboardd address --rotate` does: every page\nopened with the old one is cut off. Answered with `ack`, and broadcast as\n`remote_access_updated` with the new address. Refused with `remote_access_unavailable` where\nthe daemon offers no access settings or holds no owner key. The server keeps the key\nwhile its owner socket serves. Refused with `remote_access_refused_to_browser` on an owner socket, pipe or browser port."
         },
         {
           "type": "object",
@@ -5702,7 +5842,7 @@
             "type",
             "port"
           ],
-          "description": "Sets the loopback port the daemon serves the browser at while browser access is on\n(`remote_access.browser_port`), whether or not it is on now. Takes effect at once: while\nbrowser access is on, the old port is let go, every connection made through it is closed,\nand the new port is listened on (a port already in use is said as `browser_failure`).\nAnswered with `ack`, and broadcast as `remote_access_updated`. Refused with\n`remote_access_unavailable` where the snapshot's `remote_access` carries no `browser_port`,\nand with `remote_access_refused_to_browser` outside a local launch connection; port 0\ndoes not read as a request. Not offered to agents' settings tools."
+          "description": "Sets the loopback port the daemon serves the browser at while browser access is on\n(`remote_access.browser_port`), whether or not it is on now. Takes effect at once: while\nbrowser access is on, the old port is let go, every connection made through it is closed,\nand the new port is listened on (a port already in use is said as `browser_failure`).\nAnswered with `ack`, and broadcast as `remote_access_updated`. Refused with\n`remote_access_unavailable` where the snapshot's `remote_access` carries no `browser_port`,\nand with `remote_access_refused_to_browser` on the browser port; port 0\ndoes not read as a request. Not offered to agents' settings tools."
         },
         {
           "type": "object",
@@ -5725,7 +5865,7 @@
             "type",
             "host"
           ],
-          "description": "Asks for the connection details another device reaches this daemon with at `host` (a\nmachine name or an address, one of `remote_access.server_addresses` or any other the owner\ntypes) and `ssh_port` (absent is 22), as `octoboardd connection --host <host> --ssh-port\n<port>` prints them: the details of `remote_access.connection` with that host and port. The\n`name` of the entry is left out where it is the host. Answered with `connection_details`.\nAvailable to owner and launch connections. Paired clients receive `direct_forbidden`.\nRefused with `field_required` (`field` is `host`) for a blank host and\n`field_too_long` (`field` is `host`, `limit` 253) for a longer one; port 0 does not read as a\nrequest. Not offered to agents' settings tools."
+          "description": "Asks for the connection details another device reaches this daemon with at `host` (a\nmachine name or an address, one of `remote_access.server_addresses` or any other the owner\ntypes) and `ssh_port` (absent is 22), as `octoboardd connection --host <host> --ssh-port\n<port>` prints them: the details of `remote_access.connection` with that host and port. The\n`name` of the entry is left out where it is the host. Answered with `connection_details`.\nAvailable to authenticated application connections.\nRefused with `field_required` (`field` is `host`) for a blank host and\n`field_too_long` (`field` is `host`, `limit` 253) for a longer one; port 0 does not read as a\nrequest. Not offered to agents' settings tools."
         },
         {
           "type": "object",
