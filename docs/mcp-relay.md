@@ -1,5 +1,7 @@
 # Operating the MCP reverse tunnel
 
+See [Deployment and monitoring](deployment.md) for the VPS layout, Coolify triggers and host health checks.
+
 This service connects a TLS client to an enrolled computer without opening a listener on its LAN. It supports
 controlled tests of the daemon with a standard MCP client. The daemon's existing loopback listener stays separate. Do not publish an internet
 endpoint on the strength of a local transport test.

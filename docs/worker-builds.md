@@ -1,5 +1,7 @@
 # Workers Builds rollout
 
+See [Deployment and monitoring](deployment.md) for the hosted layout, release checks and Healthchecks.io alerts.
+
 Connect and verify [Push](../apps/push-worker/README.md#production-with-workers-builds) first. Only then start [Direct](../apps/direct-worker/README.md#production-with-workers-builds). Use the settings and probes in each package's README.
 
 ## Connect one Worker

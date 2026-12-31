@@ -12,6 +12,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
 | What does the daemon send and accept? | [Protocol](../apps/daemon/PROTOCOL.md) and [contract rules](standards/protocol-and-contracts.md) |
 | Which rules apply to a change? | Read the relevant [coding conventions](#coding-conventions) before designing it. |
 | How do I verify a change? | [Verification commands](../scripts/verify/README.md) and [development memory](#development-memory) |
+| How do I deploy a service or investigate a missing heartbeat? | [Deployment and monitoring](deployment.md) |
 
 ## Product
 
@@ -475,6 +476,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
 
 ## Reference
 
+- [Deployment and monitoring](deployment.md) — Direct, Push and MCP placement, deployment triggers, VPS systemd timers, Healthchecks.io alerts and recovery.
 - [Worker deployments](worker-builds.md) — Workers Builds, selective Coolify deployments from main, portable packages, runtime controls and rollback for Push, Direct and the MCP relay.
 - [MCP reverse tunnel](mcp-relay.md) — TLS passthrough, managed device enrollment, profile installation and revocation checks.
 - [MCP relay budgets](mcp-costs.md) — transfer accounting, per-service limits, local measurements and deployment cost estimates.
