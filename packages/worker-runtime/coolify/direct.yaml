@@ -18,7 +18,7 @@ services:
     volumes:
       - direct-state:/state
       - type: bind
-        source: ${DIRECT_TLS_DIR:?Set an absolute certificate directory}
+        source: /srv/octoboard/direct/credentials
         target: /run/credentials
         read_only: true
         bind:

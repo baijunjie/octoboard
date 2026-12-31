@@ -67,10 +67,6 @@ jobs:
           TARGET: ${{ matrix.target }}
           RELAY_ZONE: devices.example.test
           RELAY_ORIGIN: wss://relay.example.test:8443
-          INGRESS_CREDENTIAL_DIR: /tmp/ingress
-          RELAY_TLS_DIR: /tmp/relay
-          PUSH_TLS_DIR: /tmp/push
-          DIRECT_TLS_DIR: /tmp/direct
           RELAY_PORT: "8443"
           PUSH_PORT: "8444"
           DIRECT_PORT: "8445"

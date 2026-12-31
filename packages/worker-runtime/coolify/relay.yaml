@@ -20,7 +20,7 @@ services:
     volumes:
       - relay-state:/state
       - type: bind
-        source: ${RELAY_TLS_DIR:?Set an absolute certificate directory}
+        source: /srv/octoboard/relay/credentials
         target: /run/credentials
         read_only: true
         bind:

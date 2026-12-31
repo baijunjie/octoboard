@@ -39,3 +39,15 @@ test("Coolify automatic deployment only accepts pushes to main", () => {
   assert.deepEqual(Object.keys(workflow.on), ["push"]);
   assert.deepEqual(workflow.on.push.branches, ["main"]);
 });
+
+test("Coolify mounts each service's credentials from its own fixed, read-only host directory", () => {
+  for (const service of ["ingress", "relay", "direct", "push"]) {
+    const { services } = parse(read("../coolify/" + service + ".yaml"));
+    const mount = services[service].volumes.find((volume) => volume.target === "/run/credentials");
+    assert.ok(mount, service);
+    assert.equal(mount.type, "bind", service);
+    assert.equal(mount.source, "/srv/octoboard/" + service + "/credentials", service);
+    assert.equal(mount.read_only, true, service);
+    assert.equal(mount.bind?.create_host_path, false, service);
+  }
+});

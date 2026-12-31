@@ -18,7 +18,7 @@ services:
     volumes:
       - push-state:/state
       - type: bind
-        source: ${PUSH_TLS_DIR:?Set an absolute certificate directory}
+        source: /srv/octoboard/push/credentials
         target: /run/credentials
         read_only: true
         bind:
