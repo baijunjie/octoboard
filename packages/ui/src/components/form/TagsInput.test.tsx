@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -101,7 +102,7 @@ it("shows the suggestions tooltip on its own button's keyboard focus and leaves 
     trigger.focus();
   });
   await act(async () => {});
-  expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Show suggestions");
+  expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(messageText("en", "dialog.project.tagsSuggestions"));
   expect(trigger.getAttribute("aria-describedby")).toBeFalsy();
   act(() => input.focus());
   await act(async () => {});

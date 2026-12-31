@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { onTestFinished, expect, it } from "vitest";
 
 import { errorAlerts } from "../components/alerts/errorAlerts";
@@ -24,13 +25,13 @@ function shown(...errors: CodedError[]): string {
 it("says how to log in with the provider's own command, once, when a batch is refused for a signed-out account of a provider with no login flow", () => {
   const text = shown(refused({ agent_id: "test_agent", config_dir: "/accounts/work" }), refused({ agent_id: "test_agent", config_dir: "/accounts/work" }));
   expect(text.match(/To log in, run test-agent login in a terminal, with \/accounts\/work as its configuration directory\./g)).toHaveLength(1);
-  expect(text).not.toContain("Choose another account, or log in to this one.");
+  expect(text).not.toContain(format("en", "error.recovery.accountNotSignedIn"));
 });
 
 it("keeps the advice to log in for a provider with a login flow, and for an error that names no provider", () => {
-  expect(shown(refused({ agent_id: "claude", config_dir: "/accounts/work" }))).toContain("Choose another account, or log in to this one.");
+  expect(shown(refused({ agent_id: "claude", config_dir: "/accounts/work" }))).toContain(format("en", "error.recovery.accountNotSignedIn"));
   errorAlerts.acknowledge();
   const older = shown(refused({}));
-  expect(older).toContain("Choose another account, or log in to this one.");
+  expect(older).toContain(format("en", "error.recovery.accountNotSignedIn"));
   expect(older).not.toContain("To log in, run");
 });

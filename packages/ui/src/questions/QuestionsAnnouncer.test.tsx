@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import "../input/focusGuard";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -36,14 +37,14 @@ it("says that the agent asked questions when a set arrives for the selected sess
   advance(AFTER_FOCUS_MOVE_DELAY_MS - 1);
   expect(said()).toBe("");
   settle();
-  expect(said()).toBe("The agent asked questions.");
+  expect(said()).toBe(messageText("en", "questions.asked"));
 });
 
 it("says that the questions were replaced when the set's id changes to another", () => {
   const { render, settle, said } = setup({ session: "s", set: "q1" });
   render({ session: "s", set: "q2" });
   settle();
-  expect(said()).toBe("The questions were replaced.");
+  expect(said()).toBe(messageText("en", "questions.replaced"));
 });
 
 it("says nothing for a session already holding a set when it is selected, nor for a set that goes", () => {
@@ -69,12 +70,12 @@ it("waits for an attended window, restarting its wait on each return", () => {
   advance(AFTER_FOCUS_MOVE_DELAY_MS - 1);
   expect(said()).toBe("");
   settle();
-  expect(said()).toBe("The agent asked questions.");
+  expect(said()).toBe(messageText("en", "questions.asked"));
 });
 
 it("says that the answers were sent when a submission's outcome is noted, with the card gone", () => {
   const { settle, said } = setup({ session: "s", set: "q1" });
   act(() => noteAnswersSent());
   settle();
-  expect(said()).toBe("Your answers were submitted.");
+  expect(said()).toBe(messageText("en", "questions.answersSent"));
 });

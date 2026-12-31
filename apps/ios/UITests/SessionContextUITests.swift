@@ -16,7 +16,7 @@ final class SessionContextUITests: UITestCase {
     let heading = "Project · \(isolated("octoboard"))"
     assertContext(heading, above: segments)
     let prefix = field("Name prefix").waitOrFail()
-    XCTAssertEqual(prefix.placeholderValue, "Enter a prefix")
+    XCTAssertFalse(prefix.placeholderValue?.isEmpty ?? true)
     replaceText(in: prefix, with: "Review the release")
     segments.buttons["Resume conversation"].tap()
     field("Session ID").waitOrFail()

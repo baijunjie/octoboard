@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format, messageText } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -74,7 +75,7 @@ const button = (container: HTMLElement, name: string) => Array.from(container.qu
 
 it("offers an update the daemon found, and asks the daemon to install it on the user's press only", async () => {
   const { container, request } = mount({ ...IDLE, available: AVAILABLE });
-  expect(textOf(container)).toContain("Version 99.0.0 is available.");
+  expect(textOf(container)).toContain(format("en", "updates.notice.available", { version: "99.0.0" }));
   expect(request).not.toHaveBeenCalled();
   await act(async () => void button(container, "Update")!.click());
   expect(request).toHaveBeenCalledExactlyOnceWith({ type: "update_daemon" });
@@ -83,8 +84,7 @@ it("offers an update the daemon found, and asks the daemon to install it on the 
 it("says which file the daemon cannot replace, offers the install command to copy and no download, and can be dismissed", async () => {
   const writeText = vi.fn(async (_text: string) => {});
   const { container } = mount({ ...IDLE, available: AVAILABLE, manual: { reason: "not_writable", path: "/opt/octoboard/octoboardd", command: MANUAL_COMMAND } }, { writeText, readText: async () => "" });
-  expect(textOf(container)).toContain("Version 99.0.0 is available.");
-  expect(textOf(container)).toContain("cannot replace its own file");
+  expect(textOf(container)).toContain(format("en", "updates.notice.manualInstall", { version: "99.0.0" }));
   expect(textOf(container)).not.toContain("/opt/octoboard/octoboardd");
   expect(button(container, "Update")).toBeUndefined();
   expect(container.textContent).toContain("What is new");
@@ -97,7 +97,7 @@ it("says which file the daemon cannot replace, offers the install command to cop
 it("asks for a reload once the daemon runs another version than the page was loaded for, which cannot be dismissed", async () => {
   const { container, daemon } = mount({ ...IDLE, available: AVAILABLE });
   act(() => daemon.store.setState({ daemon: { version: "99.0.0", generation: 1 } }));
-  expect(textOf(container)).toContain("now runs version 99.0.0. Reload this page to use it.");
+  expect(textOf(container)).toContain(format("en", "updates.notice.reloadNow", { version: "99.0.0" }));
   expect(container.querySelector("button[aria-label=Later]")).toBeNull();
   expect(button(container, "Update")).toBeUndefined();
   expect(reloadPage).not.toHaveBeenCalled();
@@ -106,7 +106,7 @@ it("asks for a reload once the daemon runs another version than the page was loa
 });
 
 it("tells an installed update takes effect after the restart, and shows nothing for a daemon with nothing to say", () => {
-  expect(textOf(mount({ ...IDLE, phase: "installed", installed: { version: "99.0.0", holder_floor: null } }).container)).toContain("Version 99.0.0 is installed.");
+  expect(textOf(mount({ ...IDLE, phase: "installed", installed: { version: "99.0.0", holder_floor: null } }).container)).toContain(format("en", "updates.notice.installed", { version: "99.0.0" }));
   expect(mount(IDLE).container.textContent).toBe("");
 });
 
@@ -117,12 +117,11 @@ const restartNow = (container: HTMLElement) => container.querySelector<HTMLButto
 
 it("says the restart waits for an agent's update, leaves Restart now unavailable with the reason, and asks for no restart and raises nothing when it is pressed", async () => {
   const { container, request } = mount(INSTALLED, undefined, UPDATING_AGENT);
-  expect(textOf(container)).toContain("Version 99.0.0 is installed. Restart when the agent update finishes.");
-  expect(textOf(container)).not.toContain("takes effect after");
+  expect(textOf(container)).toContain(format("en", "updates.notice.installedAgentUpdate", { version: "99.0.0" }));
   const restart = restartNow(container);
   expect(restart.getAttribute("aria-label")).toBe("Restart now");
   expect(restart.getAttribute("aria-disabled")).toBe("true");
-  expect(document.getElementById(restart.getAttribute("aria-describedby")!)!.textContent).toBe("An agent is being updated. Restart when the update finishes.");
+  expect(document.getElementById(restart.getAttribute("aria-describedby")!)!.textContent).toBe(messageText("en", "updates.restartBlocked"));
   expect(errorAlerts.getSnapshot()).toHaveLength(0);
   await act(async () => void restart.click());
   expect(request.mock.calls.some(([body]) => body.type === "restart_daemon")).toBe(false);
@@ -131,8 +130,7 @@ it("says the restart waits for an agent's update, leaves Restart now unavailable
 
 it("keeps Restart now as it was while no agent's update runs", async () => {
   const { container } = mount(INSTALLED, undefined, agentCliStatusesOf([agentCliStatusOf("claude")]));
-  expect(textOf(container)).toContain("Version 99.0.0 is installed. It takes effect after");
-  expect(textOf(container)).not.toContain("agent update");
+  expect(textOf(container)).toContain(format("en", "updates.notice.installed", { version: "99.0.0" }));
   expect(restartNow(container).hasAttribute("aria-disabled")).toBe(false);
   expect(restartNow(container).hasAttribute("aria-describedby")).toBe(false);
   await act(async () => void restartNow(container).click());
@@ -143,11 +141,11 @@ it("follows the agent's update through its start and its end, and leaves Later a
   const { container, daemon } = mount(INSTALLED);
   expect(restartNow(container).hasAttribute("aria-disabled")).toBe(false);
   act(() => daemon.store.setState({ agentCliStatuses: UPDATING_AGENT }));
-  expect(textOf(container)).toContain("Restart when the agent update finishes.");
+  expect(textOf(container)).toContain(format("en", "updates.notice.installedAgentUpdate", { version: "99.0.0" }));
   expect(restartNow(container).getAttribute("aria-disabled")).toBe("true");
   expect(button(container, "Later")).toBeDefined();
   act(() => daemon.store.setState({ agentCliStatuses: agentCliStatusesOf([agentCliStatusOf("codex", { update: agentCliUpdateOf({ state: "succeeded", finished_at: 2 }) })]) }));
-  expect(textOf(container)).toContain("It takes effect after");
+  expect(textOf(container)).toContain(format("en", "updates.notice.installed", { version: "99.0.0" }));
   expect(restartNow(container).hasAttribute("aria-disabled")).toBe(false);
   act(() => daemon.store.setState({ agentCliStatuses: UPDATING_AGENT }));
   await act(async () => void button(container, "Later")!.click());
@@ -156,10 +154,10 @@ it("follows the agent's update through its start and its end, and leaves Later a
 
 it("says an installed update of no known version waits for the agent's update too, and takes the restart's hold off with it", () => {
   const { container, daemon } = mount({ ...IDLE, phase: "installed", installed: { version: null, holder_floor: null } }, undefined, UPDATING_AGENT);
-  expect(textOf(container)).toContain("An update is installed. Restart when the agent update finishes.");
+  expect(textOf(container)).toContain(messageText("en", "updates.notice.installedAgentUpdateUnknown"));
   expect(restartNow(container).getAttribute("aria-disabled")).toBe("true");
   act(() => daemon.store.setState({ agentCliStatuses: agentCliStatusesOf([agentCliStatusOf("codex")]) }));
-  expect(textOf(container)).toContain("An update is installed. It takes effect after");
+  expect(textOf(container)).toContain(format("en", "updates.notice.installedUnknown"));
   expect(restartNow(container).hasAttribute("aria-disabled")).toBe(false);
 });
 

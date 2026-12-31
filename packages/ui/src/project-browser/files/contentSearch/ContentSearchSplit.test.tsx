@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -32,7 +33,7 @@ const key = (element: HTMLElement, k: string) => act(() => {
 it("puts a divider between the list and the preview that resizes them from the keyboard and remembers the split", () => {
   const container = mount(true);
   const divider = separator(container)!;
-  expect(divider.getAttribute("aria-label")).toBe("Resize the result list and the preview");
+  expect(divider.getAttribute("aria-label")).toBe(messageText("en", "contentSearch.resize"));
   expect(divider.getAttribute("aria-valuenow")).toBe("200");
   expect(divider.getAttribute("aria-valuemin")).toBe(String(MIN_SPLIT_PART));
   expect(divider.getAttribute("aria-valuemax")).toBe(String(400 - MIN_SPLIT_PART));

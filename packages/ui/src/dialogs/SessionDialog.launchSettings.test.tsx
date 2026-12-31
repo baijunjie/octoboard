@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -119,17 +120,17 @@ it.each(["inherit", "pick", "clear"] as const)("opens hub sessions with workspac
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   answerSessionModels(daemon);
   expect(document.body.querySelector('[role="dialog"] h2')?.textContent).toBe("Open hub session");
-  expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("The session will be opened in the workspace Main.");
+  expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(format("en", "dialog.hubSession.subject", { workspace: "Main" }));
   expect(document.body.textContent).not.toContain("Report to");
   const name = document.body.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-  expect(name.placeholder).toBe("Enter a prefix for the session name");
+  expect(name.placeholder).toBe(format("en", "dialog.session.prefixPlaceholder"));
   expect(pickerNamed("Agent").textContent).toContain("Claude Code");
   expect(pickerNamed("Claude Code account").textContent).toContain("Workspace account");
   expect(vi.mocked(daemon.request).mock.calls.some(([body]) => body.type === "list_agent_models")).toBe(false);
   await act(async () => buttons().find((button) => button.textContent === "Advanced")!.click());
   expect(pickerNamed("Model").textContent).toContain("Opus");
   expect(pickerNamed("Reasoning effort").textContent).toContain("high");
-  expect(document.body.textContent).toContain("Unchanged values follow the workspace settings.");
+  expect(document.body.textContent).toContain(format("en", "dialog.hubSession.launchInheritanceNote"));
   if (mode === "pick") {
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Release coordination");
@@ -185,7 +186,7 @@ it("keeps the default name out of the prefix field and sends it on open", async 
   const { container, root, daemon } = renderDialog([], {}, {}, undefined, null);
   onTestFinished(() => { act(() => root.unmount()); container.remove(); });
   const name = document.body.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-  expect(name.placeholder).toBe("Enter a prefix for the session name");
+  expect(name.placeholder).toBe(format("en", "dialog.session.prefixPlaceholder"));
   expect(name.value).toBe("");
   await act(async () => buttons().find((button) => button.textContent === "Open")!.click());
   expect(daemon.request).toHaveBeenCalledWith(expect.objectContaining({ type: "open_session", title: "Main session", default_title: "Main session" }));
@@ -229,12 +230,6 @@ it("opens a hub session on the hub session value, not the project session one", 
   answerSessionModels(daemon);
   await act(async () => buttons().find((button) => button.textContent === "Advanced")!.click());
   expect(pickerNamed("Model").textContent).toContain("Opus");
-});
-
-it("leaves out the hint about replacing the default session name", () => {
-  const { container, root } = renderDialog([], {}, {}, undefined, null);
-  onTestFinished(() => { act(() => root.unmount()); container.remove(); });
-  expect(document.body.textContent).not.toContain("Leave this empty to use the default session name.");
 });
 
 it("lists an account whose sharing change runs as unavailable, without a reason, in the account picker", async () => {

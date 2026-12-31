@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // What the viewer offers for a live file outside itself: Download and open in a remote window, Default application and
 // File manager locally, the stand-ins of a file it cannot show or finds too large, and the copy's life with the viewer.
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -134,25 +135,25 @@ it("offers Download and open in the header of a remote window for a live file, i
   for (const subject of [projectFile(undefined), linkedFile(undefined), projectFile({ kind: "text", text: "x", size: 1 })]) {
     show(subject, { remoteFiles: files });
     const labels = headerButtons();
-    expect(labels).toContain("Download and open");
-    expect(labels).not.toContain("Open in file manager");
-    expect(labels).not.toContain("Open in default application");
+    expect(labels).toContain(messageText("en", "viewer.downloadAndOpen"));
+    expect(labels).not.toContain(messageText("en", "viewer.openInFileManager"));
+    expect(labels).not.toContain(messageText("en", "viewer.openInDefaultApplication"));
     // It ends the controls, where the two stand locally.
-    expect(labels.at(-1)).toBe("Download and open");
+    expect(labels.at(-1)).toBe(messageText("en", "viewer.downloadAndOpen"));
   }
 });
 
 it("offers it for no subject that is not a live file, and for none the system could launch, by the daemon's word or by name", () => {
   const { files } = shell();
   show({ key: "c", path: "a.txt", content: { state: "file", body: { kind: "text", text: "x", size: 1 } } }, { remoteFiles: files });
-  expect(headerButtons()).not.toContain("Download and open");
+  expect(headerButtons()).not.toContain(messageText("en", "viewer.downloadAndOpen"));
   show(projectFile(undefined, { launchable: true }), { remoteFiles: files });
-  expect(headerButtons()).not.toContain("Download and open");
+  expect(headerButtons()).not.toContain(messageText("en", "viewer.downloadAndOpen"));
   show(linkedFile(undefined, { launchable: true }), { remoteFiles: files });
-  expect(headerButtons()).not.toContain("Download and open");
+  expect(headerButtons()).not.toContain(messageText("en", "viewer.downloadAndOpen"));
   for (const path of ["tools/run.sh", "Setup.EXE", "x.py"]) {
     show(projectFile(undefined, {}, path), { remoteFiles: files });
-    expect(headerButtons(), path).not.toContain("Download and open");
+    expect(headerButtons(), path).not.toContain(messageText("en", "viewer.downloadAndOpen"));
   }
 });
 
@@ -160,7 +161,7 @@ it("offers nothing outside the viewer in a browser on another machine, whose pag
   show(projectFile(BIN), { isLocal: false });
   const labels = headerButtons();
   for (const label of ["Download and open", "Open in file manager", "Open in default application"]) expect(labels).not.toContain(label);
-  expect(dialog().textContent).toContain("This file cannot be displayed");
+  expect(dialog().textContent).toContain(messageText("en", "viewer.binary"));
   expect(standInButtons()).toEqual([]);
 });
 
@@ -182,7 +183,7 @@ it.each([
   expect(files.open).toHaveBeenCalledExactlyOnceWith("copy");
   expect(files.discard).not.toHaveBeenCalled();
   expect(errorAlerts.getSnapshot()).toEqual([]);
-  expect(unavailable(headerButton("Download and open"))).toBe(false);
+  expect(unavailable(headerButton(messageText("en", "viewer.downloadAndOpen")))).toBe(false);
 });
 
 it("makes the header's button busy while the file is copied, and a second press begins no second copy", async () => {
@@ -202,8 +203,8 @@ it("makes the header's button busy while the file is copied, and a second press 
   await release();
   await settle();
   expect(files.open).toHaveBeenCalledOnce();
-  expect(unavailable(headerButton("Download and open"))).toBe(false);
-  expect(headerButton("Download and open").getAttribute("aria-busy")).not.toBe("true");
+  expect(unavailable(headerButton(messageText("en", "viewer.downloadAndOpen")))).toBe(false);
+  expect(headerButton(messageText("en", "viewer.downloadAndOpen")).getAttribute("aria-busy")).not.toBe("true");
 });
 
 // ---- The stand-ins
@@ -216,14 +217,14 @@ it.each([
   show(projectFile(body), { remoteFiles: files });
   expect(standIn().textContent).toContain(message);
   expect(standIn().textContent).toContain(size);
-  expect(standInButtons().map((b) => b.textContent)).toEqual(["Download and open"]);
+  expect(standInButtons().map((b) => b.textContent)).toEqual([messageText("en", "viewer.downloadAndOpen")]);
 });
 
 it("offers no button under a stand-in for what the system could launch, or for what is not a live file", () => {
   const { files } = shell();
   for (const subject of [projectFile(BIN, { launchable: true }), projectFile(BIN, {}, "tool.py"), { key: "c", path: "a.dat", content: { state: "file", body: BIN } } as ViewerSubject]) {
     show(subject, { remoteFiles: files });
-    expect(standIn().textContent).toContain("This file cannot be displayed");
+    expect(standIn().textContent).toContain(messageText("en", "viewer.binary"));
     expect(standInButtons()).toEqual([]);
     show(subject, { isLocal: true });
     expect(standInButtons()).toEqual([]);
@@ -237,12 +238,12 @@ it("shows how far the copy has come in the stand-in's place of its button, with 
   show(projectFile(BIN), { remoteFiles: files, request: d.handler as never });
   act(() => standInButton("Download and open")!.click());
   await settle();
-  expect(standInButton("Download and open")).toBeUndefined();
+  expect(standInButton(messageText("en", "viewer.downloadAndOpen"))).toBeUndefined();
   expect(standInButtons().map((b) => b.textContent)).toEqual(["Cancel"]);
   // Until the first part is in, the size is not known: a bar with no amount.
   expect(progress()!.getAttribute("aria-valuetext")).toBeNull();
   // The bar is described by the text saying what it waits for.
-  expect(document.getElementById(progress()!.getAttribute("aria-describedby")!)!.textContent).toBe("Size not known yet");
+  expect(document.getElementById(progress()!.getAttribute("aria-describedby")!)!.textContent).toBe(messageText("en", "viewer.download.sizeUnknown"));
   await release();
   await settle();
   const bar = progress()!;
@@ -258,7 +259,7 @@ it("shows how far the copy has come in the stand-in's place of its button, with 
   await settle();
   expect(files.open).toHaveBeenCalledOnce();
   expect(progress()).toBeNull();
-  expect(standInButton("Download and open")).toBeDefined();
+  expect(standInButton(messageText("en", "viewer.downloadAndOpen"))).toBeDefined();
 });
 
 const spoken = () => [...standIn().querySelectorAll('[role="status"]')].map((region) => region.textContent).join("").replace(/[⁨⁩]/g, "");
@@ -307,7 +308,7 @@ it("ends the copy at Cancel, removing what had arrived and saying nothing, and p
   expect(document.activeElement).toBe(standInButton("Cancel"));
   act(() => standInButton("Cancel")!.click());
   expect(progress()).toBeNull();
-  expect(document.activeElement).toBe(standInButton("Download and open"));
+  expect(document.activeElement).toBe(standInButton(messageText("en", "viewer.downloadAndOpen")));
   // The part still on its way is waited out, then the copy removed; it is never opened.
   state.hold = false;
   await release();
@@ -331,7 +332,7 @@ it("leaves focus where it is when the copy is begun from the header, and hands i
   act(() => headerButton("Download and open").click());
   await settle();
   expect(progress()).not.toBeNull();
-  expect(document.activeElement).toBe(headerButton("Download and open"));
+  expect(document.activeElement).toBe(headerButton(messageText("en", "viewer.downloadAndOpen")));
   act(() => standInButton("Cancel")!.click());
   state.hold = false;
   await release();
@@ -343,7 +344,7 @@ it("leaves focus where it is when the copy is begun from the header, and hands i
   await release();
   await settle();
   expect(files.open).toHaveBeenCalledOnce();
-  expect(document.activeElement).toBe(standInButton("Download and open"));
+  expect(document.activeElement).toBe(standInButton(messageText("en", "viewer.downloadAndOpen")));
 });
 
 it("cancels from the header's busy state too: the header and the stand-in share one copy", async () => {
@@ -354,9 +355,9 @@ it("cancels from the header's busy state too: the header and the stand-in share 
   act(() => headerButton("Download and open").click());
   await settle();
   expect(progress()).not.toBeNull();
-  expect(unavailable(headerButton("Download and open"))).toBe(true);
+  expect(unavailable(headerButton(messageText("en", "viewer.downloadAndOpen")))).toBe(true);
   act(() => standInButton("Cancel")!.click());
-  expect(unavailable(headerButton("Download and open"))).toBe(false);
+  expect(unavailable(headerButton(messageText("en", "viewer.downloadAndOpen")))).toBe(false);
   state.hold = false;
   await release();
   await settle();
@@ -389,7 +390,7 @@ it("ends the copy when the viewer moves to another file, whose stand-in is idle"
   await settle();
   show(projectFile(BIN, {}, "assets/b.dat"), { remoteFiles: files, request: d.handler as never });
   expect(progress()).toBeNull();
-  expect(standInButton("Download and open")).toBeDefined();
+  expect(standInButton(messageText("en", "viewer.downloadAndOpen"))).toBeDefined();
   state.hold = false;
   await release();
   await settle();
@@ -410,7 +411,7 @@ it.each([
   await settle();
   expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual([title]);
   expect(progress()).toBeNull();
-  expect(standInButton("Download and open")).toBeDefined();
+  expect(standInButton(messageText("en", "viewer.downloadAndOpen"))).toBeDefined();
 });
 
 it("raises an error alert for a file that changed while it was copied, and removes the copy", async () => {
@@ -423,8 +424,8 @@ it("raises an error alert for a file that changed while it was copied, and remov
   act(() => standInButton("Download and open")!.click());
   await settle();
   const [alert] = errorAlerts.getSnapshot();
-  expect(alert.title).toBe("Could not download the file");
-  expect(alert.message).toBe("This file changed while it was being read.");
+  expect(alert.title).toBe(messageText("en", "viewer.download.failedTitle"));
+  expect(alert.message).toBe(messageText("en", "viewer.error.sourceChanged"));
   expect(files.discard).toHaveBeenCalledExactlyOnceWith("copy");
   expect(files.open).not.toHaveBeenCalled();
 });
@@ -437,7 +438,7 @@ it.each([
 ])("offers %s that the viewer cannot show Open in default application under it, which does what the header's button does", async (_name, subject, sent) => {
   const request = vi.fn(async () => ({ type: "ack", id: null }));
   show(subject, { isLocal: true, request: request as never });
-  expect(standInButtons().map((b) => b.textContent)).toEqual(["Open in default application"]);
+  expect(standInButtons().map((b) => b.textContent)).toEqual([messageText("en", "viewer.openInDefaultApplication")]);
   act(() => standInButton("Open in default application")!.click());
   await settle();
   expect(request).toHaveBeenCalledExactlyOnceWith(sent);
@@ -446,10 +447,10 @@ it.each([
 it("offers a file too large to display the same button, and the header's Default application beside File manager", async () => {
   const request = vi.fn(async () => ({ type: "ack", id: null }));
   show(projectFile(LARGE), { isLocal: true, request: request as never });
-  expect(standIn().textContent).toContain("This file is too large to display");
-  expect(standInButtons().map((b) => b.textContent)).toEqual(["Open in default application"]);
-  expect(headerButtons()).toEqual(expect.arrayContaining(["Open in file manager", "Open in default application"]));
-  expect(headerButtons()).not.toContain("Download and open");
+  expect(standIn().textContent).toContain(messageText("en", "viewer.tooLarge"));
+  expect(standInButtons().map((b) => b.textContent)).toEqual([messageText("en", "viewer.openInDefaultApplication")]);
+  expect(headerButtons()).toEqual(expect.arrayContaining([messageText("en", "viewer.openInFileManager"), messageText("en", "viewer.openInDefaultApplication")]));
+  expect(headerButtons()).not.toContain(messageText("en", "viewer.downloadAndOpen"));
 });
 
 it("offers a browser at a loopback address none of the daemon host's actions: the address may be an SSH forward to another machine", () => {
@@ -479,9 +480,9 @@ it.each([
 ])("says %s cannot be displayed, in place of a binary change's note, and offers Download and open in a remote window", (_name, subject) => {
   const { files } = shell();
   show(subject(), { remoteFiles: files });
-  expect(standIn().textContent).toContain("This file cannot be displayed");
-  expect(dialog().textContent).not.toContain("No diff for a binary file");
-  expect(standInButtons().map((b) => b.textContent)).toEqual(["Download and open"]);
+  expect(standIn().textContent).toContain(messageText("en", "viewer.binary"));
+  expect(dialog().textContent).not.toContain(messageText("en", "viewer.change.binary"));
+  expect(standInButtons().map((b) => b.textContent)).toEqual([messageText("en", "viewer.downloadAndOpen")]);
 });
 
 it.each([
@@ -490,8 +491,8 @@ it.each([
 ])("offers %s Open in default application under it locally, which opens the live file", async (_name, subject) => {
   const request = vi.fn(async () => ({ type: "ack", id: null }));
   show(subject(), { isLocal: true, request: request as never });
-  expect(dialog().textContent).not.toContain("No diff for a binary file");
-  expect(standInButtons().map((b) => b.textContent)).toEqual(["Open in default application"]);
+  expect(dialog().textContent).not.toContain(messageText("en", "viewer.change.binary"));
+  expect(standInButtons().map((b) => b.textContent)).toEqual([messageText("en", "viewer.openInDefaultApplication")]);
   act(() => standInButton("Open in default application")!.click());
   await settle();
   expect(request).toHaveBeenCalledExactlyOnceWith({ type: "open_project_path", project: "p", path: "assets/a.dat" });
@@ -504,7 +505,7 @@ it.each([
   const { files } = shell();
   for (const options of [{ remoteFiles: files }, { isLocal: true }]) {
     show(subject({ host: undefined }), options);
-    expect(standIn().textContent).toContain("This file cannot be displayed");
+    expect(standIn().textContent).toContain(messageText("en", "viewer.binary"));
     expect(standInButtons()).toEqual([]);
   }
 });
@@ -521,14 +522,14 @@ const unchangedBinary = (over: Partial<ViewerSubject> = {}): ViewerSubject => {
 it("offers an unchanged binary file Open in default application under its stand-in where the change is of a live file, and no button where it is not", async () => {
   const request = vi.fn(async () => ({ type: "ack", id: null }));
   show(unchangedBinary(), { isLocal: true, request: request as never });
-  await vi.waitFor(() => expect(standIn().textContent).toContain("This file cannot be displayed"));
-  expect(standInButtons().map((b) => b.textContent)).toEqual(["Open in default application"]);
+  await vi.waitFor(() => expect(standIn().textContent).toContain(messageText("en", "viewer.binary")));
+  expect(standInButtons().map((b) => b.textContent)).toEqual([messageText("en", "viewer.openInDefaultApplication")]);
   act(() => standInButton("Open in default application")!.click());
   await settle();
   expect(request).toHaveBeenCalledExactlyOnceWith({ type: "open_project_path", project: "p", path: "assets/a.dat" });
 
   show(unchangedBinary({ key: "committed", host: undefined }), { isLocal: true });
-  await vi.waitFor(() => expect(standIn().textContent).toContain("This file cannot be displayed"));
+  await vi.waitFor(() => expect(standIn().textContent).toContain(messageText("en", "viewer.binary")));
   expect(standInButtons()).toEqual([]);
 });
 
@@ -543,12 +544,12 @@ const boundaryRename = (hidden: "old" | "new", over: Partial<ViewerSubject> = {}
 it("offers the new side of a rename from outside the project that the viewer cannot show the actions of its live file", async () => {
   const { files } = shell();
   show(boundaryRename("old"), { remoteFiles: files });
-  expect(standIn().textContent).toContain("This file cannot be displayed");
-  expect(standInButtons().map((b) => b.textContent)).toEqual(["Download and open"]);
+  expect(standIn().textContent).toContain(messageText("en", "viewer.binary"));
+  expect(standInButtons().map((b) => b.textContent)).toEqual([messageText("en", "viewer.downloadAndOpen")]);
 
   const request = vi.fn(async () => ({ type: "ack", id: null }));
   show(boundaryRename("old"), { isLocal: true, request: request as never });
-  expect(standInButtons().map((b) => b.textContent)).toEqual(["Open in default application"]);
+  expect(standInButtons().map((b) => b.textContent)).toEqual([messageText("en", "viewer.openInDefaultApplication")]);
   act(() => standInButton("Open in default application")!.click());
   await settle();
   expect(request).toHaveBeenCalledExactlyOnceWith({ type: "open_project_path", project: "p", path: "assets/a.dat" });
@@ -558,14 +559,14 @@ it("offers the old side of a rename to outside the project, which is not the cha
   const { files } = shell();
   for (const options of [{ remoteFiles: files }, { isLocal: true }]) {
     show(boundaryRename("new"), options);
-    expect(standIn().textContent).toContain("This file cannot be displayed");
+    expect(standIn().textContent).toContain(messageText("en", "viewer.binary"));
     expect(standInButtons()).toEqual([]);
   }
 });
 
 it("offers the new side of a boundary rename no action where the change is not of a live file", () => {
   show(boundaryRename("old", { host: undefined }), { isLocal: true });
-  expect(standIn().textContent).toContain("This file cannot be displayed");
+  expect(standIn().textContent).toContain(messageText("en", "viewer.binary"));
   expect(standInButtons()).toEqual([]);
 });
 
@@ -581,19 +582,19 @@ it("sends File manager as reveal_path_link and Default application as open_path_
     { type: "open_path_link", project: "p", path: "/tmp/out/a.dat" },
   ]);
   show(linkedFile(undefined, { launchable: true }), { isLocal: true, request: request as never });
-  expect(headerButtons().slice(-1)).toEqual(["Open in file manager"]);
-  expect(headerButtons()).not.toContain("Open in default application");
+  expect(headerButtons().slice(-1)).toEqual([messageText("en", "viewer.openInFileManager")]);
+  expect(headerButtons()).not.toContain(messageText("en", "viewer.openInDefaultApplication"));
   show(linkedFile(undefined, {}, "/tmp/out/run.sh"), { isLocal: true, request: request as never });
-  expect(headerButtons()).not.toContain("Open in default application");
+  expect(headerButtons()).not.toContain(messageText("en", "viewer.openInDefaultApplication"));
 });
 
 it("leaves Default application out of the header of a project file the system could launch, by the daemon's word or by name, keeping File manager", () => {
   show(projectFile(undefined, { launchable: true }, "bin/tool"), { isLocal: true });
-  expect(headerButtons().slice(-1)).toEqual(["Open in file manager"]);
+  expect(headerButtons().slice(-1)).toEqual([messageText("en", "viewer.openInFileManager")]);
   show(projectFile(undefined, {}, "scripts/run.sh"), { isLocal: true });
-  expect(headerButtons().slice(-1)).toEqual(["Open in file manager"]);
+  expect(headerButtons().slice(-1)).toEqual([messageText("en", "viewer.openInFileManager")]);
   show(projectFile(undefined, {}, "scripts/notes.txt"), { isLocal: true });
-  expect(headerButtons().slice(-2)).toEqual(["Open in file manager", "Open in default application"]);
+  expect(headerButtons().slice(-2)).toEqual([messageText("en", "viewer.openInFileManager"), messageText("en", "viewer.openInDefaultApplication")]);
 });
 
 it.each([
@@ -615,19 +616,19 @@ const script = (over: Partial<ViewerSubject> = {}) => projectFile({ kind: "text"
 
 it("offers Default application for a .js file on a Unix daemon host, which opens it in an editor, and not on a Windows one, which runs it", () => {
   show(script(), { isLocal: true });
-  expect(headerButtons()).toContain("Open in default application");
+  expect(headerButtons()).toContain(messageText("en", "viewer.openInDefaultApplication"));
   show(script(), { isLocal: true, state: { host: { path_style: "windows" } } });
-  expect(headerButtons()).not.toContain("Open in default application");
-  expect(headerButtons()).toContain("Open in file manager");
+  expect(headerButtons()).not.toContain(messageText("en", "viewer.openInDefaultApplication"));
+  expect(headerButtons()).toContain(messageText("en", "viewer.openInFileManager"));
 });
 
 it("refuses to download a .js file to a Windows desktop, which would run the copy, and offers it for a macOS one", () => {
   const { files } = shell();
   show(script(), { remoteFiles: files, desktop: "windows" });
-  expect(headerButtons()).not.toContain("Download and open");
+  expect(headerButtons()).not.toContain(messageText("en", "viewer.downloadAndOpen"));
   show(script(), { remoteFiles: files, desktop: "macos" });
-  expect(headerButtons()).toContain("Download and open");
+  expect(headerButtons()).toContain(messageText("en", "viewer.downloadAndOpen"));
   // A name every system launches is refused on both.
   show(projectFile({ kind: "text", text: "x", size: 1 }, {}, "bin/run.sh"), { remoteFiles: files, desktop: "macos" });
-  expect(headerButtons()).not.toContain("Download and open");
+  expect(headerButtons()).not.toContain(messageText("en", "viewer.downloadAndOpen"));
 });

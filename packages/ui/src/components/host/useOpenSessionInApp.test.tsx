@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -48,7 +49,7 @@ it("raises a refusal as an alert titled for the app, about the session", async (
 
   expect(errorAlerts.getSnapshot()).toHaveLength(1);
   const [alert] = errorAlerts.getSnapshot();
-  expect(alert.title).toBe("Could not open the agent's app");
+  expect(alert.title).toBe(messageText("en", "sidebar.session.openInAppFailedTitle"));
   expect(alert.session).toBe("s-1");
   expect((alert.error as CodedError).code).toBe("native_app_unavailable");
 });

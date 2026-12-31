@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The system notification of a scheduled task's run: raised for the outcomes whose switch is on (a failure alone by
 // default), naming the task and the outcome, and choosing it opens the page on that task.
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -90,7 +91,7 @@ it("notifies a failed run, naming the task and the failure, and by default nothi
   await record(runOf({ kind: "failed", code: "some_future_failure", params: {}, message: "spawn failed" }));
   expect(notify).toHaveBeenCalledTimes(1);
   const [shown] = notify.mock.calls[0]!;
-  expect(shown.title).toBe("A scheduled task could not start a session");
+  expect(shown.title).toBe(format("en", "scheduledTasks.notification.failedTitle"));
   expect(withoutIsolates(shown.body)).toMatch(/^Morning report: /);
   expect(shown.target).toBe("scheduled-task:t-report");
 });
@@ -118,7 +119,7 @@ it("words the failure alone for a task this window does not hold, still opening 
   const { notify, record } = await mount({ tasks: [] });
   await record(runOf({ kind: "failed", code: "account_disabled", params: { agent: "Codex", account: "Work" }, message: "raw" }));
   const [shown] = notify.mock.calls[0]!;
-  expect(withoutIsolates(shown.body)).toContain("is disabled, so a session cannot be opened on it.");
+  expect(withoutIsolates(shown.body)).toContain(format("en", "daemon.account_disabled", { account: "Work", agent: "Codex" }));
   expect(shown.body).not.toContain("Morning report");
   expect(shown.target).toBe("scheduled-task:t-report");
 });
@@ -144,9 +145,9 @@ it("raises each outcome's notification only while its own switch is on, the othe
     for (const run of allOutcomes) await record(run);
     return notify.mock.calls.map(([shown]) => shown.title);
   };
-  const FAILED_TITLE = "A scheduled task could not start a session";
-  const NOT_MET_TITLE = "A scheduled task did not start a session";
-  const STARTED_TITLE = "A scheduled task started a session";
+  const FAILED_TITLE = format("en", "scheduledTasks.notification.failedTitle");
+  const NOT_MET_TITLE = format("en", "scheduledTasks.notification.conditionNotMetTitle");
+  const STARTED_TITLE = format("en", "scheduledTasks.notification.startedTitle");
   expect(await titles({})).toEqual([FAILED_TITLE]);
   expect(await titles({ notify_scheduled_task_failed: false })).toEqual([]);
   expect(await titles({ notify_scheduled_task_condition_not_met: true })).toEqual([FAILED_TITLE, NOT_MET_TITLE]);
@@ -173,7 +174,7 @@ it("words the two further outcomes alone for a task this window does not hold", 
   await record(runOf(NOT_MET));
   await record(runOf(STARTED));
   // Nothing else to say of a task and a session this window does not hold.
-  expect(notify.mock.calls.map(([shown]) => shown.body)).toEqual(["Condition not met, no session started", "Started a session"]);
+  expect(notify.mock.calls.map(([shown]) => shown.body)).toEqual([format("en", "scheduledTasks.runs.conditionNotMet"), format("en", "scheduledTasks.notification.startedReason")]);
 });
 
 it("names the session a started run opened after the task, where this window holds the session", async () => {

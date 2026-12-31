@@ -149,7 +149,7 @@ describe("the handlers of a terminal that pastes images", () => {
     await expect(pasting.save(new Blob([new Uint8Array(MAX_PASTED_IMAGE_BYTES + 1)], { type: "image/png" }), "s-1")).resolves.toBeUndefined();
     expect(requests).toEqual([]);
     expect(alerts()).toHaveLength(1);
-    expect(alerts()[0]).toMatchObject({ title: "Could not paste the image", message: "The image is larger than 10 MiB.", session: "s-1", classification: { kind: "actionable", recovery: "none" } });
+    expect(alerts()[0]).toMatchObject({ title: t("terminal.pasteImageFailedTitle"), message: "The image is larger than 10 MiB.", session: "s-1", classification: { kind: "actionable", recovery: "none" } });
   });
 
   it("save pastes nothing and raises an alert when the daemon refuses the image", async () => {
@@ -157,7 +157,7 @@ describe("the handlers of a terminal that pastes images", () => {
     await expect(pasting.save(new Blob(["x"], { type: "image/png" }), "s-1")).resolves.toBeUndefined();
     expect(requests).toHaveLength(1);
     expect(alerts()).toHaveLength(1);
-    expect(alerts()[0]).toMatchObject({ title: "Could not paste the image", session: "s-1" });
+    expect(alerts()[0]).toMatchObject({ title: t("terminal.pasteImageFailedTitle"), session: "s-1" });
   });
 
   it("save answers each call through the translator and request sender current at that time", async () => {
@@ -212,7 +212,7 @@ describe("the handlers of a terminal that pastes images", () => {
       await expect(pasting.save(new Blob(["x"], { type: "image/bmp" }), "s-1")).resolves.toBeUndefined();
       expect(requests).toEqual([]);
       expect(alerts()).toHaveLength(1);
-      expect(alerts()[0]).toMatchObject({ title: "Could not paste the image", session: "s-1", message: "The image on the clipboard is in a format that cannot be converted.", classification: { kind: "actionable", recovery: "none" } });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.pasteImageFailedTitle"), session: "s-1", message: t("terminal.pasteImageUnconvertible"), classification: { kind: "actionable", recovery: "none" } });
     });
 
     it("pastes nothing, with an alert, when the PNG cannot be encoded, and still releases the bitmap", async () => {
@@ -221,7 +221,7 @@ describe("the handlers of a terminal that pastes images", () => {
       await expect(pasting.save(new Blob(["x"], { type: "image/bmp" }), "s-1")).resolves.toBeUndefined();
       expect(requests).toEqual([]);
       expect(alerts()).toHaveLength(1);
-      expect(alerts()[0]).toMatchObject({ title: "Could not paste the image", message: "The image on the clipboard is in a format that cannot be converted.", classification: { kind: "actionable", recovery: "none" } });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.pasteImageFailedTitle"), message: t("terminal.pasteImageUnconvertible"), classification: { kind: "actionable", recovery: "none" } });
       expect(decoding.close).toHaveBeenCalledOnce();
     });
 
@@ -232,7 +232,7 @@ describe("the handlers of a terminal that pastes images", () => {
       await expect(pasting.save(new Blob(["x"], { type: "image/bmp" }), "s-1")).resolves.toBeUndefined();
       expect(requests).toEqual([]);
       expect(alerts()).toHaveLength(1);
-      expect(alerts()[0]).toMatchObject({ title: "Could not paste the image", message: "The image on the clipboard is in a format that cannot be converted.", classification: { kind: "actionable", recovery: "none" } });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.pasteImageFailedTitle"), message: t("terminal.pasteImageUnconvertible"), classification: { kind: "actionable", recovery: "none" } });
       expect(decoding.close).toHaveBeenCalledOnce();
     });
 

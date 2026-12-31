@@ -2,6 +2,7 @@
 // The Scheduled tasks page, through the paths that cross `App`'s own state: the rail's button, what the page takes the
 // place of, the top bar, how it is left, Back and Forward, where focus goes, and its place beside the Remote devices
 // page.
+import { messageText } from "./i18n/catalog";
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -158,7 +159,7 @@ it("keeps Back, Forward and the sidebar's toggle in the top bar, and names the p
   await mountWindow();
   await showPage();
   expect(topBarButton("Back")).not.toBeNull();
-  expect(topBarButton("Hide scheduled tasks")).not.toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.scheduledTasks.hide"))).not.toBeNull();
   const trail = topBar().textContent!;
   expect(trail).toContain("Scheduled tasks");
   expect(trail).toContain("Morning report");
@@ -320,7 +321,7 @@ it("ends a new task's form, with nothing typed in it, when a failed run's notifi
   await mountWindow([REPORT, CLEANUP], platform);
   await showPage();
   await pressElement(newTask());
-  expect(heading()).toBe("New scheduled task");
+  expect(heading()).toBe(messageText("en", "scheduledTasks.new"));
   await act(async () => choose("scheduled-task:t-cleanup"));
   expect(heading()).toBe("Weekly cleanup");
   expect(page()!.querySelector("form")).not.toBeNull();
@@ -331,12 +332,12 @@ it("ends a new task's form, with nothing typed in it, when Back or Forward moves
   await showPage();
   await pressElement(sidebarRow("Weekly cleanup"));
   await pressElement(newTask());
-  expect(heading()).toBe("New scheduled task");
+  expect(heading()).toBe(messageText("en", "scheduledTasks.new"));
   await pressElement(topBarButton("Back"));
-  expect(heading()).not.toBe("New scheduled task");
+  expect(heading()).not.toBe(messageText("en", "scheduledTasks.new"));
   expect(["Morning report", "Weekly cleanup"]).toContain(heading());
   await pressElement(newTask());
-  expect(heading()).toBe("New scheduled task");
+  expect(heading()).toBe(messageText("en", "scheduledTasks.new"));
   expect((topBarButton("Forward") as HTMLButtonElement).disabled).toBe(false);
   await pressElement(topBarButton("Forward"));
   expect(["Morning report", "Weekly cleanup"]).toContain(heading());

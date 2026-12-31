@@ -6,7 +6,7 @@ import { partSelector } from "../../primitives";
 import { providerLabel } from "../../agents/providers";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { sessionOf } from "../../fixtures/builders";
-import { translatorFor } from "../../i18n/catalog";
+import { format, translatorFor } from "../../i18n/catalog";
 import type { Event } from "../../protocol";
 import { fakeTimers, runPendingTimers } from "../../test/clock";
 import { buttons, click, inputLabelled, type } from "../../test/dom";
@@ -58,7 +58,7 @@ it("says the memory is empty, offers adding an entry once, and has nothing to de
   renderMemory();
   await settle();
   expect(text()).toContain("No memory yet");
-  expect(text()).toContain("Save information for future hub sessions in Main.");
+  expect(text()).toContain(format("en", "memory.empty.description", { name: "Main" }));
   expect(text()).not.toContain("Hub sessions in Main read");
   expect(document.querySelector("[data-inline-reference]")?.textContent).toBe("Main");
   expect(text()).not.toContain("of 200");
@@ -237,7 +237,7 @@ it("updates an open entry when a hub session saves it, and says so when it is de
   expect(document.querySelector("pre")?.textContent).toBe("After");
   broadcast(deletedEvent(["a"]));
   expect(document.querySelector("pre")).toBeNull();
-  expect(text()).toContain("This entry was deleted while it was open.");
+  expect(text()).toContain(format("en", "memory.entryDeleted"));
 });
 
 it("lists again after every snapshot, and keeps what the listing finds changed", async () => {
@@ -261,7 +261,7 @@ it("offers Try again when the first listing fails, and lists on retry", async ()
     respond: (body) => (body.type === "list_memories" && failing ? Promise.reject(daemonError("internal_error", {})) : undefined),
   });
   await settle();
-  expect(text()).toContain("Could not load the memory");
+  expect(text()).toContain(format("en", "memory.loadFailed.title"));
   expect(text()).not.toContain("No memory yet");
   failing = false;
   await click(button("Try again"));
@@ -275,7 +275,7 @@ it("refuses a new entry past the limit with the reason", async () => {
   await settle();
   const add = buttons().find((candidate) => candidate.textContent?.endsWith("Add entry"))!;
   expect(add.getAttribute("aria-disabled")).toBe("true");
-  expect(add.textContent).toContain("The memory holds 200 entries, the most it can. Delete one to add another.");
+  expect(add.textContent).toContain(format("en", "memory.fullReason", { limit: "200" }));
   expect(text()).toContain("200 of 200 entries");
 });
 
@@ -287,11 +287,11 @@ it("adds an entry: validates the fields, then sends it with neither an id nor a 
   expect(inputLabelled("Name")).toBeUndefined();
   await click(button("Add"));
   expect(text()).toContain("A summary is one line");
-  expect(text()).toContain("Content is required.");
+  expect(text()).toContain(format("en", "daemon.memory_content_empty"));
   expect(sent()).toEqual([]);
-  expect(inputLabelled("Summary").placeholder).toBe("Summarize the entry in one sentence");
-  expect(document.querySelector("textarea")?.placeholder).toBe("Write what hub sessions should remember");
-  expect(text()).toContain("Sessions use the summary to decide whether to read the full entry.");
+  expect(inputLabelled("Summary").placeholder).toBe(format("en", "memory.field.summaryPlaceholder"));
+  expect(document.querySelector("textarea")?.placeholder).toBe(format("en", "memory.field.contentPlaceholder"));
+  expect(text()).toContain(format("en", "memory.field.summaryNote"));
   // Two entries may share a summary.
   type(inputLabelled("Summary"), "About a");
   type(document.querySelector("textarea")!, "Some content");
@@ -380,7 +380,7 @@ it("says an entry was deleted under the form, and cannot save it", async () => {
   await chooseFromMenu("About a", "Edit");
   await settle();
   broadcast(deletedEvent(["a"]));
-  expect(text()).toContain("This entry was deleted while it was open.");
+  expect(text()).toContain(format("en", "memory.entryDeleted"));
   await click(button("Save"));
   expect(sent()).toEqual([]);
 });
@@ -391,7 +391,7 @@ it("deletes one entry after a confirmation", async () => {
   await chooseFromMenu("About a", "Delete");
   await settle();
   expect(text()).toContain("About a");
-  expect(text()).toContain("will be deleted from the memory.");
+  expect(text()).toContain(format("en", "memory.delete.subject", { summary: "About a" }));
   expect(sent()).toEqual([]);
   await click(buttons().filter((candidate) => candidate.textContent === "Delete").at(-1));
   expect(sent()).toEqual([{ type: "delete_memory", workspace: "c-1", memory: "a" }]);
@@ -408,12 +408,12 @@ it("keeps an entry open after canceling its deletion and returns to the list aft
   await settle();
   await click(button("Delete"));
   await settle();
-  expect(text()).toContain("will be deleted from the memory.");
+  expect(text()).toContain(format("en", "memory.delete.subject", { summary: "About a" }));
   expect(sent()).toEqual([]);
 
   await click(button("Cancel"));
   await settle();
-  expect(text()).not.toContain("will be deleted from the memory.");
+  expect(text()).not.toContain(format("en", "memory.delete.subject", { summary: "About a" }));
   expect(document.querySelector("pre")?.textContent).toBe("Content of a");
   expect(sent()).toEqual([]);
 
@@ -482,8 +482,8 @@ it("shows that the memory is loading, with nothing to add yet, until the first l
   await settle();
   expect(text()).not.toContain("Loading the memory");
   expect(text()).toContain("About a");
-  expect(text()).toContain("Hub sessions in Main read the list of entries when they start.");
-  expect(text()).not.toContain("Save information for future hub sessions");
+  expect(text()).toContain(format("en", "memory.intro", { name: "Main" }));
+  expect(text()).not.toContain(format("en", "memory.empty.description", { name: "Main" }));
 });
 
 it("keeps a change a hub session broadcast while the listing was out, though the listing lacks it", async () => {
@@ -504,14 +504,14 @@ it("offers only closing an entry that was deleted while it was open", async () =
   await settle();
   expect(footerLabels()).toEqual(["Delete", "Edit"]);
   broadcast(deletedEvent(["a"]));
-  expect(topDialog()?.textContent).toContain("This entry was deleted while it was open.");
+  expect(topDialog()?.textContent).toContain(format("en", "memory.entryDeleted"));
   expect(footerLabels()).toEqual(["Close"]);
   expect(button("Edit")).toBeUndefined();
   expect(button("Delete")).toBeUndefined();
   await click(footerButtons()[0]);
   await settle();
   expect(text()).toContain("No memory yet");
-  expect(text()).not.toContain("This entry was deleted while it was open.");
+  expect(text()).not.toContain(format("en", "memory.entryDeleted"));
 });
 
 it("still edits an entry in a memory that holds 200", async () => {
@@ -533,8 +533,8 @@ it("says an entry updated within the last minute was updated just now, by whom",
     ],
   });
   await settle();
-  expect(row("About a").textContent).toContain("Updated just now by you");
-  expect(row("About b").textContent).toContain("Updated just now by an agent");
+  expect(row("About a").textContent).toContain(format("en", "memory.updatedNowByUser"));
+  expect(row("About b").textContent).toContain(format("en", "memory.updatedNowByAgent"));
   expect(row("About c").textContent).toContain(`Updated just now by ${nameOf(other.id)}`);
 });
 
@@ -574,7 +574,7 @@ it("says a memory filled while the form was open in an alert at the top of the f
   await click(button("Add"));
   const form = Array.from(document.querySelectorAll('[role="dialog"]')).at(-1)!;
   const alert = Array.from(form.querySelectorAll("*")).find((element) => element.childElementCount === 0 && element.textContent?.includes("already holds 200 entries"))!;
-  expect(form.textContent).toContain("The memory already holds 200 entries. Delete one to add another.");
+  expect(form.textContent).toContain(format("en", "daemon.memory_full", { limit: "200" }));
   // The alert comes before the first field.
   expect(alert.compareDocumentPosition(inputLabelled("Summary")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(inputLabelled("Summary").getAttribute("aria-invalid")).not.toBe("true");

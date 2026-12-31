@@ -348,18 +348,28 @@ mod tests {
     /// The lines' ids and labels, a separator as "-", a submenu as its title followed by its lines
     /// in brackets.
     fn outline(nodes: &[Node]) -> Vec<String> {
+        describe(nodes, false)
+    }
+
+    fn describe(nodes: &[Node], include_labels: bool) -> Vec<String> {
         nodes
             .iter()
             .map(|node| match node {
                 Node::Tabs { label } => format!("tabs:{label}"),
                 Node::Line { id, label, .. } => match id {
-                    Some(id) => format!("{label}={id}"),
+                    Some(id) if include_labels || id.contains(":session:") => {
+                        format!("{label}={id}")
+                    }
+                    Some(id) => {
+                        assert!(!label.is_empty());
+                        id.clone()
+                    }
                     None => label.clone(),
                 },
                 Node::Quota { owner, index } => format!("quota:{owner}:{index}"),
                 Node::Group {
                     title, children, ..
-                } => format!("{title}[{}]", outline(children).join(", ")),
+                } => format!("{title}[{}]", describe(children, include_labels).join(", ")),
                 Node::Separator { .. } => "-".into(),
             })
             .collect()
@@ -414,11 +424,11 @@ mod tests {
                 "-",
                 "quota:0:0",
                 "-",
-                "Check for updates=tray:main:updates",
-                "Open=tray:main:open",
+                "tray:main:updates",
+                "tray:main:open",
                 "-",
-                "Restart app=tray:main:restart",
-                "Quit=tray:main:quit",
+                "tray:main:restart",
+                "tray:main:quit",
             ]
         );
     }
@@ -448,15 +458,15 @@ mod tests {
                 "-",
                 "quota:1:0",
                 "-",
-                "Check for updates=tray:main:updates",
-                "Open=tray:main:open",
-                "Open=tray:daemon-3:open",
-                "Disconnect=tray:daemon-3:disconnect",
-                "Open in browser=tray:browser-e-old:open",
-                "Disconnect=tray:browser-e-old:disconnect",
+                "tray:main:updates",
+                "tray:main:open",
+                "tray:daemon-3:open",
+                "tray:daemon-3:disconnect",
+                "tray:browser-e-old:open",
+                "tray:browser-e-old:disconnect",
                 "-",
-                "Restart app=tray:main:restart",
-                "Quit=tray:main:quit",
+                "tray:main:restart",
+                "tray:main:quit",
             ]
         );
         // Every tab's lines sit where the chosen tab's are shown, the application's between them.
@@ -484,13 +494,13 @@ mod tests {
             [
                 "Working (1)",
                 "s1=tray:main:session:s1",
-                "build.lan[Working (1), r1=tray:daemon-3:session:r1, -, Open=tray:daemon-3:open, Disconnect=tray:daemon-3:disconnect]",
+                "build.lan[Working (1), r1=tray:daemon-3:session:r1, -, tray:daemon-3:open, tray:daemon-3:disconnect]",
                 "-",
-                "Check for updates=tray:main:updates",
-                "Open=tray:main:open",
+                "tray:main:updates",
+                "tray:main:open",
                 "-",
-                "Restart app=tray:main:restart",
-                "Quit=tray:main:quit",
+                "tray:main:restart",
+                "tray:main:quit",
             ]
         );
     }
@@ -503,13 +513,13 @@ mod tests {
             outline(&nodes),
             [
                 format!("tabs:{}", AppLabels::default().this_computer),
-                "Check for updates=tray:main:updates".into(),
-                "Open board=tray:main:open".into(),
-                "Open board=tray:daemon-3:open".into(),
-                "Disconnect=tray:daemon-3:disconnect".into(),
+                "tray:main:updates".into(),
+                "tray:main:open".into(),
+                "tray:daemon-3:open".into(),
+                "tray:daemon-3:disconnect".into(),
                 "-".into(),
-                "Restart app=tray:main:restart".into(),
-                "Quit completely=tray:main:quit".into(),
+                "tray:main:restart".into(),
+                "tray:main:quit".into(),
             ]
         );
     }
@@ -545,7 +555,7 @@ mod tests {
         let tabs = tabs(&[daemon("daemon-3", "build.lan", false)]);
         let menus = HashMap::from([("main".to_owned(), local)]);
         let nodes = compose_menu(&tabs, &menus, 0, Layout::Tabs);
-        let lines = outline(&nodes);
+        let lines = describe(&nodes, true);
         assert_eq!(lines[0], "tabs:这台 Mac");
         for expected in [
             "打开=tray:main:open",
@@ -604,9 +614,9 @@ mod tests {
         assert_eq!(
             outline(&nodes)[..3],
             [
-                "old[Open in browser=tray:browser-e-old:open, Disconnect=tray:browser-e-old:disconnect]",
+                "old[tray:browser-e-old:open, tray:browser-e-old:disconnect]",
                 "-",
-                "Check for updates=tray:main:updates",
+                "tray:main:updates",
             ]
         );
     }
@@ -620,11 +630,11 @@ mod tests {
         assert_eq!(
             outline(&nodes),
             vec![
-                "Check for updates=tray:main:updates",
-                "Open board=tray:main:open",
+                "tray:main:updates",
+                "tray:main:open",
                 "-",
-                "Restart app=tray:main:restart",
-                "Quit completely=tray:main:quit",
+                "tray:main:restart",
+                "tray:main:quit",
             ]
         );
     }

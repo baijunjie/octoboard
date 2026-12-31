@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "./i18n/catalog";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -108,9 +109,9 @@ it("offers maximize on the Terminal panel only, and maximized it covers the agen
   for (const region of ["rail", "sidebar", "panel-files", "topbar"]) expect(isCovered(`[data-region=${region}]`), region).toBe(false);
   // Files stays docked in the pane, with its width handle, and both toggles read open.
   expect(document.querySelector("[role=separator][data-pane=aside]")).not.toBeNull();
-  expect(toggle("Hide files panel")).not.toBeNull();
-  expect(toggle("Hide terminal panel")).not.toBeNull();
-  expect(byLabel("Restore panel size", terminalCard()!)).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.files.hide"))).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.terminal.hide"))).not.toBeNull();
+  expect(byLabel(messageText("en", "panel.restore"), terminalCard()!)).not.toBeNull();
 
   await pressElement(byLabel("Restore panel size", terminalCard()!));
   expect(terminalCard()!.hasAttribute("data-panel-maximized")).toBe(false);
@@ -190,7 +191,7 @@ it("keeps Files closed on hover beside the maximized Terminal panel and docks it
   await pressElement(toggle("Show files panel"));
   expect(document.querySelector("[data-pane=aside]")?.classList.contains("fixed")).toBe(false);
   expect(filesCard()?.closest("[data-pane=aside]")).not.toBeNull();
-  expect(toggle("Hide files panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.files.hide"))).not.toBeNull();
   expect(terminalCard()!.hasAttribute("data-panel-maximized")).toBe(true);
 });
 
@@ -199,7 +200,7 @@ it("orders the top bar's panel toggles as the panels stack, Terminal above Files
   await pressElement(row("Fix header"));
   await pressElement(toggle("Show terminal panel"));
   const labels = Array.from(document.querySelectorAll("[data-region=topbar] [aria-label$='panel']"), (element) => element.getAttribute("aria-label"));
-  expect(labels).toEqual(["Hide terminal panel", "Hide files panel", "Show processes panel"]);
+  expect(labels).toEqual([messageText("en", "titleBar.terminal.hide"), messageText("en", "titleBar.files.hide"), messageText("en", "titleBar.processes.show")]);
   const cards = Array.from(document.querySelectorAll("[data-panel-card]"), (card) => card.id);
   expect(cards).toEqual(["panel-terminal", "panel-files"]);
 });

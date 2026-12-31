@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -67,7 +68,7 @@ it("copies the change's path from the menu and confirms with a notification, wit
   const { container, onOpen } = render("flat", { writeText });
   act(() => actionsOf(rowOf(container, "alpha.ts")).click());
   const item = document.querySelector<HTMLElement>("[role=menuitem]")!;
-  expect(item.textContent).toBe("Copy relative path");
+  expect(item.textContent).toBe(messageText("en", "common.copyRelativePath"));
   await flush();
   act(() => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((entry) => entry.textContent === "Copy relative path")!.click());
   await flush();
@@ -96,8 +97,8 @@ it("says so when the clipboard refuses", async () => {
   act(() => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((entry) => entry.textContent === "Copy relative path")!.click());
   await flush();
   expect(notifications.notice).not.toHaveBeenCalled();
-  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not copy the path", message: "The clipboard could not be written to." });
-  expect(notifications.error).toHaveBeenCalledWith("The clipboard could not be written to.");
+  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: messageText("en", "common.copyFailed"), message: messageText("en", "common.copyFailedCause") });
+  expect(notifications.error).toHaveBeenCalledWith(messageText("en", "common.copyFailedCause"));
 });
 
 it("offers Copy path where the platform has no clipboard, copying through the selection", async () => {
@@ -108,7 +109,7 @@ it("offers Copy path where the platform has no clipboard, copying through the se
   const { container } = render("flat", undefined);
   act(() => actionsOf(rowOf(container, "alpha.ts")).click());
   const item = document.querySelector<HTMLElement>("[role=menuitem]")!;
-  expect(item.textContent).toBe("Copy relative path");
+  expect(item.textContent).toBe(messageText("en", "common.copyRelativePath"));
   await flush();
   act(() => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((entry) => entry.textContent === "Copy relative path")!.click());
   await flush();
@@ -165,7 +166,7 @@ it.each(["open_project_path", "reveal_project_path"] as const)("sends %s with th
     { request, notifications, ...DESKTOP },
   );
   act(() => actionsOf(container).click());
-  expect([...document.querySelectorAll<HTMLElement>("[role=menuitem]")].map((entry) => entry.textContent)).toEqual(["Copy relative path", "Copy absolute path", "Open in"]);
+  expect([...document.querySelectorAll<HTMLElement>("[role=menuitem]")].map((entry) => entry.textContent)).toEqual([messageText("en", "common.copyRelativePath"), messageText("en", "common.copyAbsolutePath"), "Open in"]);
   act(() => openIn().click());
   const entries = [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
   const entry = entries.find((item) => item.textContent === (type === "open_project_path" ? "Default application" : "File manager"))!;
@@ -188,7 +189,7 @@ it.each([undefined, "w"])("offers a folder File manager and Terminal in worktree
   );
   act(() => actionsOf(container).click());
   act(() => openIn().click());
-  expect(openInItems()).toEqual(["Copy relative path", "Copy absolute path", "Open in", "File manager", "Terminal"]);
+  expect(openInItems()).toEqual([messageText("en", "common.copyRelativePath"), messageText("en", "common.copyAbsolutePath"), "Open in", "File manager", "Terminal"]);
   act(() => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((item) => item.textContent === "Terminal")!.click());
   await flush();
   expect(openTerminal).toHaveBeenCalledExactlyOnceWith({ project: "p", ...(worktree !== undefined && { worktree }), path: "src/ui" });
@@ -203,7 +204,7 @@ it("sends reveal_project_path for a folder's File manager", async () => {
   );
   act(() => actionsOf(container).click());
   act(() => openIn().click());
-  expect(openInItems()).toEqual(["Copy relative path", "Copy absolute path", "Open in", "File manager"]);
+  expect(openInItems()).toEqual([messageText("en", "common.copyRelativePath"), messageText("en", "common.copyAbsolutePath"), "Open in", "File manager"]);
   act(() => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((item) => item.textContent === "File manager")!.click());
   await flush();
   expect(request).toHaveBeenCalledWith({ type: "reveal_project_path", project: "p", path: "src/ui" });
@@ -218,7 +219,7 @@ it("leaves Terminal out of a file's Open in", () => {
   );
   act(() => actionsOf(container).click());
   act(() => openIn().click());
-  expect(openInItems()).toEqual(["Copy relative path", "Copy absolute path", "Open in", "File manager", "Default application"]);
+  expect(openInItems()).toEqual([messageText("en", "common.copyRelativePath"), messageText("en", "common.copyAbsolutePath"), "Open in", "File manager", "Default application"]);
 });
 
 it.each([
@@ -232,7 +233,7 @@ it.each([
     { notifications, kind, isLocal },
   );
   act(() => actionsOf(container).click());
-  expect(openInItems()).toEqual(["Copy relative path", "Copy absolute path"]);
+  expect(openInItems()).toEqual([messageText("en", "common.copyRelativePath"), messageText("en", "common.copyAbsolutePath")]);
 });
 
 it.each([
@@ -248,7 +249,7 @@ it.each([
   );
   act(() => actionsOf(container).click());
   act(() => openIn().click());
-  expect(openInItems()).toEqual(["Copy relative path", "Copy absolute path", "Open in", "Terminal"]);
+  expect(openInItems()).toEqual([messageText("en", "common.copyRelativePath"), messageText("en", "common.copyAbsolutePath"), "Open in", "Terminal"]);
 });
 
 it.each([["notes.txt", true], ["run.sh", false], ["Setup.EXE", false], ["tool.py", false], ["Thing.app", false]] as const)("offers %s a Default application in Open in only if the system would not launch it (%s)", (name, offered) => {
@@ -258,7 +259,7 @@ it.each([["notes.txt", true], ["run.sh", false], ["Setup.EXE", false], ["tool.py
   );
   act(() => actionsOf(container).click());
   act(() => openIn().click());
-  expect(openInItems()).toEqual(["Copy relative path", "Copy absolute path", "Open in", "File manager", ...(offered ? ["Default application"] : [])]);
+  expect(openInItems()).toEqual([messageText("en", "common.copyRelativePath"), messageText("en", "common.copyAbsolutePath"), "Open in", "File manager", ...(offered ? ["Default application"] : [])]);
 });
 
 it("gives the tree layout's folder row the actions button, reserved and reached by the arrow keys, with a menu for the folder's path", async () => {
@@ -304,7 +305,7 @@ it.each(["flat", "tree"] as const)("%s: opens a change row's menu on right-click
   const { container, onOpen } = render(layout, { writeText: async () => {} });
   const row = rowOf(container, "alpha.ts");
   act(() => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 30 })));
-  expect(document.querySelector<HTMLElement>("[role=menuitem]")!.textContent).toBe("Copy relative path");
+  expect(document.querySelector<HTMLElement>("[role=menuitem]")!.textContent).toBe(messageText("en", "common.copyRelativePath"));
   expect(onOpen).not.toHaveBeenCalled();
 });
 
@@ -396,7 +397,7 @@ it("opens immediately with a disabled absolute path and usable relative path whi
   ]);
   const [relative, absolute] = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
   expect(absolute.getAttribute("aria-disabled")).toBe("true");
-  expect(absolute.textContent).toBe("Copy absolute path");
+  expect(absolute.textContent).toBe(messageText("en", "common.copyAbsolutePath"));
   act(() => relative.click());
   await flush();
   expect(writeText).toHaveBeenCalledExactlyOnceWith("src/a.ts");
@@ -413,7 +414,7 @@ it("offers a folder Find in folder, first and with its wire path, only where the
   act(() => actionsOf(folder).click());
   await flush();
   const entries = [...document.querySelectorAll<HTMLElement>('[role="menu"] > *')].map((element) => (element.getAttribute("role") === "separator" ? "-" : element.textContent));
-  expect(entries.slice(0, 3)).toEqual(["Find in folder", "-", "Copy relative path"]);
+  expect(entries.slice(0, 3)).toEqual([messageText("en", "contentSearch.findInDirectory"), "-", messageText("en", "common.copyRelativePath")]);
   act(() => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((item) => item.textContent === "Find in folder")!.click());
   expect(findIn).toHaveBeenCalledExactlyOnceWith("src/caf%C3%A9");
 
@@ -425,8 +426,8 @@ it("offers a folder Find in folder, first and with its wire path, only where the
   );
   act(() => actionsOf(file).click());
   await flush();
-  expect(openInItems()).toContain("Copy relative path");
-  expect(openInItems()).not.toContain("Find in folder");
+  expect(openInItems()).toContain(messageText("en", "common.copyRelativePath"));
+  expect(openInItems()).not.toContain(messageText("en", "contentSearch.findInDirectory"));
 });
 
 it("leaves Find in folder out of a folder's menu where nothing provides it", async () => {
@@ -436,8 +437,8 @@ it("leaves Find in folder out of a folder's menu where nothing provides it", asy
   );
   act(() => actionsOf(container).click());
   await flush();
-  expect(openInItems()).not.toContain("Find in folder");
-  expect(openInItems()[0]).toBe("Copy relative path");
+  expect(openInItems()).not.toContain(messageText("en", "contentSearch.findInDirectory"));
+  expect(openInItems()[0]).toBe(messageText("en", "common.copyRelativePath"));
 });
 
 describe("Add as context", () => {
@@ -462,7 +463,7 @@ describe("Add as context", () => {
     const container = mount(target, { path: "src/caf%C3%A9.ts" });
     act(() => actionsOf(container).click());
     await flush();
-    expect(menuEntries().slice(0, 3)).toEqual(["Add as context", "-", "Copy relative path"]);
+    expect(menuEntries().slice(0, 3)).toEqual([messageText("en", "browser.addAsContext"), "-", messageText("en", "common.copyRelativePath")]);
     choose("Add as context");
     expect(target.addContext).toHaveBeenCalledExactlyOnceWith("src/café.ts");
   });
@@ -481,7 +482,7 @@ describe("Add as context", () => {
     );
     act(() => actionsOf(container).click());
     await flush();
-    expect(menuEntries().slice(0, 4)).toEqual(["Find in folder", "Add as context", "-", "Copy relative path"]);
+    expect(menuEntries().slice(0, 4)).toEqual([messageText("en", "contentSearch.findInDirectory"), messageText("en", "browser.addAsContext"), "-", messageText("en", "common.copyRelativePath")]);
     choose("Add as context");
     expect(target.addContext).toHaveBeenCalledExactlyOnceWith("src/ui");
   });
@@ -490,11 +491,11 @@ describe("Add as context", () => {
     const container = mount(contextTarget({ project: () => "other" }));
     act(() => actionsOf(container).click());
     await flush();
-    expect(openInItems()).not.toContain("Add as context");
+    expect(openInItems()).not.toContain(messageText("en", "browser.addAsContext"));
     const unoffered = mount(contextTarget(), { offered: false });
     act(() => actionsOf(unoffered).click());
     await flush();
-    expect(openInItems()).not.toContain("Add as context");
+    expect(openInItems()).not.toContain(messageText("en", "browser.addAsContext"));
   });
 
   it("is disabled, saying why, while the session takes no input", async () => {
@@ -517,6 +518,6 @@ describe("Add as context", () => {
     choose("Add as context");
     await flush();
     expect(target.addContext).not.toHaveBeenCalled();
-    expect(errorAlerts.getSnapshot().at(-1)).toMatchObject({ title: "Could not add as context" });
+    expect(errorAlerts.getSnapshot().at(-1)).toMatchObject({ title: messageText("en", "browser.addAsContextFailed") });
   });
 });

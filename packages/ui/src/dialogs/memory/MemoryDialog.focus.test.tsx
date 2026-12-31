@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // Where the memory dialog puts focus when an entry's row goes, and where it leaves it to React Aria's restore.
+import { format } from "../../i18n/catalog";
 import { act } from "react";
 import { beforeEach, expect, it } from "vitest";
 
@@ -148,7 +149,7 @@ it.each([
 
   if (deleted === "entry") {
     broadcast(deletedEvent(["a"]));
-    expect(details.textContent).toContain("This entry was deleted while it was open.");
+    expect(details.textContent).toContain(format("en", "memory.entryDeleted"));
   } else {
     act(() => store.setState({ sessions: new Map() }));
     expect(details.querySelector("pre")?.textContent).toBe("Content of a");

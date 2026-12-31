@@ -2,6 +2,8 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { messageText } from "../i18n/catalog";
+
 import { LanguageProvider } from "../i18n/react";
 import { runInBackground } from "../lifecycle/runInBackground";
 import { showMenuBarIcon } from "../lifecycle/showMenuBarIcon";
@@ -44,7 +46,7 @@ afterEach(() => {
 
 it("has no row without the capability", () => {
   const container = mount({ kind: "browser", host: BROWSER_HOST });
-  expect(container.textContent).not.toContain("icon");
+  expect(container.querySelector('[data-settings-search-id="menu-bar-icon"]')).toBeNull();
 });
 
 it("pushes the choice to the shell when the switch is toggled", async () => {
@@ -66,7 +68,7 @@ it("pushes the choice to the shell when the switch is toggled", async () => {
 
 it("says how the window comes back only while the icon is hidden and the app keeps running in the background", async () => {
   const container = mount({ kind: "tauri", host: BROWSER_HOST, statusItem: statusItem(async () => {}) });
-  const hint = "open the app again or click one of its notifications";
+  const hint = messageText("en", "settings.menuBarIcon.description.offInBackground");
   await act(async () => {
     showMenuBarIcon.set(false);
   });

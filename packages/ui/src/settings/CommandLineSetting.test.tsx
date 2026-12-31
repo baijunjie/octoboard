@@ -3,6 +3,7 @@ import "../input/focusGuard";
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { messageText } from "../i18n/catalog";
 import { errorAlerts } from "../components/alerts/errorAlerts";
 import { LanguageProvider } from "../i18n/react";
 import { CommandLineError, type CommandLineCapability, type CommandLineState, type PlatformAdapter } from "../platform";
@@ -37,7 +38,7 @@ const buttons = (container: HTMLElement) => [...container.querySelectorAll("butt
 it("offers Install alone when the tool is not installed", async () => {
   const container = mount(capability({ state: "notInstalled" }));
   await act(async () => {});
-  expect(container.textContent).toContain("Not installed.");
+  expect(container.textContent).toContain(messageText("en", "settings.commandLine.state.notInstalled"));
   expect(buttons(container)).toEqual(["Install"]);
 });
 
@@ -104,7 +105,7 @@ it("removes the link and says the tool is not installed, then offers Install alo
   await act(async () => container.querySelector("button")!.click());
   expect(setting.remove).toHaveBeenCalledTimes(1);
   expect(setting.install).not.toHaveBeenCalled();
-  expect(container.textContent).toContain("Not installed.");
+  expect(container.textContent).toContain(messageText("en", "settings.commandLine.state.notInstalled"));
   expect(buttons(container)).toEqual(["Install"]);
 });
 
@@ -116,7 +117,7 @@ it("reads the state when it opens and again each time the window gets focus back
   const container = mount(capability({ state: "notInstalled" }, { status }));
   await act(async () => {});
   expect(status).toHaveBeenCalledTimes(1);
-  expect(container.textContent).toContain("Not installed.");
+  expect(container.textContent).toContain(messageText("en", "settings.commandLine.state.notInstalled"));
   // Someone made the link from a terminal while the window was in the background.
   await act(async () => {
     window.dispatchEvent(new Event("focus"));
@@ -139,7 +140,7 @@ it.each([
   await act(async () => container.querySelector("button")!.click());
   expect(container.textContent).toContain("Could not install the command-line tool");
   expect(container.textContent).toContain(words);
-  expect(container.textContent).toContain("Not installed.");
+  expect(container.textContent).toContain(messageText("en", "settings.commandLine.state.notInstalled"));
   expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull();
   expect(errorAlerts.getSnapshot()).toEqual([]);
 });
@@ -158,7 +159,7 @@ it("says when the state could not be read, and still offers Install", async () =
   const status = vi.fn<CommandLineCapability["status"]>().mockRejectedValue(new Error("unreadable"));
   const container = mount(capability({ state: "notInstalled" }, { status }));
   await act(async () => {});
-  expect(container.textContent).toContain("Could not tell whether the tool is installed.");
+  expect(container.textContent).toContain(messageText("en", "settings.commandLine.state.unreadable"));
   expect(buttons(container)).toEqual(["Install"]);
   expect([...container.querySelectorAll("button")].some((button) => button.disabled)).toBe(false);
 });

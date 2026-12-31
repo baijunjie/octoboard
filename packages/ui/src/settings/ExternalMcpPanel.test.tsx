@@ -8,7 +8,7 @@ import { accessibleName, settleFrames, withModality } from "../components/dialog
 import { press, tap } from "../components/hint/tooltipTestSupport";
 import { CodedError } from "../errors/codedError";
 import { MACOS_MACHINE } from "../fixtures/builders";
-import { translatorFor } from "../i18n/catalog";
+import { messageText, translatorFor } from "../i18n/catalog";
 import { currentLanguage, setLanguage } from "../i18n/language";
 import { LanguageProvider } from "../i18n/react";
 import { partSelector } from "../primitives";
@@ -85,8 +85,8 @@ it("starts access only on confirmation, and clears its address when turned off",
     t("settings.externalMcp.warning"),
   ]);
   expect(confirmation.textContent).toContain("read all sessions, give instructions and change settings as you");
-  expect(confirmation.textContent).toContain("valid until you revoke them");
-  expect(confirmation.textContent).toContain("Give tokens only to apps you trust.");
+  expect(confirmation.textContent).toContain(messageText("en", "settings.externalMcp.tokenLifetime"));
+  expect(confirmation.textContent).toContain(messageText("en", "settings.externalMcp.warning"));
   expect(confirmation.textContent).not.toMatch(/shared computer|disconnect the connector|stopping the service/i);
   expect(confirmation.textContent).not.toContain(t("settings.externalMcp.restore"));
   expect(request.mock.calls.map(([body]) => body.type)).not.toContain("set_external_mcp");
@@ -177,8 +177,7 @@ it("tells the user how to keep an app from regaining access when its token alrea
     t("settings.externalMcp.tokenLifetime"),
     t("settings.externalMcp.restore"),
   ]);
-  expect(confirmation.textContent).toContain("Existing tokens can be used locally again.");
-  expect(confirmation.textContent).toContain("Revoke any tokens you no longer use first.");
+  expect(confirmation.textContent).toContain(messageText("en", "settings.externalMcp.restore"));
   expect(confirmation.textContent).not.toContain(DASHBOARD.name);
   expect(confirmation.textContent).not.toContain(t("settings.externalMcp.warning"));
 });

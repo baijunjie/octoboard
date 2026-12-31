@@ -2,6 +2,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { format } from "../i18n/catalog";
 import { LanguageProvider } from "../i18n/react";
 import { runInBackground } from "../lifecycle/runInBackground";
 import { showMenuBarIcon } from "../lifecycle/showMenuBarIcon";
@@ -69,11 +70,11 @@ it("names the menu bar icon as the way back only while it is shown", async () =>
   await act(async () => {
     showMenuBarIcon.set(true);
   });
-  expect(container.textContent).toContain("brings the window back");
+  expect(container.textContent).toContain(format("en", "settings.background.description.off"));
   await act(async () => {
     showMenuBarIcon.set(false);
   });
-  expect(container.textContent).not.toContain("brings the window back");
-  expect(container.textContent).toContain("Open the app again or click one of its notifications");
+  expect(container.textContent).not.toContain(format("en", "settings.background.description.off"));
+  expect(container.textContent).toContain(format("en", "settings.background.description.offIconHidden"));
   showMenuBarIcon.set(true);
 });

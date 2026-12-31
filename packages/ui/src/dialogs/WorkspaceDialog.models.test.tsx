@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -151,7 +152,7 @@ it("shows the generic sentence for a reason the catalogue does not know, with th
   render(undefined, [], async (body) => listing(body, [], { code: "models_something_new", params: {}, message: "daemon words" }));
   await openAdvanced();
   const statuses = await exposedStatusesAfterFirstWrite();
-  expect(statuses.map((node) => node.textContent)).toEqual(["Something unexpected went wrong."]);
+  expect(statuses.map((node) => node.textContent)).toEqual([format("en", "error.unexpected.summary")]);
   expect(document.body.textContent).not.toContain("daemon words");
   press(document.body.querySelector("button[data-status-mark][aria-label='Could not load the models']")!);
   expect(document.querySelector("[data-status-mark-popover] pre")?.textContent).toBe("daemon words");
@@ -176,7 +177,7 @@ it("leaves the effort picker operable for a model that takes none, and says why 
   await click(pickerNamed("Model"));
   await choose("Plain");
   expect(locked("Reasoning effort")).toBe(false);
-  expect(document.body.textContent).toContain("This model does not support a reasoning effort setting.");
+  expect(document.body.textContent).toContain(format("en", "dialog.agentSettings.noEffort"));
   await click(pickerNamed("Reasoning effort"));
   expect(optionTexts()).toEqual([]);
 });

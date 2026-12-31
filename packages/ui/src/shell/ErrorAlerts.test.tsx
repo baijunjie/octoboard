@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -164,11 +165,11 @@ it("immediately shows an actionable manual URL fallback if opening an Issue fail
   expect(open).toHaveBeenCalledExactlyOnceWith(report.getAttribute("href"));
   expect(open.mock.calls[0]).toEqual([expect.stringMatching(/^[^?]+\?title=Unexpected\+error&body=/)]);
   const alert = document.querySelector('[role="alertdialog"]')!;
-  expect(alert.textContent).toContain("The browser did not open the Issue page, so its address is shown below.");
+  expect(alert.textContent).toContain(messageText("en", "error.issue.openFailed"));
   // The address shown to be typed is the bare one, not the long prefilled link.
   expect(alert.textContent).toContain(issueUrl);
   expect(alert.textContent).not.toContain("title=");
-  expect(alert.textContent).toContain("open it manually");
+  expect(alert.textContent).toContain(messageText("en", "error.recovery.issueAddress"));
   // The system's reason is not part of the alert's words; it is behind Error details, on a surface of its own.
   const details = errorDetails(alert)!;
   expect(errorDetailsTrigger(alert)?.getAttribute("aria-expanded")).toBe("false");
@@ -260,7 +261,7 @@ it("words the copy remedy of a text surface without the terminal's shortcuts", (
   mount();
   act(() => errorAlerts.report({ message: "Copy failed", error: new ActionableError("Copy failed", "clipboardCopy") }));
   const text = document.querySelector('[role="alertdialog"]')?.textContent;
-  expect(text).toContain("Allow clipboard access if prompted. Copy again, or use the keyboard copy shortcut.");
+  expect(text).toContain(messageText("en", "error.recovery.clipboardCopy"));
   expect(text).not.toContain("terminal");
 });
 
@@ -404,7 +405,7 @@ describe("the session an alert is about", () => {
     expect(alertText()).not.toContain("Project: ");
     act(() => errorAlerts.acknowledge());
     act(() => raiseError(new Error("boom"), { title: "Could not start the session", session: "s9" }));
-    expect(alertText()).toContain("Could not start the session");
+    expect(alertText()).toContain(messageText("en", "daemon.launch_failed.alertTitle"));
     expect(alertText()).not.toContain("Session: ");
   });
 });
@@ -755,7 +756,7 @@ it("says a code's own remedy once for the code, and not the kind's generic remed
 it("gives an unexpected failure a short reason in its row and keeps its stack for Error details only", async () => {
   const boom = new Error("Boom happened");
   const { visible, details } = await failedBatch({ a: boom });
-  expect(visible).toContain("Failed unexpectedly.");
+  expect(visible).toContain(messageText("en", "dialog.switchAccount.unexpectedReason"));
   expect(visible).not.toContain("Boom happened");
   expect(visible).toContain("Report issue");
   expect(details!.textContent).toContain("Boom happened");
@@ -815,7 +816,7 @@ it("keeps a shell-environment failure's own remedy and shows its command only in
   const { visible, details } = await failedBatch({ a: timeout });
   expect(visible).not.toContain("/bin/zsh");
   expect(details!.textContent).toContain("/bin/zsh -l -i -c 'env'");
-  expect(visible).toContain("Fix or skip the slow step in the shell's rc files.");
+  expect(visible).toContain(messageText("en", "daemon.shell_environment_timeout.recovery"));
 });
 
 it.each([
@@ -887,19 +888,19 @@ it("keeps the sentence of a failure the client raises itself, which is already t
   act(() => raiseError(new CodedError("The request timed out.", "request_timed_out", {}), { title: undefined }));
   const alert = document.querySelector('[role="alertdialog"]')!;
   expect(alert.textContent).toContain("The request timed out.");
-  expect(alert.textContent).not.toContain("Something unexpected went wrong.");
+  expect(alert.textContent).not.toContain(messageText("en", "error.unexpected.summary"));
 });
 
 it("adds no remedy line of the failure's kind after a daemon message that says what to do itself", () => {
   mount();
   act(() => raiseError(new CodedError("archived", "session_archived", { session: "s1" }), { title: undefined }));
   const text = document.querySelector('[role="alertdialog"]')?.textContent;
-  expect(text).toContain("Reopen it first.");
-  expect(text).not.toContain("Select the current session in the sidebar");
+  expect(text).toContain(messageText("en", "daemon.session_archived.recovery"));
+  expect(text).not.toContain(messageText("en", "error.recovery.session"));
   act(() => errorAlerts.acknowledge());
   // A body of the caller's own says nothing of the daemon's remedy, so the kind's line stays.
   act(() => raiseError(new CodedError("archived", "session_archived", { session: "s1" }), { title: undefined, content: <p>Archived.</p> }));
-  expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain("Select the current session in the sidebar");
+  expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(messageText("en", "error.recovery.session"));
 });
 
 // A dialog that opens a second one from a passive effect as it mounts (Settings opening an account's settings dialog for
@@ -994,7 +995,7 @@ describe("the daemon's account_not_signed_in alert", () => {
   it("says how to log in with the provider's own command, and offers no way to Settings, for a provider with no login flow", () => {
     const { text, labels } = raise(refused({ agent_id: "test_agent", config_dir: "/accounts/work" }));
     expect(text).toContain("To log in, run test-agent login in a terminal, with /accounts/work as its configuration directory.");
-    expect(text).not.toContain("Choose another account, or log in to this one.");
+    expect(text).not.toContain(messageText("en", "error.recovery.accountNotSignedIn"));
     expect(labels).not.toContain("Manage accounts");
   });
 
@@ -1005,14 +1006,14 @@ describe("the daemon's account_not_signed_in alert", () => {
 
   it("keeps the advice to log in and its way to Settings for a provider with a login flow", () => {
     const { text, labels } = raise(refused({ agent_id: "claude", config_dir: "/accounts/work" }));
-    expect(text).toContain("Choose another account, or log in to this one.");
+    expect(text).toContain(messageText("en", "error.recovery.accountNotSignedIn"));
     expect(text).not.toContain("To log in, run");
     expect(labels).toContain("Manage accounts");
   });
 
   it("keeps it for an older daemon's error that names no agent_id", () => {
     const { text, labels } = raise(refused({}));
-    expect(text).toContain("Choose another account, or log in to this one.");
+    expect(text).toContain(messageText("en", "error.recovery.accountNotSignedIn"));
     expect(labels).toContain("Manage accounts");
   });
 });

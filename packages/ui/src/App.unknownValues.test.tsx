@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "./i18n/catalog";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -118,7 +119,7 @@ describe.each([
   it(`shows the session's status ${known ? "by its own name" : "as Status unknown"}`, () => {
     mountWithValues({ known });
     expect(sessionRow("Odd work")?.getAttribute("aria-label")?.includes("Status unknown")).toBe(!known);
-    expect(sessionRow("Odd hub")?.getAttribute("aria-label")).not.toContain("Status unknown");
+    expect(sessionRow("Odd hub")?.getAttribute("aria-label")).not.toContain(format("en", "session.status.unknown"));
   });
 
   it(`${known ? "draws" : "draws no"} colour dot on the hub session`, () => {

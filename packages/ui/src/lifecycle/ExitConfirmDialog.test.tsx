@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format, messageText } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -101,7 +102,7 @@ describe("ExitConfirmDialog", () => {
 
   it("speaks of sessions and terminals for an idle listed session beside a busy listed terminal", () => {
     mount(restartOf(["Idle one"], { exitHolders: { sessions: false, terminals: true } }));
-    expect(shown()).toContain("interrupts the sessions below and ends programs running in terminals");
+    expect(shown()).toContain(messageText("en", "app.restart.interrupts.both"));
     expect(shown()).toContain("Idle one");
   });
 
@@ -120,67 +121,67 @@ describe("ExitConfirmDialog", () => {
       expect.stringContaining("Session 2"),
       expect.stringContaining("Session 3"),
       expect.stringContaining("Session 4"),
-      "and 2 more",
+      format("en", "app.restart.interrupts.more", { count: 2 }),
     ]);
     expect(shown()).not.toContain("Session 5");
   });
 
   it("says everything else keeps running only where it can", () => {
     mount(restartOf(["a"]));
-    expect(shown()).toContain("Everything else keeps running.");
+    expect(shown()).toContain(messageText("en", "app.restart.interrupts.rest"));
   });
 
   it("leaves that line out when it cannot be said", () => {
     mount(restartOf(["a"], { exitKeepsRest: false }));
-    expect(shown()).not.toContain("Everything else keeps running.");
+    expect(shown()).not.toContain(messageText("en", "app.restart.interrupts.rest"));
   });
 
   it("gathers the sessions it cannot name into the row saying how many more", () => {
     mount(restartOf(["Named one", "Named two"], { exitRestartDetail: { ...DETAIL, unnamedSessions: 2 } }));
-    expect(rows().map((row) => row.textContent)).toEqual([expect.stringContaining("Named one"), expect.stringContaining("Named two"), "and 2 more"]);
+    expect(rows().map((row) => row.textContent)).toEqual([expect.stringContaining("Named one"), expect.stringContaining("Named two"), format("en", "app.restart.interrupts.more", { count: 2 })]);
   });
 
   it("gathers more than five, named or not, into one row", () => {
     const titles = Array.from({ length: MAX_NAMED_INTERRUPTED }, (_, i) => `Session ${i + 1}`);
     mount(restartOf(titles, { exitRestartDetail: { ...DETAIL, unnamedSessions: 3 } }));
     expect(rows()).toHaveLength(MAX_NAMED_INTERRUPTED);
-    expect(rows().at(-1)?.textContent).toBe("and 4 more");
+    expect(rows().at(-1)?.textContent).toBe(format("en", "app.restart.interrupts.more", { count: 4 }));
   });
 
   it("states how many sessions are interrupted when none can be named", () => {
     mount(restartOf([], { exitRestartDetail: { ...DETAIL, unnamedSessions: 3 } }));
-    expect(shown()).toContain("Restarting interrupts 3 sessions. You can resume each one after the restart.");
+    expect(shown()).toContain(format("en", "app.restart.interrupts.counted", { count: 3 }));
     expect(rows()).toHaveLength(0);
-    expect(shown()).toContain("Everything else keeps running.");
+    expect(shown()).toContain(messageText("en", "app.restart.interrupts.rest"));
   });
 
   it("states the count with the terminals when programs in terminals end too", () => {
     mount(restartOf([], { exitHolders: { sessions: true, terminals: true }, exitRestartDetail: { ...DETAIL, unnamedSessions: 1 } }));
-    expect(shown()).toContain("Restarting interrupts 1 session and ends programs running in terminals.");
+    expect(shown()).toContain(format("en", "app.restart.interrupts.counted.both", { count: 1 }));
   });
 
   it("says terminals that cannot be reached may end too, and not that the rest keeps running", () => {
     mount(restartOf(["a"], { exitKeepsRest: false, exitRestartDetail: { ...DETAIL, unreachedTerminals: 2 } }));
-    expect(shown()).toContain("Terminals that cannot be reached right now may end too.");
-    expect(shown()).not.toContain("Everything else keeps running.");
+    expect(shown()).toContain(messageText("en", "app.restart.interrupts.unreached"));
+    expect(shown()).not.toContain(messageText("en", "app.restart.interrupts.rest"));
   });
 
   it("says so once when unreachable terminals are all there is", () => {
     mount(restartOf([], { exitHolders: NOTHING, exitKeepsRest: false, exitRestartDetail: { ...DETAIL, unreachedTerminals: 1 } }));
-    expect(shown()).toContain("Some terminals cannot be reached right now. Restarting may end what they run.");
+    expect(shown()).toContain(messageText("en", "app.restart.message.unreached"));
     expect(shown()).not.toContain("may end too");
   });
 
   it("words an uncertain restart as what may be interrupted, and never says the rest keeps running", () => {
     mount(restartOf(["Idle one"], { exitKeepsRest: false, exitRestartDetail: { ...DETAIL, uncertain: true } }));
-    expect(shown()).toContain("Could not check which sessions keep running through the update. The sessions below may be interrupted.");
+    expect(shown()).toContain(messageText("en", "app.restart.uncertain.sessions"));
     expect(shown()).toContain("Idle one");
-    expect(shown()).not.toContain("Everything else keeps running.");
+    expect(shown()).not.toContain(messageText("en", "app.restart.interrupts.rest"));
   });
 
   it("asks about a quit with its own text and no list", () => {
     mount(restartOf([], { exitRestarts: false, exitHolders: { sessions: true, terminals: false }, exitKeepsRest: false }));
-    expect(shown()).toContain("Quitting interrupts the running sessions.");
+    expect(shown()).toContain(messageText("en", "app.quit.message"));
     expect(rows()).toHaveLength(0);
   });
 

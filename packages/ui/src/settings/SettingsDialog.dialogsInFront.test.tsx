@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { messageText } from "../i18n/catalog";
 import { framesAsTimers, settleFrames } from "../components/dialog/dialogTestSupport";
 import type { Daemon, State } from "../store";
 import { TestHost } from "../test/TestHost";
@@ -177,7 +178,7 @@ describe("closing the Add agent dialog put in front of Settings with no agent ad
         pressFrom(modality);
         openSettings({ addAgent: true }, strict);
         await settleFrames();
-        expect(inFront().textContent).toContain("Only an installed agent can be added.");
+        expect(inFront().textContent).toContain(messageText("en", "settings.addAgent.description"));
         await pressButton("Close");
         await settleFrames();
         expect(dialogCount()).toBe(1);

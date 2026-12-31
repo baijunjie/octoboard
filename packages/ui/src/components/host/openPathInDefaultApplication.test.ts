@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { errorAlerts } from "../../components/alerts/errorAlerts";
@@ -31,7 +32,7 @@ it("raises a failure under the default application's title, with the remedy of a
   const request = sender(async () => { throw new CodedError("gone", "file_not_found", { path: "/tmp/out/report.pdf", root: "temporary" }); });
   await openPathInDefaultApplication({ path, project: "p", request });
   const [alert] = errorAlerts.getSnapshot();
-  expect(alert.title).toBe("Could not open in the default application");
+  expect(alert.title).toBe(messageText("en", "common.openDefaultApplicationFailedTitle"));
   expect(alert.classification).toEqual({ kind: "actionable", recovery: "none" });
 });
 

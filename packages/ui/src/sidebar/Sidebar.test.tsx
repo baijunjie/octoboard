@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import React, { act, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -109,12 +110,12 @@ it("announces a project filter's empty result once, clears it when matches retur
   });
   runOutTimers();
   type("missing");
-  expect(container.textContent).toContain("No matching projects");
+  expect(container.textContent).toContain(messageText("en", "sidebar.filter.noMatch"));
   const status = container.querySelector('[role="status"]');
   expect(status).not.toBeNull();
   expect(status).toBe(mountedStatus);
   expect(status!.closest('[aria-hidden="true"]')).toBeNull();
-  expect(status!.textContent).toBe("No matching projects");
+  expect(status!.textContent).toBe(messageText("en", "sidebar.filter.noMatch"));
   expect(document.activeElement).toBe(input);
   const visible = Array.from(container.querySelectorAll("span"))
     .find((node) => node.textContent === "No matching projects")!;
@@ -133,7 +134,7 @@ it("announces a project filter's empty result once, clears it when matches retur
   type("Website");
   expect(status!.textContent).toBe("");
   type("missing");
-  expect(status!.textContent).toBe("No matching projects");
+  expect(status!.textContent).toBe(messageText("en", "sidebar.filter.noMatch"));
   type("");
   expect(status!.textContent).toBe("");
   expect(document.activeElement).toBe(input);
@@ -757,7 +758,7 @@ it.each(["list", "focus"] as const)("%s project emptiness explains unavailable a
       expect(row.querySelector(`svg.lucide-${icon}`)).not.toBeNull();
       expect(row.closest("button")).toBeNull();
     }
-    expect(container.textContent).not.toContain("No sessions yet");
+    expect(container.textContent).not.toContain(messageText("en", "sidebar.noSessions"));
     expect(container.querySelector<HTMLButtonElement>('button[aria-label="New session"]')?.disabled).toBe(true);
   };
   const availability = (available: boolean) => new Map<Agent, AgentAvailability>(TEST_AGENTS.map((agent) => [agent, { agent, availability: available ? "available" : "unavailable", default_account_dir: null }]));
@@ -856,7 +857,7 @@ it.each([false, true])("shows the creation shortcut in the workspace header's to
   if (held) act(() => void window.dispatchEvent(new KeyboardEvent("keydown", IS_MAC ? { metaKey: true } : { ctrlKey: true })));
   const tooltip = openTooltip();
   // The label alone: "New hub session" is also a prefix of the quick label.
-  expect(tooltip?.firstElementChild?.firstElementChild?.textContent).toBe(held ? "New hub session with defaults" : "New hub session");
+  expect(tooltip?.firstElementChild?.firstElementChild?.textContent).toBe(held ? messageText("en", "sidebar.hubSessions.newQuick") : messageText("en", "sidebar.hubSessions.new"));
   const keys = tooltip?.querySelector("kbd")?.getAttribute("aria-label") ?? "";
   expect(keys.endsWith("+N")).toBe(true);
   expect(keys.includes("Shift")).toBe(held);

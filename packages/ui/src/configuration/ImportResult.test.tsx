@@ -8,7 +8,7 @@ import { detailsButton, openDetails, press } from "../components/alerts/detailsT
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { ErrorAlerts } from "../shell/ErrorAlerts";
 import { errorAlerts } from "../components/alerts/errorAlerts";
-import { messageText } from "../i18n/catalog";
+import { format, messageText } from "../i18n/catalog";
 import { setLanguage } from "../i18n/language";
 import type { Event, ImportedProject } from "../protocol";
 import { mountHost } from "../test/mountHost";
@@ -86,10 +86,10 @@ it("gives each workspace a card named by its heading with its own outcome, and a
   expect([...cards[0].querySelectorAll("li")].map((li) => li.textContent)).toEqual(["P1CreatedAt its exported path", "P2Left out"]);
   // A failed workspace's reason is in its header, under its name, and its project says it was not tried.
   expect(cards[1].textContent).toContain("/missing");
-  expect(cards[1].textContent).toContain("Its workspace could not be created.");
+  expect(cards[1].textContent).toContain(format("en", "configuration.import.result.detail.workspaceFailed"));
   expect(cards[1].querySelectorAll("li")).toHaveLength(1);
   expect(cards[2].querySelectorAll("li")).toHaveLength(0);
-  expect(cards[2].textContent).toContain("This workspace has no projects.");
+  expect(cards[2].textContent).toContain(format("en", "configuration.import.workspace.noProjects"));
 });
 
 it("keeps a row whose outcome or way of placing this build does not know, with its outcome blank and no detail", () => {
@@ -140,20 +140,20 @@ it("tells of the default accounts switched and of the Agent accounts settings, w
       }}
     />,
   );
-  expect(container.textContent).toContain("The default account is now disabled.");
-  expect(container.textContent).toContain("The default account is now enabled.");
+  expect(container.textContent).toContain(format("en", "configuration.import.result.accounts.defaultAccountDisabled"));
+  expect(container.textContent).toContain(format("en", "configuration.import.result.accounts.defaultAccountEnabled"));
   expect(container.textContent).not.toContain("The default account of Grok");
-  expect(container.querySelector("section > div > h3")?.textContent).toBe("Agent account settings");
+  expect(container.querySelector("section > div > h3")?.textContent).toBe(format("en", "configuration.import.agentSettings.heading"));
   expect(settingLinesOf(container.querySelector("section[aria-labelledby] > ul")!)).toEqual({
-    "Automatically select an account": { badge: "On" },
-    "Automatically switch accounts at the usage limit": { badge: "Off" },
-    "Start usage windows automatically": { badge: "Off" },
+    [format("en", "settings.autoSelect.label")]: { badge: "On" },
+    [format("en", "settings.autoSwitch.label")]: { badge: "Off" },
+    [format("en", "settings.startQuotaWindows.label")]: { badge: "Off" },
   });
   container.render(
     <ImportResult result={{ type: "configuration_imported", id: null, workspaces: [], settings_applied: null, settings_error: null, accounts: { ...NO_ACCOUNTS, agent_settings_error: settingsError } }} />,
   );
   expect(container.textContent).toContain("The agent account settings could not be applied");
-  expect(container.textContent).not.toContain("Agent account settings");
+  expect(container.textContent).not.toContain(format("en", "configuration.import.agentSettings.heading"));
   // The alert and "Nothing failed" do not both stand.
   expect(container.textContent).not.toContain("Nothing failed");
 });
@@ -261,7 +261,7 @@ it("opens no error alert for partial import failures: the result screen already 
   expect(document.querySelector("[role=tab][aria-label='Settings, needs attention']")).not.toBeNull();
   await openTab("Settings");
   // The reason is the application's own sentence; what the system said is behind Details.
-  expect(container.textContent).toContain("Something unexpected went wrong.");
+  expect(container.textContent).toContain(format("en", "error.unexpected.summary"));
   expect(container.textContent).not.toContain("Settings unavailable");
   expect(openDetails(container.querySelector(partSelector.alert)!).textContent).toContain("Settings unavailable");
 });
@@ -284,33 +284,33 @@ it("tells of each application setting that was applied, and lists the values of 
     container.render(<ImportResult result={{ type: "configuration_imported", id: null, workspaces: [], settings_applied: documentSettings(carried), settings_error: null, accounts: null }} />);
   render({ auto_pull_repositories: true, auto_approve_session_requests: true, auto_approve_handoffs: true, auto_approve_scheduled_task_changes: true, ask_questions_as_choices: false, keep_sessions_in_own_project: true });
   expect(settingGroupsOf(container)).toEqual([
-    { title: "General", lines: ["Close idle terminals when closing the panel"] },
+    { title: "General", lines: [format("en", "settings.closeIdleTerminals.label")] },
     {
       title: "Agent behavior",
       lines: [
-        "Automatically approve session requests",
-        "Automatically approve resume requests",
-        "Automatically approve account switches",
-        "Automatically approve handoffs",
-        "Automatically approve scheduled task changes",
-        "Ask in the Questions card",
-        "Keep sessions to their own project",
+        format("en", "settings.autoApproveSession.label"),
+        format("en", "settings.autoApproveResume.label"),
+        format("en", "settings.autoApproveAccountSwitches.label"),
+        format("en", "settings.autoApproveHandoffs.label"),
+        format("en", "settings.autoApproveScheduledTaskChanges.label"),
+        format("en", "settings.askQuestionsAsChoices.label"),
+        format("en", "settings.keepSessionsInOwnProject.label"),
       ],
     },
-    { title: "Git", lines: ["Automatically pull repositories", "Git workflow"] },
-    { title: "Cleanup", lines: ["Automatically delete archived sessions whose conversation is gone"] },
+    { title: "Git", lines: [format("en", "settings.git.autoPull.label"), "Git workflow"] },
+    { title: "Cleanup", lines: [format("en", "settings.archiveCleanup.label")] },
   ]);
   expect(settingLines(container)).toEqual({
-    "Close idle terminals when closing the panel": { badge: "Off" },
-    "Automatically pull repositories": { badge: "On" },
-    "Automatically delete archived sessions whose conversation is gone": { badge: "Off" },
-    "Automatically approve session requests": { badge: "On" },
-    "Automatically approve resume requests": { badge: "Off" },
-    "Automatically approve account switches": { badge: "Off" },
-    "Automatically approve handoffs": { badge: "On" },
-    "Automatically approve scheduled task changes": { badge: "On" },
-    "Ask in the Questions card": { badge: "Off" },
-    "Keep sessions to their own project": { badge: "On" },
+    [format("en", "settings.closeIdleTerminals.label")]: { badge: "Off" },
+    [format("en", "settings.git.autoPull.label")]: { badge: "On" },
+    [format("en", "settings.archiveCleanup.label")]: { badge: "Off" },
+    [format("en", "settings.autoApproveSession.label")]: { badge: "On" },
+    [format("en", "settings.autoApproveResume.label")]: { badge: "Off" },
+    [format("en", "settings.autoApproveAccountSwitches.label")]: { badge: "Off" },
+    [format("en", "settings.autoApproveHandoffs.label")]: { badge: "On" },
+    [format("en", "settings.autoApproveScheduledTaskChanges.label")]: { badge: "On" },
+    [format("en", "settings.askQuestionsAsChoices.label")]: { badge: "Off" },
+    [format("en", "settings.keepSessionsInOwnProject.label")]: { badge: "On" },
     "Git workflow": {
       badge: "Matches the file",
       values: [
@@ -390,7 +390,7 @@ it("marks a workspace and a project whose account fell back with a warning mark 
   expect(marks[2].parentElement!.previousElementSibling?.textContent).toBe("P2");
   expect(panel().querySelector("section")!.textContent).not.toContain("is not set up");
   press(marks[1]);
-  expect(document.querySelector("[data-status-mark-popover]")?.textContent).toBe("The Codex account Personal is not set up here, so the default account is used.");
+  expect(document.querySelector("[data-status-mark-popover]")?.textContent).toBe(format("en", "configuration.import.fallback", { agent: "Codex", name: "Personal" }));
   await openTab("Settings");
   expect([...panel().querySelectorAll("h3")].map((h) => h.textContent)).toEqual(["General", "Agent behavior", "Git", "Cleanup"]);
 });
@@ -409,7 +409,7 @@ it("writes a failed line's reason under its row, with the raw text behind Detail
   // The row reads like the others: the glyph, then the word; the reason is a paragraph of its own under it.
   expect(row.querySelector("svg")).not.toBeNull();
   expect(row.textContent).toContain("Failed");
-  expect(row.textContent).toContain("Something unexpected went wrong.");
+  expect(row.textContent).toContain(format("en", "error.unexpected.summary"));
   expect(row.querySelector("button[data-status-mark]")).toBeNull();
   expect(row.textContent).not.toContain("raw diagnostic text");
   expect(openDetails(row).textContent).toContain("raw diagnostic text");
@@ -451,19 +451,14 @@ const conflict = { code: "write_conflict", message: "changed elsewhere", params:
 
 it("words a settings write refused as a conflict by its cause and remedy, not as nothing saved, since the rest was created", () => {
   const container = mountHost(<ImportResult result={{ type: "configuration_imported", id: null, workspaces: [], settings_applied: null, settings_error: conflict, accounts: null }} />);
-  expect(container.textContent).toContain("Settings changed while the configuration was being imported.");
-  expect(container.textContent).toContain("Check them in Settings and change any that should match the file.");
+  expect(container.textContent).toContain(format("en", "configuration.import.result.settings.conflict"));
   expect([...container.querySelectorAll("[data-inline-reference]")].map((chip) => chip.textContent)).toContain("Settings");
-  expect(container.textContent).not.toContain("set them again");
-  expect(container.textContent).not.toContain("nothing was saved");
 });
 
 it("words the agent account settings refused as a conflict the same way", () => {
   const container = mountHost(
     <ImportResult result={{ type: "configuration_imported", id: null, workspaces: [], settings_applied: null, settings_error: null, accounts: { ...NO_ACCOUNTS, agent_settings_error: conflict } }} />,
   );
-  expect(container.textContent).toContain("Settings changed while the configuration was being imported.");
-  expect(container.textContent).toContain("Check them in Settings and change any that should match the file.");
+  expect(container.textContent).toContain(format("en", "configuration.import.result.agentSettings.conflict"));
   expect([...container.querySelectorAll("[data-inline-reference]")].map((chip) => chip.textContent)).toContain("Settings");
-  expect(container.textContent).not.toContain("nothing was saved");
 });

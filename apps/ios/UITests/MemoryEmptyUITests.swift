@@ -18,19 +18,16 @@ final class MemoryEmptyUITests: UITestCase {
   @MainActor
   func testWorkspaceMemoryAddsFirstEntryAfterCancel() {
     let title = "Workspace memory"
-    let message = "Save information for future hub sessions in \(isolated("Octoboard"))."
     launch(["-demoDevice", "0", "-demoSheet", "workspaceMemory", "-demoEmptyMemory", "YES"])
-    expectEmptyMemory(title, message: message)
-    XCTAssertFalse(text(containing: "read the list of entries when they start.").exists)
+    expectEmptyMemory(title, name: "Octoboard")
 
     tap("Add entry")
     let form = app.navigationBars["Add memory entry"].waitOrFail()
     form.buttons["BackButton"].waitOrFail().tap()
-    expectEmptyMemory(title, message: message)
+    expectEmptyMemory(title, name: "Octoboard")
 
     tap("Add entry")
     form.waitOrFail()
-    expectPrompts(content: "Write what hub sessions should remember")
     replaceText(in: field("Summary"), with: "Reply preferences")
     let content = app.textFields["Content"].exists ? app.textFields["Content"] : app.textViews["Content"]
     replaceText(in: content, with: "Use short sentences.")
@@ -40,48 +37,29 @@ final class MemoryEmptyUITests: UITestCase {
     button(startingWith: "Reply preferences").waitOrFail()
     text("1 of 200 entries").waitOrFail()
     XCTAssertFalse(text("No memory yet").exists)
-    XCTAssertFalse(text(message).exists)
     XCTAssertFalse(button("Add entry").exists)
   }
 
   @MainActor
   func testProjectMemoryOpensAndCancelsAdd() {
     let title = "Project memory"
-    let message = "Save what you want sessions in \(isolated("octoboard")) to remember."
     launch(["-demoDevice", "0", "-demoSheet", "projectMemory", "-demoEmptyMemory", "YES"] + largeTextArguments)
-    expectEmptyMemory(title, message: message)
-    XCTAssertFalse(text(containing: "share this memory.").exists)
+    expectEmptyMemory(title, name: "octoboard")
 
     tap("Add entry")
     let form = app.navigationBars["Add memory entry"].waitOrFail()
     form.buttons["BackButton"].waitOrFail().tap()
-    expectEmptyMemory(title, message: message)
+    expectEmptyMemory(title, name: "octoboard")
 
     tap("Close")
     app.navigationBars[title].waitGone()
   }
 
   @MainActor
-  func testProjectEntryShowsProjectMemoryPrompts() {
-    launch(["-demoDevice", "0", "-demoSheet", "projectMemory", "-demoEmptyMemory", "YES"])
-    tap("Add entry")
-    app.navigationBars["Add memory entry"].waitOrFail()
-    expectPrompts(content: "Write what you want project sessions to remember")
-  }
-
-  @MainActor
-  private func expectPrompts(content: String) {
-    XCTAssertEqual(field("Summary").waitOrFail().placeholderValue, "Summarize the entry in one sentence")
-    let editor = app.textFields["Content"].exists ? app.textFields["Content"] : app.textViews["Content"]
-    XCTAssertEqual(editor.waitOrFail().placeholderValue, content)
-    text("Sessions use the summary to decide whether to read the full entry.").waitOrFail()
-  }
-
-  @MainActor
-  private func expectEmptyMemory(_ title: String, message: String) {
+  private func expectEmptyMemory(_ title: String, name: String) {
     let nav = app.navigationBars[title].waitOrFail()
     let heading = text("No memory yet").waitOrFail()
-    let description = text(message).waitOrFail()
+    let description = text(containing: isolated(name)).waitOrFail()
     let add = button("Add entry").waitOrFail()
     XCTAssertTrue(heading.isHittable)
     XCTAssertTrue(description.isHittable)

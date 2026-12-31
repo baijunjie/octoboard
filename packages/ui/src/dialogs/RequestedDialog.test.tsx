@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act, StrictMode } from "react";
 import { setInteractionModality } from "react-aria";
 import { describe, expect, it, vi } from "vitest";
@@ -153,7 +154,7 @@ it.each([
   const { daemon } = mount({ kind: "rename-session", session }, [session], [], { onClose });
   const field = inputLabelled("Name prefix");
   expect(field.value).toBe(prefix);
-  expect(field.placeholder).toBe("Enter a prefix for the session name");
+  expect(field.placeholder).toBe(format("en", "dialog.session.prefixPlaceholder"));
   await act(async () => document.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
   expect(daemon.request).not.toHaveBeenCalled();
   expect(onClose).toHaveBeenCalledOnce();
@@ -676,7 +677,7 @@ it("heads each topic of an archive as a labelled group, with a divider only betw
   act(() => boxes()[0].click());
   const dialog = document.querySelector("[role=alertdialog]")!;
   const groups = [...dialog.querySelectorAll("[role=group]")].filter((group) => group.querySelector(":scope > h3"));
-  expect(groups.map((group) => group.querySelector("h3")?.textContent)).toEqual(["Archived with it (1)", "Worktrees and branches", "Background processes"]);
+  expect(groups.map((group) => group.querySelector("h3")?.textContent)).toEqual(["Archived with it (1)", format("en", "dialog.archiveSession.branchesHeading"), "Background processes"]);
   expect(dialog.querySelectorAll(".hairline-t")).toHaveLength(2);
   expect(groups[1].textContent).toContain("Also permanently deletes");
   expect(groups[2].textContent).toContain("1 process will be stopped.");
@@ -690,7 +691,7 @@ it("lists a hub session's trees as rows that are always stopped, with no checkbo
   await act(async () => {});
   const dialog = document.querySelector("[role=alertdialog]")!;
   expect(boxes()).toHaveLength(1);
-  expect(dialog.textContent).toContain("A hub session's processes are always stopped.");
+  expect(dialog.textContent).toContain(format("en", "dialog.archiveSession.processesHubLead"));
   expect(dialog.textContent).toContain("node workspace.js");
   expect(dialog.textContent).toContain("2 processes will be stopped.");
   act(() => boxes()[0].click());
@@ -982,8 +983,8 @@ it("says in a workspace's deletion that a project's processes could not be liste
   });
   await act(async () => {});
   const group = projectProcessesGroup()!;
-  expect(group.textContent).toContain("Could not list all the project processes");
-  expect(group.textContent).toContain("Any that are running will still be stopped.");
+  expect(group.textContent).toContain(format("en", "dialog.projectProcesses.listPartlyFailedTitle"));
+  expect(group.textContent).toContain(format("en", "dialog.projectProcesses.listFailed"));
   expect(group.textContent).not.toContain("will be stopped");
 });
 
@@ -994,7 +995,7 @@ it("says in a project's removal that its project processes could not be listed, 
   await act(async () => {});
   const group = projectProcessesGroup()!;
   expect(group.querySelector(`[role=alert], ${partSelector.alertTitle}`)).not.toBeNull();
-  expect(group.textContent).toContain("Could not list the project processes");
+  expect(group.textContent).toContain(format("en", "dialog.projectProcesses.listFailedTitle"));
   expect(group.textContent).not.toContain("will be stopped");
   expect(group.querySelector(".font-mono")).toBeNull();
 });
@@ -1008,7 +1009,7 @@ it("announces the failed project process list once the dialog's focus has settle
   const group = projectProcessesGroup()!;
   expect(group.querySelector("[role=alert]")).toBeNull();
   await act(async () => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
-  expect(group.querySelector("[role=alert]")?.textContent).toContain("Could not list the project processes");
+  expect(group.querySelector("[role=alert]")?.textContent).toContain(format("en", "dialog.projectProcesses.listFailedTitle"));
   runOutTimers();
 });
 
@@ -1092,7 +1093,7 @@ it("says no Git is found in the mark beside the Trash option, with Download Git 
   await act(async () => unknownMark()!.click());
   const popover = document.querySelector<HTMLElement>("[data-status-mark-popover]")!;
   expect(popover.textContent).toContain("its branches deleted permanently");
-  expect(popover.textContent).toContain("Git is not installed, or it is not on PATH.");
+  expect(popover.textContent).toContain(format("en", "daemon.binary_not_found.git", { git: "Git", pathVar: "PATH" }));
   expect(popover.textContent).toContain("Install Git in the environment where sessions run");
   const controls = [...popover.querySelectorAll("a, button")].map((control) => control.textContent).filter(Boolean);
   expect(controls).toEqual([expect.stringContaining("Download Git"), "Try again"]);
@@ -1519,7 +1520,7 @@ it("is a warning confirmation when unbinding: the warning icon leads, the action
   expect(header.firstElementChild?.matches(partSelector.dialogIcon)).toBe(true);
   expect(confirmButton()!.className).not.toContain("danger");
   const body = modal.querySelector(partSelector.dialogBody)!.textContent!.replace(/[\u2066-\u2069]/g, "");
-  expect(body).toContain("The owner will no longer be able to instruct it");
+  expect(body).toContain(format("en", "dialog.unbindSession.consequence"));
   expect(body.split("Worker")).toHaveLength(2);
   expect(body.split("Hub")).toHaveLength(2);
 });
@@ -1568,7 +1569,7 @@ it("shows session_binding_changed and keeps the unbind confirmation open, naming
   expect(onClose).not.toHaveBeenCalled();
   const [alert] = errorAlerts.getSnapshot();
   expect(alert.error).toMatchObject({ code: "session_binding_changed" });
-  expect(alert.title).toBe("Could not unbind the session");
+  expect(alert.title).toBe(format("en", "dialog.unbindSession.error"));
   expect(alert.classification).toEqual({ kind: "actionable", recovery: "ownerMoved" });
   await act(async () => {
     daemon.store.setState({ sessions: new Map([unbindOwner, newOwner, { ...unbindable, bound_to: newOwner.id }].map((s) => [s.id, s])) });
@@ -1605,7 +1606,7 @@ it.each([
   expect(document.querySelector("[role=alertdialog]")).not.toBeNull();
   const [alert] = errorAlerts.getSnapshot();
   expect(alert.error).toMatchObject({ code, params });
-  expect(alert.title).toBe("Could not unbind the session");
+  expect(alert.title).toBe(format("en", "dialog.unbindSession.error"));
   expect(alert.classification).toEqual({ kind: "actionable", recovery: code === "session_changing" ? "wait" : "ownerChanging" });
 });
 

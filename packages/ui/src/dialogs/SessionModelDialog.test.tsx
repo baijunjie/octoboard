@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -95,7 +96,7 @@ it("starts on what the session runs with, waits for a change, and sends only wha
   const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working", { effort: "low" });
   const { request, onClose, onChangeModel } = await mount(session);
 
-  expect(document.body.textContent).toContain("It restarts with these settings and keeps its conversation. A turn in progress is interrupted and continues automatically when safe.");
+  expect(document.body.textContent).toContain(format("en", "dialog.sessionModel.restart"));
   expect(picker("Model").textContent).toContain("Opus");
   expect(picker("Reasoning effort").textContent).toContain("low");
   expect(confirm().disabled).toBe(true);
@@ -119,7 +120,7 @@ it("clears a value to the agent's own default, and says an interrupted session t
   const session = sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "interrupted");
   const { onChangeModel } = await mount(session);
 
-  expect(document.body.textContent).toContain("It is not running. These settings take effect the next time it resumes.");
+  expect(document.body.textContent).toContain(format("en", "dialog.sessionModel.nextResume"));
   await act(async () => picker("Model").parentElement!.querySelector<HTMLElement>(partSelector.selectClearButton)!.click());
   await act(async () => confirm().click());
 
@@ -220,7 +221,7 @@ it.each([
 
   await setSession(store, session, change);
   expect(document.querySelector(partSelector.alert)?.textContent).toContain(explanation);
-  expect(document.body.textContent).toContain("Wait for it to finish before changing the model settings.");
+  expect(document.body.textContent).toContain(format("en", "dialog.sessionModel.heldRemedy"));
   expect(confirm().disabled).toBe(true);
   await act(async () => confirm().click());
   expect(onChangeModel).not.toHaveBeenCalled();
@@ -251,7 +252,7 @@ it("turns into a failure modal when the session is archived while the dialog is 
   await act(async () => optionElements().find((option) => option.textContent === "high")!.click());
 
   await setSession(store, session, { status: "archived" });
-  expect(failureModal()?.textContent).toContain("Cannot change the model");
+  expect(failureModal()?.textContent).toContain(format("en", "dialog.sessionModel.blockedTitle"));
   expect(failureModal()?.querySelectorAll("[data-inline-reference]")).toHaveLength(1);
   expect(failureModal()?.querySelector("[data-inline-reference]")?.textContent).toBe("Fix search");
   expect(failureModal()?.textContent).toContain("was archived, so its model cannot be changed. Reopen it to change its model and reasoning effort.");
@@ -276,23 +277,23 @@ it("turns into a failure modal when the session is deleted while the dialog is o
 
 it("says a running session with no conversation yet starts a fresh one", async () => {
   await mount(sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "idle", { has_conversation: false }));
-  expect(document.body.textContent).toContain("It restarts with these settings and starts a new conversation because nothing has been typed into it yet.");
+  expect(document.body.textContent).toContain(format("en", "dialog.sessionModel.restartFresh"));
   expect(document.body.textContent).not.toContain("keeps its conversation");
 });
 
 it("says restarting a session waiting for the user ends the prompt it is showing", async () => {
   await mount(sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "waiting_user"));
-  expect(document.body.textContent).toContain("It is waiting for you, and restarting ends the prompt it is showing.");
+  expect(document.body.textContent).toContain(format("en", "dialog.sessionModel.restartPrompt"));
 });
 
 it("says restarting a dormant session closes the view of its background agents it is showing", async () => {
   await mount(sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "dormant"));
-  expect(document.body.textContent).toContain("It is showing its background agents, and restarting closes that view.");
+  expect(document.body.textContent).toContain(format("en", "dialog.sessionModel.restartDormant"));
 });
 
 it("does not mention a prompt for a session that is not waiting for the user", async () => {
   await mount(sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "working"));
-  expect(document.body.textContent).not.toContain("It is waiting for you, and restarting ends the prompt it is showing.");
+  expect(document.body.textContent).not.toContain(format("en", "dialog.sessionModel.restartPrompt"));
 });
 
 it("freezes the latest session name when a renamed session is deleted", async () => {

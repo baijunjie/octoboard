@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -44,22 +45,22 @@ async function mount(platform: PlatformAdapter) {
 it("gives the menu bar the Remote menu's labels with the others, in the language the UI shows", async () => {
   await mount(MAC);
   const labels = setMenuLabels.mock.lastCall![0];
-  expect(labels).toMatchObject({ "menu.remote": "Remote", "menu.remoteDevices": "Remote Devices", "menu.openMainWindow": "Open This Mac’s Window" });
+  expect(labels).toMatchObject({ "menu.remote": format("en", "menu.remote"), "menu.remoteDevices": format("en", "menu.remoteDevices"), "menu.openMainWindow": format("en", "menu.openMainWindow") });
   // The item that opened a new remote window is gone.
   expect(labels).not.toHaveProperty("menu.newRemoteWindow");
 
   await act(async () => setLanguage("zh-CN"));
   await flushPromises();
-  expect(setMenuLabels.mock.lastCall![0]).toMatchObject({ "menu.remote": "远程连接", "menu.remoteDevices": "远程设备" });
+  expect(setMenuLabels.mock.lastCall![0]).toMatchObject({ "menu.remote": format("zh-CN", "menu.remote"), "menu.remoteDevices": format("zh-CN", "menu.remoteDevices") });
 });
 
 it("gives the Windows jump list the Remote menu's labels under its keys, in Windows' sentence case and with the window line worded for the PC", async () => {
   await mount(WINDOWS);
   expect(setJumpListLabels).toHaveBeenCalledExactlyOnceWith({
-    "menu.remote": "Remote",
-    "menu.remoteDevices": "Remote devices",
-    "menu.noRemoteDaemons": "No remote devices",
-    "menu.openMainWindow": "Open this PC’s window",
+    "menu.remote": format("en", "menu.remote"),
+    "menu.remoteDevices": format("en", "jumpList.remoteDevices"),
+    "menu.noRemoteDaemons": format("en", "jumpList.noRemoteDaemons"),
+    "menu.openMainWindow": format("en", "jumpList.openMainWindow"),
   });
 });
 
@@ -68,8 +69,8 @@ it("hands the jump list the labels again in the new language", async () => {
   await act(async () => setLanguage("zh-CN"));
   await flushPromises();
   expect(setJumpListLabels).toHaveBeenCalledTimes(2);
-  expect(setJumpListLabels.mock.lastCall![0]["menu.remote"]).toBe("远程连接");
-  expect(setJumpListLabels.mock.lastCall![0]["menu.noRemoteDaemons"]).toBe("没有远程设备");
+  expect(setJumpListLabels.mock.lastCall![0]["menu.remote"]).toBe(format("zh-CN", "menu.remote"));
+  expect(setJumpListLabels.mock.lastCall![0]["menu.noRemoteDaemons"]).toBe(format("zh-CN", "jumpList.noRemoteDaemons"));
 });
 
 it("hands the menu nothing where the platform has no menu bar, and the jump list nothing where it has none", async () => {

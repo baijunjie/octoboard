@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { partSelector } from "../../primitives";
 import type { AccountMcpInventory, LocalMcpServer, McpServerAuthOutcome } from "../../protocol";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
@@ -112,7 +113,7 @@ const CONNECTION_CLOSED = () => new CodedError("The daemon control connection cl
 it("reads the inventory when a Claude Code account's Connectors and MCP dialog opens, showing that it reads until the answer", async () => {
   const { reading, dialog } = await openClaudeInventory();
   expect(readMcpInventory.mock.calls).toEqual([[{ type: "read_account_mcp_inventory", agent: "claude", account: "claude-work", refresh: false }]]);
-  expect(dialog.textContent).toContain("Reading connectors and MCP servers…");
+  expect(dialog.textContent).toContain(messageText("en", "settings.accounts.mcp.reading"));
   await reading.answer(inventoryOf());
   expect(dialog.textContent).toContain("No platform connectors");
   expect(dialog.textContent).toContain("No local MCP servers");
@@ -602,7 +603,7 @@ it("leaves focus on the page alone when a reading answers with nothing removed f
 
 it("shows one progress line and neither Refresh nor the age until the first answer is in", async () => {
   const { reading, dialog } = await openClaudeInventory();
-  expect(dialog.textContent).toContain("Reading connectors and MCP servers…");
+  expect(dialog.textContent).toContain(messageText("en", "settings.accounts.mcp.reading"));
   expect(spinners(dialog)).toBe(1);
   expect(dialog.querySelector('[role="progressbar"]')).toBeNull();
   expect(dialog.textContent).not.toContain("Refreshing");
@@ -610,7 +611,7 @@ it("shows one progress line and neither Refresh nor the age until the first answ
   expect(buttonNamed(dialog, REFRESH)).toBeUndefined();
   await reading.answer(inventoryOf());
   expect(spinners(dialog)).toBe(0);
-  expect(dialog.textContent).not.toContain("Reading connectors and MCP servers…");
+  expect(dialog.textContent).not.toContain(messageText("en", "settings.accounts.mcp.reading"));
   expect(buttonNamed(dialog, REFRESH)).toBeDefined();
 });
 
@@ -639,7 +640,7 @@ it("says Refreshing in place of the age while a later reading runs, with Refresh
   expect(dialog.textContent).not.toContain("Updated");
   expect(buttonNamed(dialog, REFRESH)!.getAttribute("aria-busy")).toBe("true");
   expect(dialog.textContent).toContain("Gmail");
-  expect(dialog.textContent).not.toContain("Reading connectors and MCP servers…");
+  expect(dialog.textContent).not.toContain(messageText("en", "settings.accounts.mcp.reading"));
   await second.answer(inventoryOf({ connectors: [{ id: "a", name: "Gmail", state: "connected", plugins: [] }] }));
   expect(dialog.textContent).not.toContain("Refreshing");
   expect(dialog.textContent).toContain("Updated just now");
@@ -669,11 +670,11 @@ it.each<[string, string, string]>([
   const { container } = mount(tab === "Claude Code" ? undefined : tab);
   const dialog = await openMcpOf(container, id);
   await act(async () => vi.advanceTimersByTime(SLOW_READING_MS - 1));
-  expect(dialog.textContent).toContain("Reading connectors and MCP servers…");
+  expect(dialog.textContent).toContain(messageText("en", "settings.accounts.mcp.reading"));
   expect(dialog.textContent).not.toContain("Still reading");
   await act(async () => vi.advanceTimersByTime(1));
   expect(dialog.textContent).toContain(line);
-  expect(dialog.textContent).not.toContain("Reading connectors and MCP servers…");
+  expect(dialog.textContent).not.toContain(messageText("en", "settings.accounts.mcp.reading"));
   expect(spinners(dialog)).toBe(1);
   expect(buttonNamed(dialog, REFRESH)).toBeUndefined();
   await reading.answer(inventoryOf({ agent: tab === "Claude Code" ? "claude" : "codex", account: id }));
@@ -705,11 +706,11 @@ it("shows the reading as timed out when no answer comes within READING_CEILING_M
   await act(async () => vi.advanceTimersByTime(1));
   expect(dialog.textContent).toContain("Reading timed out");
   expect(dialog.textContent).toContain("Claude Code did not answer in time.");
-  expect(dialog.textContent).toContain("Make sure the servers it connects to are reachable, then try again.");
+  expect(dialog.textContent).toContain(messageText("en", "settings.accounts.mcp.unavailable.timed_out.remedy"));
   expect(buttonNamed(dialog, "Try again")).toBeDefined();
   expect(buttonNamed(dialog, REFRESH)).toBeDefined();
   expect(spinners(dialog)).toBe(0);
-  expect(dialog.textContent).not.toContain("Reading connectors and MCP servers…");
+  expect(dialog.textContent).not.toContain(messageText("en", "settings.accounts.mcp.reading"));
   expect(dialog.textContent).not.toContain("Still reading");
   expect(dialog.textContent).not.toContain("Updated");
 });

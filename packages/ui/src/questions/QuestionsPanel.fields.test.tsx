@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The report form's field views as the Questions card draws them in a question of several fields: what the user enters,
 // how each field is checked before the answers go, and what they are sent as.
+import { format, messageText } from "../i18n/catalog";
 import "../input/focusGuard";
 import { act } from "react";
 import { expect, it } from "vitest";
@@ -50,10 +51,10 @@ it("refuses the answers with a wrong field, says what is wrong under it, focuses
   ]);
   await submitted();
   expect(panel.submits()).toHaveLength(0);
-  expect(fieldError("email")).toBe("Enter a value.");
-  expect(fieldError("tags")).toBe("Choose at least one option.");
-  expect(fieldError("pick")).toBe("Choose an option.");
-  expect(fieldError("r")).toBe("Choose an option.");
+  expect(fieldError("email")).toBe(format("en", "report.invalid.required"));
+  expect(fieldError("tags")).toBe(messageText("en", "report.invalid.requiredSelection"));
+  expect(fieldError("pick")).toBe(messageText("en", "report.invalid.requiredChoice"));
+  expect(fieldError("r")).toBe(messageText("en", "report.invalid.requiredChoice"));
   expect(document.activeElement).toBe(field("Email"));
 
   // The pattern is tested when the field is left, not as it is typed into.
@@ -61,7 +62,7 @@ it("refuses the answers with a wrong field, says what is wrong under it, focuses
   expect(fieldError("email")).toBeUndefined();
   await leave(field("Email"));
   await settle();
-  expect(fieldError("email")).toBe("The value does not match the format this field asks for.");
+  expect(fieldError("email")).toBe(messageText("en", "report.invalid.pattern"));
   type(field("Email"), "a@b.c");
   expect(fieldError("email")).toBeUndefined();
   type(field("Age"), "17");
@@ -74,7 +75,7 @@ it("tests a pattern only when the field is left before any press on Submit, and 
   expect(fieldError("e")).toBeUndefined();
   await leave(field("E"));
   await settle();
-  expect(fieldError("e")).toBe("The value does not match the format this field asks for.");
+  expect(fieldError("e")).toBe(messageText("en", "report.invalid.pattern"));
   type(field("E"), "abcd");
   expect(fieldError("e")).toBeUndefined();
 });
@@ -90,7 +91,7 @@ it("tests every pattern before the answers go, sending them once each matches an
   await submitted();
   expect(panel.submits()).toHaveLength(0);
   expect(fieldError("a")).toBeUndefined();
-  expect(fieldError("b")).toBe("The value does not match the format this field asks for.");
+  expect(fieldError("b")).toBe(messageText("en", "report.invalid.pattern"));
   type(field("B"), "x");
   await submitted();
   expect(data(panel)).toEqual({ a: "1", b: "x" });
@@ -151,7 +152,7 @@ it("refuses a required date, time or date and time left empty, or one outside it
   ]);
   await submitted();
   expect(panel.submits()).toHaveLength(0);
-  expect(fieldError("day")).toBe("Enter a value.");
+  expect(fieldError("day")).toBe(format("en", "report.invalid.required"));
   expect(fieldError("at")).toBeDefined();
   expect(fieldError("when")).toBeDefined();
   expect(slot("day").querySelector("[role=spinbutton]")?.getAttribute("aria-required")).toBe("true");

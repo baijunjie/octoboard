@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -92,7 +93,7 @@ it("opening a new session on an incomplete account asks first, and sends the sam
   const { request } = render([half("claude")], sessionDialog);
   await press("Open");
   expect(sent(request, "open_session")).toHaveLength(0);
-  expect(document.body.querySelector(`${ASKING} h2`)?.textContent).toBe("Start on this account");
+  expect(document.body.querySelector(`${ASKING} h2`)?.textContent).toBe(format("en", "dialog.incompleteLaunch.title"));
   expect(document.body.querySelector(ASKING)?.textContent).toContain("The last sharing change of Half did not finish");
   await press("Start anyway");
   await settle();

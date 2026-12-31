@@ -96,7 +96,6 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     backToSessions()
 
     projectAction("Remove project", project)
-    text("The project \(isolated("Edited in the app")) will be removed.").waitOrFail()
     frontButton("Remove").tap()
     button("project-fold-\(project)").waitGone()
     eventually("The daemon still has the project") { self.peer.record("projects", project) == nil }
@@ -129,7 +128,6 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
 
     try Data("edited\n".utf8).write(to: URL(fileURLWithPath: host.fixture("ahead/edited.txt")))
     gitAction("Restore file changes", ahead)
-    text(containing: "The file changes in \(isolated("Ahead")) will be restored.").waitOrFail()
     frontButton("Restore file changes").tap()
     eventually("The file was not restored", timeout: 30) {
       (try? self.contents("ahead/edited.txt")) == "committed\n"
@@ -430,7 +428,6 @@ final class AcceptanceSessionsUITests: AcceptanceTestCase {
     button(containing: name).waitOrFail().tap()
     // The warning waits for the daemon's reading of the new account.
     text(containing: "was last read as logged out").waitOrFail(60)
-    text("The session opens all the same, and its agent may ask you to log in.").waitOrFail()
     tapSheetAction("Open", in: "Open hub session")
     app.navigationBars["Open hub session"].waitGone(30)
     terminal.waitOrFail(30)

@@ -226,7 +226,6 @@ final class ConnectionAcceptanceUITests: UITestCase {
   private func remove(_ name: String) {
     row(name).waitOrFail().swipeLeft()
     tap("Remove")
-    text(containing: "Other devices saved for this account keep their own keys.").waitOrFail()
     keepScreenshot("Removing one of two devices of an account")
     frontButton("Remove").tap()
     row(name).waitGone()

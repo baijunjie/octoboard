@@ -2,6 +2,7 @@
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { daemonError } from "../../test/daemonError";
 import { click, inputLabelled, type, withoutIsolates } from "../../test/dom";
 import { mountHost } from "../../test/mountHost";
@@ -188,7 +189,7 @@ it("warns that a secret a variable's value is passed on a command line or in an 
 it("warns of the command line for a secret named in the URL", async () => {
   const { dialog } = mount(remote("https://${HOST}/mcp?k=${KEY}", { named_variables: [{ name: "HOST", places: ["url"] }, { name: "KEY", places: ["url", "headers"] }] }));
   await pick(cardNamed(dialog, "KEY"), "Secret");
-  expect(cardNamed(dialog, "KEY").textContent).toContain("Appears on the command line.");
+  expect(cardNamed(dialog, "KEY").textContent).toContain(messageText("en", "settings.extensions.pluginServer.variable.secretOnCommandLine"));
 });
 
 it("keeps a stored secret given to a variable unseen, as Set, and replaces or clears it as the connector editor does", async () => {
@@ -244,7 +245,7 @@ it("groups unused variables after the active ones, explains removal and omits re
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
   const stale = cardNamed(dialog, "OLD_NAME");
   expect(trigger.compareDocumentPosition(stale) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(group.textContent).toContain("After you remove a value and save, you can set it again only if the plugin references the variable again.");
+  expect(group.textContent).toContain(messageText("en", "settings.extensions.pluginServer.unusedNote"));
   expectReadOnly(inputLabelled("Variable name", stale));
   expect(inputLabelled("Value", stale).value).toBe("x");
   // Only that card has Remove: the others are the plugin's.
@@ -298,7 +299,7 @@ function expectInherited(row: HTMLElement, label: string, name: string, value: s
 it("shows the plugin’s environment names and inherited values in read-only fields and explains overrides in the help", async () => {
   const { dialog } = mount(LOCAL);
   await selectTab(dialog, "Environment variables");
-  expect(await helpOf(dialog, "About environment variables")).toContain("A value given here replaces the plugin’s own.");
+  expect(await helpOf(dialog, "About environment variables")).toContain(messageText("en", "settings.extensions.pluginServer.entriesNote"));
   const level = cardNamed(dialog, "LOG_LEVEL");
   expectInherited(level, "Environment variable name", "LOG_LEVEL", "info");
   expectInherited(sectionNamed(dialog, "KEY"), "Environment variable name", "KEY", "${API_KEY}");
@@ -355,7 +356,7 @@ it("says under the name of an entry of its own what is blank, ill-formed or repe
   type(nameField(second!), "1BAD");
   await submit(dialog);
   expect(first!.textContent).toContain("Enter a name.");
-  expect(second!.textContent).toContain("Use letters, digits and underscores, not starting with a digit.");
+  expect(second!.textContent).toContain(messageText("en", "settings.extensions.connector.entry.variableInvalid"));
   expect(sent.filter((body) => body.type === "update_plugin_server")).toEqual([]);
 });
 
@@ -408,9 +409,9 @@ it("starts the sign-in off for a remote server, and sends it with the client ID 
   const { dialog, sent } = mount(remote("https://mcp.example.com/mcp"));
   const switchOf = oauthSwitch(dialog)!;
   expect(switchOf.checked).toBe(false);
-  expect(await helpOf(dialog, "About OAuth sign-in")).toContain("each agent signs in on its own");
+  expect(await helpOf(dialog, "About OAuth sign-in")).toContain(messageText("en", "settings.extensions.connector.oauth.description.off"));
   await click(switchOf);
-  expect(await helpOf(dialog, "About OAuth sign-in")).toContain("Once this is saved, sign in from the server’s row.");
+  expect(await helpOf(dialog, "About OAuth sign-in")).toContain(messageText("en", "settings.extensions.pluginServer.oauth.description.on"));
   type(inputLabelled("Client ID", dialog), "octoboard-app");
   await submit(dialog);
   expect(sent.at(-1)).toMatchObject({ oauth: { client_id: "octoboard-app" } });
@@ -425,7 +426,7 @@ it("shows a signed-in server's sign-in on, with its client ID", () => {
 it("makes the sign-in unavailable over SSE, saying why, and sends it off", async () => {
   const { dialog, sent } = mount(remote("https://mcp.example.com/sse", {}, "sse"));
   expect(oauthSwitch(dialog)!.getAttribute("aria-disabled")).toBe("true");
-  expect(dialog.textContent).toContain("Only a server over Streamable HTTP can sign in with OAuth.");
+  expect(dialog.textContent).toContain(messageText("en", "settings.extensions.connector.oauth.sseUnavailable"));
   await submit(dialog);
   expect(sent.at(-1)).toMatchObject({ oauth: null });
 });
@@ -433,35 +434,35 @@ it("makes the sign-in unavailable over SSE, saying why, and sends it off", async
 it("makes the sign-in unavailable at an http address that is not a loopback one, saying why, and available at a loopback one", () => {
   const insecure = mount(remote("http://mcp.example.com/mcp"));
   expect(oauthSwitch(insecure.dialog)!.getAttribute("aria-disabled")).toBe("true");
-  expect(insecure.dialog.textContent).toContain("Only a server at an https address, or at an http address on the daemon host, can sign in with OAuth.");
+  expect(insecure.dialog.textContent).toContain(messageText("en", "settings.extensions.pluginServer.oauth.insecureUnavailable"));
 });
 
 it("leaves the sign-in available at an http address on this computer", () => {
   const { dialog } = mount(remote("http://localhost:8080/mcp"));
   expect(oauthSwitch(dialog)!.getAttribute("aria-disabled")).not.toBe("true");
-  expect(dialog.textContent).not.toContain("Only a server at an https address");
+  expect(dialog.textContent).not.toContain(messageText("en", "settings.extensions.pluginServer.oauth.insecureUnavailable"));
 });
 
 it("says where the URL names a variable that the sign-in is for the address as it stands, and that it cannot be made until the variable has a value", async () => {
   const server = remote("https://${HOST}/mcp", { named_variables: [{ name: "HOST", places: ["url"] }], missing_variables: ["HOST"] });
   const { dialog } = mount(server);
-  expect(await helpOf(dialog, "About OAuth sign-in")).toContain("The sign-in is for the address as it stands when you sign in, and is made again when the address changes.");
+  expect(await helpOf(dialog, "About OAuth sign-in")).toContain(messageText("en", "settings.extensions.pluginServer.oauth.addressNote"));
   const waiting = notes(dialog).find((note) => note?.startsWith("Cannot sign in until a value is given for"))!;
   expect(waiting).toBe("Cannot sign in until a value is given for HOST, which the server’s address names.");
   await pick(cardNamed(dialog, "HOST"), "Plain text");
   type(inputLabelled("Value", cardNamed(dialog, "HOST")), "mcp.example.com");
   expect(hasNote(dialog, "Cannot sign in until")).toBe(false);
-  expect(await helpOf(dialog, "About OAuth sign-in")).toContain("The sign-in is for the address as it stands");
+  expect(await helpOf(dialog, "About OAuth sign-in")).toContain(messageText("en", "settings.extensions.pluginServer.oauth.addressNote"));
 });
 
 it("says nothing of the address where the URL names no variable, nor where every variable it names has a value", async () => {
   const { dialog } = mount(remote("https://mcp.example.com/mcp"));
-  expect(await helpOf(dialog, "About OAuth sign-in")).not.toContain("The sign-in is for the address as it stands");
+  expect(await helpOf(dialog, "About OAuth sign-in")).not.toContain(messageText("en", "settings.extensions.pluginServer.oauth.addressNote"));
 });
 
 it("does not say the sign-in waits for a variable the environment sets", async () => {
   const { dialog } = mount(remote("https://${HOST}/mcp", { named_variables: [{ name: "HOST", places: ["url"] }] }));
-  expect(await helpOf(dialog, "About OAuth sign-in")).toContain("The sign-in is for the address as it stands");
+  expect(await helpOf(dialog, "About OAuth sign-in")).toContain(messageText("en", "settings.extensions.pluginServer.oauth.addressNote"));
   expect(hasNote(dialog, "Cannot sign in until")).toBe(false);
 });
 

@@ -27,5 +27,5 @@ test("the table covers no bar, an empty track, one bar, two, used up and nothing
   assert.ok(drawn.some(({ main, thin }) => main && !thin), "one bar");
   assert.ok(drawn.some(({ main, thin }) => main && thin), "two bars");
   assert.ok(drawn.some(({ usedUp }) => usedUp), "used up");
-  assert.ok(drawn.some(({ words }) => words === null), "nothing to say");
+  assert.ok(drawn.some(({ hasSummary }) => !hasSummary), "nothing to say");
 });

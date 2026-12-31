@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // Loaded first, as `main.tsx` loads it, so a guard that swallows the window's focus events fails this test.
+import { messageText } from "../i18n/catalog";
 import "../input/focusGuard";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -72,7 +73,7 @@ const closeMenu = async (container: HTMLElement) => {
 it("opens with a focused filter field named for projects and every project below it", async () => {
   const { container } = mount();
   await openBy(trigger(container), "pointer");
-  expect(filterField().getAttribute("aria-label")).toBe("Project name contains");
+  expect(filterField().getAttribute("aria-label")).toBe(messageText("en", "sidebar.filter.field"));
   expect(document.activeElement).toBe(filterField());
   expect(names().sort()).toEqual(["Documentation", "Search API", "Website"]);
 });
@@ -83,7 +84,7 @@ it("says no project matches while none does", async () => {
   await typeInFilter("zzz");
   expect(names()).toEqual([]);
   expect(document.querySelector("[role=menuitem]")).toBeNull();
-  expect(document.querySelector("[role=dialog]")?.textContent).toContain("No matching projects");
+  expect(document.querySelector("[role=dialog]")?.textContent).toContain(messageText("en", "sidebar.filter.noMatch"));
 });
 
 it("opens the dialog request of the project chosen from the narrowed list", async () => {
@@ -139,11 +140,11 @@ it("leaves a project that cannot quick-create disabled with its reason, also onc
   runOutTimers();
   const search = () => items().find((el) => el.textContent?.includes("Search API"))!;
   expect(search().getAttribute("aria-disabled")).toBe("true");
-  expect(search().textContent).toContain("No available account");
+  expect(search().textContent).toContain(messageText("en", "sidebar.project.openSessionQuickUnavailable"));
   await typeInFilter("arch");
   expect(items()).toHaveLength(1);
   expect(search().getAttribute("aria-disabled")).toBe("true");
-  expect(search().textContent).toContain("No available account");
+  expect(search().textContent).toContain(messageText("en", "sidebar.project.openSessionQuickUnavailable"));
   await act(async () => search().click());
   await pressInFilter("Enter");
   expect(onQuickCreate).not.toHaveBeenCalled();
@@ -186,7 +187,7 @@ it("keeps a project that cannot quick-create disabled with its reason in a menu 
   await typeInFilter("arch");
   expect(items()).toHaveLength(1);
   expect(items()[0].getAttribute("aria-disabled")).toBe("true");
-  expect(items()[0].textContent).toContain("No available account");
+  expect(items()[0].textContent).toContain(messageText("en", "sidebar.project.openSessionQuickUnavailable"));
   await act(async () => items()[0].click());
   await pressInFilter("Enter");
   expect(onQuickCreate).not.toHaveBeenCalled();

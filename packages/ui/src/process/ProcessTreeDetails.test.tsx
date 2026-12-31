@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -43,7 +44,7 @@ it("starts an unknown working directory in the text column, after a 14px icon, a
   const unknown = await render(<ProcessTreeDetails tree={tree({ cwd: null })} />);
   const slot = unknown.querySelector<SVGElement>("svg.lucide-folder-x[aria-hidden=true]");
   expect(slot).not.toBeNull();
-  expect(slot!.nextSibling?.textContent).toBe("Working directory unknown");
+  expect(slot!.nextSibling?.textContent).toBe(messageText("en", "processes.cwdUnknown"));
   const known = await render(<ProcessTreeDetails tree={tree()} />);
   expect(known.querySelector("svg[width='14']")).not.toBeNull();
   expect(known.textContent).toContain("/work/search");
@@ -51,7 +52,7 @@ it("starts an unknown working directory in the text column, after a 14px icon, a
 
 it("marks a deleted working directory", async () => {
   const host = await render(<ProcessTreeDetails tree={tree({ cwd_missing: true })} />);
-  expect(host.textContent).toContain("Directory deleted");
+  expect(host.textContent).toContain(messageText("en", "processes.cwdDeleted"));
 });
 
 it("marks known and unknown commands with a decorative execution icon", async () => {

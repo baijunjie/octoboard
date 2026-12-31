@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { expect, it } from "vitest";
 
 import { CodedError } from "../errors/codedError";
@@ -12,7 +13,7 @@ it("refuses every request as a closed connection does, with the code the UI bran
     (error: unknown) => error,
   );
   expect(failure).toBeInstanceOf(CodedError);
-  expect(failure).toMatchObject({ code: "connection_closed", params: {}, message: "The daemon control connection is closed." });
+  expect(failure).toMatchObject({ code: "connection_closed", params: {}, message: messageText("en", "connection.error.connectionIsClosed") });
 });
 
 it("never leaves its first state, and has nothing to connect to", () => {

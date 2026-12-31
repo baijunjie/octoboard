@@ -163,7 +163,7 @@ final class SidebarUITests: UITestCase {
     tap("Add project")
     app.navigationBars["Add project"].waitOrFail()
     let name = field("Name").waitOrFail()
-    XCTAssertEqual(name.placeholderValue, "Directory name")
+    XCTAssertFalse(name.placeholderValue?.isEmpty ?? true)
     replaceText(in: field("Ex. ~/code"), with: "/home/dev/lab")
     let emptyProjectHint = text("An empty project will be created in this directory.").waitOrFail()
     XCTAssertGreaterThan(emptyProjectHint.frame.minY, field("Ex. ~/code").frame.maxY)

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "./i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -77,7 +78,7 @@ async function mountApp(phone: boolean) {
   await act(async () => sessionRow!.click());
   const toggle = (label: string) => document.querySelector<HTMLElement>(`[data-region=topbar] [aria-label="${label}"]`);
   if (!phone) {
-    expect(toggle("Show processes panel")).not.toBeNull();
+    expect(toggle(messageText("en", "titleBar.processes.show"))).not.toBeNull();
     await act(async () => toggle("Show processes panel")!.click());
     expect(document.querySelectorAll("#panel-processes li")).toHaveLength(1);
     expect(renders.rows).toBeGreaterThan(0);
@@ -109,7 +110,7 @@ it.each([false, true])("does not render App or rows for identical process polls 
   await act(async () => await vi.advanceTimersByTimeAsync(pace(phone)));
   expect(renders.app).toBeGreaterThan(afterChange.app);
   if (phone) {
-    expect(app.toggle("Show processes panel")).not.toBeNull();
+    expect(app.toggle(messageText("en", "titleBar.processes.show"))).not.toBeNull();
     // The App uses the latest empty list to skip Processes when cycling the floating panels.
     for (let swipe = 0; swipe < 2; swipe++) {
       for (const [type, x] of [["touchstart", 200], ["touchmove", 140], ["touchmove", 80], ["touchend", 80]] as const) {

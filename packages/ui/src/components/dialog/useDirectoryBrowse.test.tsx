@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../../i18n/catalog";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -114,7 +115,7 @@ it("reports a system picker failure through the shared error route and releases 
   await act(async () => host.querySelector("button")!.click());
   await act(async () => result.reject(new Error("Picker failed")));
   expect(report).toHaveBeenCalledOnce();
-  expect(report.mock.calls[0]![0].title).toBe("Could not open the directory");
+  expect(report.mock.calls[0]![0].title).toBe(format("en", "directoryPicker.navigationFailedTitle"));
   expect(host.querySelector("output")?.textContent).toBe("false");
 });
 

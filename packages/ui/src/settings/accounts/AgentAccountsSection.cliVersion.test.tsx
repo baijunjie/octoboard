@@ -5,6 +5,7 @@ import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { framesAsTimers, settleFrames, trackMountRefocus } from "../../components/dialog/dialogTestSupport";
 import { FIRST_WRITE_DELAY_MS } from "../../components/announce/StatusAnnouncer";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
@@ -42,14 +43,14 @@ async function mountWith(status?: AgentCliStatus) {
 
 it("says it is still checking while no status has arrived", async () => {
   const { text, update } = await mountWith();
-  expect(text()).toContain("Checking the version…");
+  expect(text()).toContain(messageText("en", "settings.accounts.cli.checking"));
   expect(update()).toBeUndefined();
 });
 
 it("offers Update, with the latest version, when a newer one is out", async () => {
   const { text, update } = await mountWith(statusOf());
   expect(text()).toContain(`Version ${isolate("2.1.319")} is installed. Version ${isolate("2.1.320")} is available.`);
-  expect(text()).toContain("Installed with npm.");
+  expect(text()).toContain(messageText("en", "settings.accounts.cli.method.npm"));
   expect(update()).toBeDefined();
 });
 
@@ -70,7 +71,7 @@ it("gives an install the daemon cannot tell no Update and says on the row, not i
   const { text, update } = await mountWith(statusOf({ install_method: "unknown", latest_version: null }));
   expect(text()).toContain(`Version ${isolate("2.1.319")} is installed.`);
   expect(update()).toBeUndefined();
-  expect(text()).toContain("cannot tell how this was installed. Update it the way you installed it.");
+  expect(text()).toContain(messageText("en", "settings.accounts.cli.method.unknown"));
   expect(text()).not.toContain("Installed with");
 });
 
@@ -85,7 +86,7 @@ it("offers Update, as a secondary button, for an install whose method is known w
 });
 
 it("says the version is unknown when the daemon could not read it", async () => {
-  expect((await mountWith(statusOf({ installed_version: null }))).text()).toContain("The installed version could not be read.");
+  expect((await mountWith(statusOf({ installed_version: null }))).text()).toContain(messageText("en", "settings.accounts.cli.unreadable"));
 });
 
 it("asks for the update, and stays pending while the status says it runs, which a reopened section shows too", async () => {
@@ -207,7 +208,7 @@ describe("what is spoken", () => {
     expect(await spoken(first.row()!)).toBe("Updated to version 2.1.320.");
     const second = await mountWith(statusOf({ update: updateOf({}) }));
     second.put(statusOf({ installed_version: null, update: updateOf({ state: "succeeded", finished_at: 20 }) }));
-    expect(await spoken(second.row()!)).toBe("The update finished.");
+    expect(await spoken(second.row()!)).toBe(messageText("en", "settings.accounts.cli.updatedNoVersion"));
   });
 
   it("is the reason for a failure seen from another window, but not for one asked for here, which the alert speaks", async () => {

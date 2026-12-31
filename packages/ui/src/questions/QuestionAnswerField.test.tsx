@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it } from "vitest";
 
@@ -60,7 +61,7 @@ it("describes the editor by its error and marks it invalid while the form says t
   const { container, field } = setUp({ issues: new Map([["color_answer", { kind: "required" }]]) });
   expect(field().getAttribute("aria-invalid")).toBe("true");
   const error = container.querySelector(`[id="${field().getAttribute("aria-describedby")}"]`)!;
-  expect(error.textContent).toBe("Enter a value.");
+  expect(error.textContent).toBe(messageText("en", "report.invalid.required"));
 });
 
 it("reports the user's edits as the field's value", () => {
@@ -121,10 +122,10 @@ it("puts focus in the editor when the visible label is pressed, unless the form 
 
 it("hints that a note or files can be added where the agent gave no placeholder, by what the field is, and gives a question's own text area only its own", () => {
   setUp();
-  expect(document.body.textContent).toContain("Write your answer or attach files");
+  expect(document.body.textContent).toContain(messageText("en", "questions.answerPlaceholder"));
   const note = { ...ANSWER, name: "color_note", label: "Add a note (optional)", required: false };
   setUp({ answerNames: new Set() }, note);
-  expect(document.body.textContent).toContain("Add a note or attach files");
+  expect(document.body.textContent).toContain(messageText("en", "questions.notePlaceholder"));
   setUp({}, { ...ANSWER, placeholder: "Say it" });
   expect(document.body.textContent).toContain("Say it");
   const notes = { type: "textarea" as const, name: "notes", label: "Release notes" };

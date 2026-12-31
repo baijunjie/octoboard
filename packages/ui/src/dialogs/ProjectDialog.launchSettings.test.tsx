@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it } from "vitest";
 
@@ -354,12 +355,11 @@ it("keeps what the detection leaves to the user described, and the mechanism in 
   await chooseSource("A parent directory");
   const picker = pickerNamed("Default agent");
   const described = picker.getAttribute("aria-describedby")?.split(" ").map((id) => document.getElementById(id));
-  const hint = described?.find((el) => el?.textContent?.includes("applies to every repository"));
-  expect(hint?.textContent).toBe("An agent chosen here applies to every repository.");
+  const hint = described?.find((el) => el?.textContent === format("en", "dialog.project.agentDetectHint"));
+  expect(hint).toBeDefined();
   expect(detectionHelp()).not.toBeNull();
   await click(detectionHelp() ?? undefined);
   const popover = document.querySelector('[role="dialog"][aria-label="About detecting the agent"]');
-  expect(popover?.textContent).toContain("looks for");
   expect(Array.from(popover!.querySelectorAll("code")).map((el) => el.textContent)).toEqual([
     ...new Set(TEST_PROVIDERS.flatMap(({ detection_markers }) => detection_markers)),
   ]);
@@ -378,7 +378,7 @@ it("describes the joined agent and account group by what the parent-directory ch
   await click(buttons().find((b) => b.textContent?.includes("Detect from files")));
   await choose("Claude Code");
   const described = group("Default agent").getAttribute("aria-describedby");
-  expect(document.getElementById(described ?? "")?.textContent).toBe("An agent chosen here applies to every repository.");
+  expect(document.getElementById(described ?? "")?.textContent).toBe(format("en", "dialog.project.agentDetectHint"));
   expect(detectionHelp()).not.toBeNull();
 });
 
@@ -434,14 +434,14 @@ it.each([0, FIRST_WRITE_DELAY_MS])("offers the stored model alone and the reason
   // The reason is a mark inside the Model field, not text under it, and nothing describes the field by it.
   expect(document.body.querySelector(partSelector.alert)).toBeNull();
   const mark = pickerNamed("Model").closest(partSelector.select)!.querySelector<HTMLElement>("button[data-status-mark]")!;
-  expect(mark.getAttribute("aria-label")).toBe("Could not load the models");
+  expect(mark.getAttribute("aria-label")).toBe(format("en", "dialog.agentSettings.modelsFailedMark"));
   expect(pickerNamed("Model").getAttribute("aria-describedby")).toBeNull();
   await settle(FIRST_WRITE_DELAY_MS);
   // The form's other regions (the announcement of fields changed elsewhere) stay empty.
   const status = [...document.body.querySelectorAll('[role="status"]')].map((region) => region.textContent).find(Boolean);
   press(mark);
   const sentence = document.querySelector("[data-status-mark-popover] p")!;
-  expect(sentence.textContent).toBe("claude took too long to list its models.");
+  expect(sentence.textContent).toBe(format("en", "daemon.models_timed_out", { agent: "claude" }));
   // The agent, a product name, is plain text isolated as an element, with no chip.
   expect(sentence.querySelector("[data-inline-reference]")).toBeNull();
   const agent = sentence.querySelector("bdi")!;

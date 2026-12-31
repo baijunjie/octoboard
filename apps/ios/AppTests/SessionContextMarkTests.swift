@@ -19,13 +19,12 @@ import UIKit
   }
 
   @Test func theDetailsHoldCompactNumbersAndTheNameExactOnes() throws {
-    let wording = SessionContextWording(
-      try usage(190_123, window: 475_000, percent: 40), Localizer(language: "en"))
-    #expect(wording.title == "Context window")
+    let l = Localizer(language: "en")
+    let wording = SessionContextWording(try usage(190_123, window: 475_000, percent: 40), l)
     #expect(plain(wording.amount) == "190.1K / 475K")
-    #expect(wording.used == "40% used")
-    #expect(wording.left == "284.9K left")
-    #expect(plain(wording.details) == "Context 190,123 tokens, Limit: 475,000, 40% used, 284,877 left")
+    #expect(wording.used == l.shared("session.context.used", "40%"))
+    #expect(wording.left == l.shared("session.context.left", "284.9K"))
+    for value in ["190,123", "475,000", "40%", "284,877"] { #expect(wording.details.contains(value)) }
   }
 
   @Test func withoutAWindowOnlyTheSizeIsSaid() throws {
@@ -33,16 +32,15 @@ import UIKit
     #expect(wording.amount == "57.3K")
     #expect(wording.used == nil)
     #expect(wording.left == nil)
-    #expect(plain(wording.details) == "Context 57,300 tokens")
+    #expect(wording.details.contains("57,300"))
   }
 
   @Test func theNumbersTakeTheLanguagesCompactForm() throws {
-    let wording = SessionContextWording(
-      try usage(248_000, window: 1_000_000, percent: 25), Localizer(language: "zh-CN"))
-    #expect(wording.title == "上下文窗口")
+    let l = Localizer(language: "zh-CN")
+    let wording = SessionContextWording(try usage(248_000, window: 1_000_000, percent: 25), l)
     #expect(plain(wording.amount) == "24.8万 / 100万")
-    #expect(wording.used == "已用 25%")
-    #expect(wording.left == "剩余 75.2万")
+    #expect(wording.used == l.shared("session.context.used", "25%"))
+    #expect(wording.left == l.shared("session.context.left", "75.2万"))
   }
 
   @Test func theSizeStaysBeforeTheLimitInARightToLeftLanguage() throws {

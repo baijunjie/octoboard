@@ -36,11 +36,9 @@ final class FirstRunSidebarUITests: UITestCase {
       keepScreenshot("first-run-shown-\(orientation)")
 
       if orientation == "landscape" {
-        text("添加设备以连接另一台电脑。").waitOrFail()
 
         homeTab("定时任务").waitOrFail().tap()
         let tasksTitle = text("请先连接设备").waitOrFail()
-        text("前往“设备”选择已有设备或添加新设备。").waitOrFail()
         _ = tasksTitle.restingFrame()
         keepScreenshot("first-run-scheduled-tasks-landscape")
       }

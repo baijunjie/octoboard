@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import React, { act, useState } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -69,14 +70,14 @@ it("narrows a flat list to the file names that match, each section counting what
 it("says so when no file name matches", () => {
   const { container } = render({ filter: "zzz" });
   expect(rows(container)).toEqual([]);
-  expect(container.textContent).toContain("No matching changes");
+  expect(container.textContent).toContain(messageText("en", "git.filter.noMatch"));
 });
 
 it("announces that nothing matches, and only when something is typed", () => {
   const statusText = (container: HTMLElement) => container.querySelector("[role=status]")?.textContent;
   const typed = render({ filter: "zzz" });
   act(() => void vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
-  expect(statusText(typed.container)).toBe("No matching changes");
+  expect(statusText(typed.container)).toBe(messageText("en", "git.filter.noMatch"));
   const empty = render({ filter: "" }, []);
   act(() => void vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
   expect(statusText(empty.container)).toBe("");
@@ -227,8 +228,8 @@ it("groups from the Committed heading and folds its commits together without cha
   }
   const container = mountRows(<Host />);
   const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
-  expect(button("Group by commit").closest("[role=row]")).toBe(heading(container, "Committed").closest("[role=row]"));
-  expect(button("Collapse all commits")).toBeNull();
+  expect(button(messageText("en", "git.layout.byCommit")).closest("[role=row]")).toBe(heading(container, "Committed").closest("[role=row]"));
+  expect(button(messageText("en", "git.commits.collapseAll"))).toBeNull();
   act(() => button("Group by commit").click());
   await settle();
   const band = heading(container, "Committed");
@@ -237,14 +238,14 @@ it("groups from the Committed heading and folds its commits together without cha
   press(firstCommit, "ArrowUp");
   expect(document.activeElement).toBe(band);
   pressOn("ArrowRight");
-  expect(document.activeElement).toBe(button("Collapse all commits"));
+  expect(document.activeElement).toBe(button(messageText("en", "git.commits.collapseAll")));
   pressOn("ArrowRight");
-  expect(document.activeElement).toBe(button("Show commits together"));
+  expect(document.activeElement).toBe(button(messageText("en", "git.layout.allCommits")));
   pressOn("ArrowLeft");
-  expect(document.activeElement).toBe(button("Collapse all commits"));
+  expect(document.activeElement).toBe(button(messageText("en", "git.commits.collapseAll")));
   pressOn("Enter");
   await settle();
-  expect(document.activeElement).toBe(button("Expand all commits"));
+  expect(document.activeElement).toBe(button(messageText("en", "git.commits.expandAll")));
   for (const hash of ["3333333333", "2222222222"]) expect(container.querySelector(`[data-key="${CSS.escape(commitKey(hash))}"]`)?.getAttribute("aria-expanded")).toBe("false");
 
   act(() => button("Expand all commits").click());
@@ -253,8 +254,8 @@ it("groups from the Committed heading and folds its commits together without cha
   expect(container.querySelector(`[data-key="${CSS.escape(untouched)}"]`)?.getAttribute("aria-expanded")).toBe("false");
   expect(band.getAttribute("aria-expanded")).toBe("true");
   act(() => button("Show commits together").click());
-  expect(button("Expand all commits")).toBeNull();
-  expect(button("Collapse all commits")).toBeNull();
+  expect(button(messageText("en", "git.commits.expandAll"))).toBeNull();
+  expect(button(messageText("en", "git.commits.collapseAll"))).toBeNull();
 });
 
 describe("Collapse all commits and focus", () => {
@@ -336,7 +337,7 @@ describe("Collapse all commits and focus", () => {
     // Focus on the button that folds, outside the rows, is not taken.
     act(() => button("Collapse all commits")!.focus());
     await fold();
-    expect(document.activeElement).toBe(button("Expand all commits"));
+    expect(document.activeElement).toBe(button(messageText("en", "git.commits.expandAll")));
   });
 
   it.each(["tree", "flat"] as const)("has focus on the commit row before the fold removes the focused row, in the %s layout", async (layout) => {

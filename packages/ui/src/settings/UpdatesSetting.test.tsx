@@ -3,6 +3,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { format, messageText } from "../i18n/catalog";
+import { isolate } from "../i18n/isolate";
 import { press } from "../components/alerts/detailsTestSupport";
 import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { accessibleName } from "../components/dialog/dialogTestSupport";
@@ -93,13 +95,13 @@ it("shows a check that did not finish as a warning mark before the button, its p
   expect(mark.compareDocumentPosition(button(container, "Check for updates")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   press(mark);
   const popover = document.querySelector("[data-status-mark-popover]")!;
-  expect(textOf(popover)).toContain("The last check for updates did not finish");
-  expect(textOf(popover)).toContain("It is not known whether a newer version exists.");
-  expect(textOf(popover)).toContain("Press Check for updates to try again.");
+  expect(textOf(popover)).toContain(messageText("en", "settings.updates.checkFailed.title"));
+  expect(textOf(popover)).toContain(messageText("en", "settings.updates.checkFailed.description"));
+  expect(textOf(popover)).toContain(format("en", "settings.updates.checkFailed.remedy", { check: messageText("en", "settings.updates.check") }));
   // No retry button of its own (the buttons react-aria adds for dismissing are unnamed).
   expect([...popover.querySelectorAll("button")].filter((b) => b.textContent !== "")).toHaveLength(0);
   // The row's own sentence does not carry the failure.
-  expect(textOf(versionDescription(container).children[0]!)).toBe("You are using version 0.1.0.");
+  expect(textOf(versionDescription(container).children[0]!)).toBe(format("en", "settings.updates.version.idle", { version: "0.1.0" }));
 });
 
 it("hands focus to the Check for updates button when the mark that holds it goes as a check starts, and leaves other focus alone", async () => {
@@ -145,7 +147,7 @@ it("speaks an automatic check that does not finish, though an earlier check was 
   fail = true;
   await act(async () => store().check("automatic"));
   expect(failedMark(container)).not.toBeNull();
-  expect(await spoken(container)).toBe("The last check for updates did not finish.");
+  expect(await spoken(container)).toBe(messageText("en", "settings.updates.checkFailed.title"));
 });
 
 it("has no update rows without the capability", () => {
@@ -157,17 +159,17 @@ it("checks the chosen channel on request, saying how it ended", async () => {
   const check = vi.fn(async () => undefined);
   const { container } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(check) });
   await act(async () => {});
-  expect(textOf(container)).toContain("You are using version 0.1.0.");
+  expect(textOf(container)).toContain(format("en", "settings.updates.version.idle", { version: "0.1.0" }));
   await act(async () => button(container, "Check for updates")!.click());
   expect(check).toHaveBeenCalledExactlyOnceWith("beta");
-  expect(textOf(container)).toContain("Version 0.1.0 is the latest on this channel.");
+  expect(textOf(container)).toContain(format("en", "settings.updates.version.upToDate", { version: "0.1.0" }));
 });
 
 it("offers the download alongside another check once a newer version is found", async () => {
   const { container } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(async () => FOUND) });
   await act(async () => {});
   await act(async () => button(container, "Check for updates")!.click());
-  expect(textOf(container)).toContain("Version 0.2.0 is available. You are using version 0.1.0.");
+  expect(textOf(container)).toContain(format("en", "settings.updates.version.available", { available: "0.2.0", version: "0.1.0" }));
   expect(button(container, "Update")).toBeDefined();
   expect(button(container, "Check for updates")).toBeDefined();
 });
@@ -180,9 +182,9 @@ it("downloads from Settings, then offers the restart, which asks the window's ex
   await act(async () => button(container, "Check for updates")!.click());
   await act(async () => button(container, "Update")!.click());
   expect(install).toHaveBeenCalledOnce();
-  expect(textOf(container)).toContain("Downloading version 0.2.0…");
+  expect(textOf(container)).toContain(format("en", "settings.updates.version.downloading", { available: "0.2.0" }));
   await act(async () => finish());
-  expect(textOf(container)).toContain("Version 0.2.0 is installed.");
+  expect(textOf(container)).toContain(format("en", "settings.updates.version.installed", { installed: "0.2.0" }));
   const restart = vi.fn();
   store().onRestartRequested(restart);
   await act(async () => button(container, "Restart now")!.click());
@@ -220,7 +222,7 @@ it("speaks the result of a check pressed here", async () => {
   const { container } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(async () => FOUND) });
   expect(await spoken(container)).toBe("");
   await act(async () => button(container, "Check for updates")!.click());
-  expect(await spoken(container)).toContain("Version 0.2.0 is available.");
+  expect(await spoken(container)).toContain(format("en", "settings.updates.version.available", { available: "0.2.0", version: "0.1.0" }));
 });
 
 it("says nothing of an update found before Settings opened, until the user acts on it", async () => {
@@ -233,9 +235,9 @@ it("says nothing of an update found before Settings opened, until the user acts 
   open();
   expect(await spoken(container)).toBe("");
   await act(async () => button(container, "Update")!.click());
-  expect(await spoken(container)).toContain("Downloading version 0.2.0…");
+  expect(await spoken(container)).toContain(format("en", "settings.updates.version.downloading", { available: "0.2.0" }));
   await act(async () => finish());
-  expect(await spoken(container)).toContain("Version 0.2.0 is installed.");
+  expect(await spoken(container)).toContain(format("en", "settings.updates.version.installed", { installed: "0.2.0" }));
 });
 
 it("speaks the result of a check that starts while Settings is open, an automatic one included", async () => {
@@ -244,7 +246,7 @@ it("speaks the result of a check that starts while Settings is open, an automati
   await act(async () => {});
   expect(await spoken(container)).toBe("");
   await act(async () => store().check("automatic"));
-  expect(await spoken(container)).toContain("Version 0.1.0 is the latest on this channel.");
+  expect(await spoken(container)).toContain(format("en", "settings.updates.version.upToDate", { version: "0.1.0" }));
 });
 
 it("keeps the channel the user picks and looks again on the new one", async () => {
@@ -331,7 +333,7 @@ it("keeps the focused check button after finding an update and lets it find a ne
   const newer = { version: "0.3.0" };
   await act(async () => settle(newer));
   expect(checkForUpdate).toHaveBeenCalledTimes(2);
-  expect(textOf(container)).toContain("Version 0.3.0 is available.");
+  expect(textOf(container)).toContain(format("en", "settings.updates.version.available", { available: "0.3.0", version: "0.1.0" }));
   expect(notesLink(container)?.href).toBe(releaseOf(newer.version));
   expect(document.activeElement).toBe(check);
   expect(check.hasAttribute("aria-busy")).toBe(false);
@@ -339,7 +341,7 @@ it("keeps the focused check button after finding an update and lets it find a ne
 
   await act(async () => install.click());
   expect(installUpdate).toHaveBeenCalledOnce();
-  expect(textOf(container)).toContain("Version 0.3.0 is installed.");
+  expect(textOf(container)).toContain(format("en", "settings.updates.version.installed", { installed: "0.3.0" }));
   expect(button(container, "Check for updates")).toBeUndefined();
   expect(document.activeElement).toBe(button(container, "Restart now"));
 });
@@ -357,7 +359,7 @@ it("speaks an install that finishes while Settings is open, though the notice st
   open();
   expect(await spoken(container)).toBe("");
   await act(async () => finish());
-  expect(await spoken(container)).toContain("Version 0.2.0 is installed.");
+  expect(await spoken(container)).toContain(format("en", "settings.updates.version.installed", { installed: "0.2.0" }));
 });
 
 it("speaks the result of a check that was already running when Settings opened", async () => {
@@ -368,7 +370,7 @@ it("speaks the result of a check that was already running when Settings opened",
   act(() => void store().check("automatic"));
   open();
   await act(async () => settle(undefined));
-  expect(await spoken(container)).toContain("Version 0.1.0 is the latest on this channel.");
+  expect(await spoken(container)).toContain(format("en", "settings.updates.version.upToDate", { version: "0.1.0" }));
 });
 
 const notesLink = (container: HTMLElement) =>
@@ -390,7 +392,7 @@ it("links What is new to the GitHub release of the version the row is about, bef
   await act(async () => button(container, "Update")!.click());
   expect(notesLink(container)!.href).toBe(releaseOf("0.2.0"));
   await act(async () => finish());
-  expect(textOf(container)).toContain("Version 0.2.0 is installed.");
+  expect(textOf(container)).toContain(format("en", "settings.updates.version.installed", { installed: "0.2.0" }));
   expect(notesLink(container)!.href).toBe(releaseOf("0.2.0"));
 });
 
@@ -404,7 +406,7 @@ it("leaves What is new out for an installed update whose version is not known, r
   const { container } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(async () => { throw new UpdaterError("installed"); }) });
   await act(async () => {});
   await act(async () => button(container, "Check for updates")!.click());
-  expect(textOf(container)).toContain("An update is installed.");
+  expect(textOf(container)).toContain(messageText("en", "settings.updates.version.installedUnknown"));
   expect(notesLink(container)).toBeUndefined();
 });
 
@@ -429,7 +431,7 @@ it("leaves focus to the dialog when the whole row goes while What is new holds i
 
 it.each([
   ["installer", WINDOWS_HOST, "Version 0.2.0 is downloaded. It is installed when the app quits or restarts.", "An update is downloaded. It is installed when the app quits or restarts."],
-  ["in-place", MAC_HOST, "Version 0.2.0 is installed. It takes effect after the app restarts.", "An update is installed. It takes effect after the app restarts."],
+  ["in-place", MAC_HOST, format("en", "settings.updates.version.installed", { installed: "0.2.0" }), "An update is installed. It takes effect after the app restarts."],
 ])("words a finished download as the %s updater leaves it, with and without a known version", async (_updater, host, known, unknown) => {
   const found = mount({ kind: "tauri", host, updater: updaterOf(async () => FOUND) });
   await act(async () => {});
@@ -447,11 +449,11 @@ it("keeps a second line under the Version row's sentence before any check has en
   const { container } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(async () => undefined) });
   await act(async () => {});
   expect(versionDescription(container).children).toHaveLength(2);
-  expect(textOf(versionDescription(container).children[0]!)).toBe("You are using version 0.1.0.");
+  expect(textOf(versionDescription(container).children[0]!)).toBe(format("en", "settings.updates.version.idle", { version: "0.1.0" }));
   expect(textOf(secondLine(container)!)).toBe("");
   await act(async () => button(container, "Check for updates")!.click());
   expect(versionDescription(container).children).toHaveLength(2);
-  expect(textOf(secondLine(container)!)).toBe("Last checked just now");
+  expect(textOf(secondLine(container)!)).toBe(messageText("en", "settings.updates.lastCheckNow"));
 });
 
 it("keeps the time of the last check on the second line while the next check runs", async () => {
@@ -461,13 +463,13 @@ it("keeps the time of the last check on the second line while the next check run
   const { container, store } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(check) });
   await act(async () => {});
   await act(async () => store().check("automatic"));
-  expect(textOf(secondLine(container)!)).toBe("Last checked just now");
+  expect(textOf(secondLine(container)!)).toBe(messageText("en", "settings.updates.lastCheckNow"));
   act(() => void store().check("automatic"));
   expect(store().getState().phase).toBe("checking");
   expect(versionDescription(container).children).toHaveLength(2);
-  expect(textOf(secondLine(container)!)).toBe("Last checked just now");
+  expect(textOf(secondLine(container)!)).toBe(messageText("en", "settings.updates.lastCheckNow"));
   await act(async () => settle(undefined));
-  expect(textOf(secondLine(container)!)).toBe("Last checked just now");
+  expect(textOf(secondLine(container)!)).toBe(messageText("en", "settings.updates.lastCheckNow"));
 });
 
 it("keeps the time of the last check on the second line after a check that did not finish, beside the warning mark", async () => {
@@ -477,7 +479,7 @@ it("keeps the time of the last check on the second line after a check that did n
   await act(async () => button(container, "Check for updates")!.click());
   expect(failedMark(container)).not.toBeNull();
   expect(versionDescription(container).children).toHaveLength(2);
-  expect(textOf(secondLine(container)!)).toBe("Last checked just now");
+  expect(textOf(secondLine(container)!)).toBe(messageText("en", "settings.updates.lastCheckNow"));
 });
 
 it("shows a download's progress bar in place of the last check's line, named by the row's sentence, with its percentage", async () => {
@@ -487,19 +489,19 @@ it("shows a download's progress bar in place of the last check's line, named by 
   const { container } = mount({ kind: "tauri", host: BROWSER_HOST, updater: updaterOf(async () => FOUND, install) });
   await act(async () => {});
   await act(async () => button(container, "Check for updates")!.click());
-  expect(textOf(secondLine(container)!)).toBe("Last checked just now");
+  expect(textOf(secondLine(container)!)).toBe(messageText("en", "settings.updates.lastCheckNow"));
   await act(async () => button(container, "Update")!.click());
   act(() => progress({ downloaded: 25, total: 100 }));
   const bar = progressBar(container)!;
   expect(bar).not.toBeNull();
-  expect(accessibleName(bar)).toBe("Downloading version \u{2068}0.2.0\u{2069}…");
+  expect(accessibleName(bar)).toBe(format("en", "settings.updates.version.downloading", { available: isolate("0.2.0") }));
   // The sentence stays the description's first line, as in every phase, and the bar is its second.
-  expect(textOf(versionDescription(container).children[0]!)).toBe("Downloading version 0.2.0…");
+  expect(textOf(versionDescription(container).children[0]!)).toBe(format("en", "settings.updates.version.downloading", { available: "0.2.0" }));
   expect(versionDescription(container).children[1]!.contains(bar)).toBe(true);
   expect(bar.getAttribute("aria-valuenow")).toBe("25");
   expect(bar.getAttribute("aria-valuetext")).toBe("25%");
   expect(textOf(versionDescription(container))).toContain("25%");
-  expect(textOf(versionDescription(container))).not.toContain("Last checked");
+  expect(textOf(versionDescription(container))).not.toContain(messageText("en", "settings.updates.lastCheckNow"));
   act(() => progress({ downloaded: 150, total: 100 }));
   expect(progressBar(container)!.getAttribute("aria-valuetext")).toBe("100%");
 });
@@ -512,10 +514,10 @@ it("shows an indeterminate progress bar without a percentage while the download'
   await act(async () => button(container, "Update")!.click());
   const bar = progressBar(container)!;
   expect(bar).not.toBeNull();
-  expect(accessibleName(bar)).toBe("Downloading version \u{2068}0.2.0\u{2069}…");
+  expect(accessibleName(bar)).toBe(format("en", "settings.updates.version.downloading", { available: isolate("0.2.0") }));
   expect(bar.hasAttribute("aria-valuenow")).toBe(false);
   expect(textOf(versionDescription(container))).not.toContain("%");
-  expect(textOf(versionDescription(container))).not.toContain("Last checked");
+  expect(textOf(versionDescription(container))).not.toContain(messageText("en", "settings.updates.lastCheckNow"));
 });
 
 it("takes the progress bar away when the download ends, and puts the last check's line back", async () => {
@@ -528,8 +530,8 @@ it("takes the progress bar away when the download ends, and puts the last check'
   expect(progressBar(container)).not.toBeNull();
   await act(async () => finish());
   expect(progressBar(container)).toBeNull();
-  expect(textOf(versionDescription(container).children[0]!)).toBe("Version 0.2.0 is installed. It takes effect after the app restarts.");
-  expect(textOf(secondLine(container)!)).toBe("Last checked just now");
+  expect(textOf(versionDescription(container).children[0]!)).toBe(format("en", "settings.updates.version.installed", { installed: "0.2.0" }));
+  expect(textOf(secondLine(container)!)).toBe(messageText("en", "settings.updates.lastCheckNow"));
 });
 
 it("shows no progress bar outside a download", async () => {

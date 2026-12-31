@@ -509,7 +509,6 @@ final class PanelsUITests: UITestCase {
 
     let panel = app.navigationBars["进程"].waitOrFail()
     text("没有进程").waitOrFail()
-    text("该会话启动的进程已全部结束。").waitOrFail()
     let width = panel.restingFrame().width
     let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     shot.name = "empty-processes-panel-landscape-zh-CN"

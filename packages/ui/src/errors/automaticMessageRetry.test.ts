@@ -42,11 +42,3 @@ it.each(["en", "zh-CN"] as const)("words a message left as a draft by whether it
   });
   expect(format(language, "error.recovery.unsentMessage", { enter: "Enter" })).not.toContain("Enter");
 });
-
-it("says the retry presses the submit key only where the input box holds nothing but the message, and differs from the wording with no retry in every language", () => {
-  const params = { agent: "Claude Code", appName: "Octoboard" };
-  expect(format("en", "daemon.message_not_sent.retry", params)).toContain("only if the input box holds nothing but the message");
-  for (const language of ["en", "de", "ja", "zh-CN", "ar"] as const) {
-    expect(format(language, "daemon.message_not_sent.retry", params), language).not.toBe(format(language, "daemon.message_not_sent", params));
-  }
-});

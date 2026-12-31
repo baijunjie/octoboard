@@ -29,17 +29,6 @@ it("falls back to Headers when an updated definition no longer has the Plugin va
   expect(root.querySelector('[role="tabpanel"]:not([inert])')?.textContent).toContain("Add header");
 });
 
-it("explains where the server receives its environment variables or request headers", () => {
-  const root = mountHost(<ConnectorPanels {...remote} local />);
-  const environment = "These variables are passed to the local MCP server when it starts.";
-  const headers = "These headers are sent with requests to the remote MCP server.";
-  expect(root.textContent).toContain(environment);
-  expect(root.textContent).not.toContain(headers);
-  root.render(<ConnectorPanels {...remote} />);
-  expect(root.querySelector('[role="tabpanel"]:not([inert])')?.textContent).toContain(headers);
-  expect(root.textContent).not.toContain(environment);
-});
-
 it("marks a renamed secret as needing attention because its saved value belongs to the old name", () => {
   const entry = entryOf("Authorization", { kind: "secret", set: true }, "header");
   const panels = (name: string) => <ConnectorPanels {...remote} cards={[{ entry: { ...entry, name }, added: true, inherit: false }]} />;

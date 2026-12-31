@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -103,7 +104,7 @@ it("names the credit, its expiry and what using it does, and uses it on confirma
   expect(text).toContain("Full reset (Weekly + 5 hr)");
   expect(text).toContain("You've been granted one free rate limit reset.");
   expect(text).toContain("Expires in 6d 3h");
-  expect(text).toContain("resets the account's eligible usage windows now");
+  expect(text).toContain(format("en", "quota.resetCredits.confirm.effect"));
   expect(text).not.toContain("cannot be undone");
   expect(request).not.toHaveBeenCalled();
 
@@ -115,8 +116,8 @@ it("names the credit, its expiry and what using it does, and uses it on confirma
   expect(onClose).not.toHaveBeenCalled();
   expect(dialogText()).toContain("Usage reset");
   expect(dialogText()).toContain("Usage of");
-  expect(dialogText()).toContain("Updating usage…");
-  expect(dialogText()).not.toContain("resets the account's eligible usage windows");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.updating"));
+  expect(dialogText()).not.toContain(format("en", "quota.resetCredits.confirm.effect"));
   expect(footerButtons()).toEqual(["Done"]);
   press(submit());
   expect(onClose).toHaveBeenCalledOnce();
@@ -134,13 +135,13 @@ it("keeps the meters as they were until the reading after the use arrives, then 
   // A broadcast that is not a newer reading changes nothing.
   act(() => store.setState({ accountQuotas: [{ ...quotaOf({ available_count: 1, credits: [credit()] }) }] }));
   expect(meterValues()).toEqual(["60"]);
-  expect(dialogText()).toContain("Updating usage…");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.updating"));
 
   const after = { ...quotaOf(undefined), fetched_at: NOW + 1000, windows: [{ kind: "session" as const, label: null, used_percent: 0, resets_at: NOW + DAY, window_minutes: 300 }] };
   act(() => store.setState({ accountQuotas: [after] }));
   expect(meterValues()).toEqual(["100"]);
-  expect(dialogText()).toContain("Usage updated.");
-  expect(dialogText()).not.toContain("Updating usage…");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.updated"));
+  expect(dialogText()).not.toContain(format("en", "quota.resetCredits.updating"));
 });
 
 /** What the dialog's status region says once its delay has passed; the visible status line is hidden from screen readers. */
@@ -158,11 +159,11 @@ it("says the use worked, then the new values once the reading arrives, and hides
   expect(spoken()).toBe("");
   press(submit());
   await flushPromises();
-  expect(spoken()).toBe("Usage of ⁨Codex Work⁩ has been reset.");
+  expect(spoken()).toBe(format("en", "quota.resetCredits.done", { account: "⁨Codex Work⁩" }));
   const hidden = Array.from(document.body.querySelectorAll("[role=alertdialog] [aria-hidden=true]"), (node) => node.textContent);
-  expect(hidden).toContain("Updating usage…");
+  expect(hidden).toContain(format("en", "quota.resetCredits.updating"));
   act(() => store.setState({ accountQuotas: [readingAt(NOW + 1000)] }));
-  expect(spoken()).toContain("Usage updated. ");
+  expect(spoken()).toContain(format("en", "quota.resetCredits.updated"));
   expect(spoken()).toContain("5h 100% remaining");
 });
 
@@ -172,7 +173,7 @@ it("says none is left when a reading takes the last credit away while asking", (
   mount(daemon, <UseResetCreditDialog agent="codex" account={null} accountName="Codex Work" onClose={() => {}} />);
   expect(spoken()).toBe("");
   act(() => store.setState({ accountQuotas: [readingAt(NOW + 1000, 40)] }));
-  expect(spoken()).toBe("⁨Codex Work⁩ has no usage limit resets available.");
+  expect(spoken()).toBe(format("en", "quota.resetCredits.confirm.none", { account: "⁨Codex Work⁩" }));
   expect(submit().disabled).toBe(true);
 });
 
@@ -185,14 +186,14 @@ it("keeps asking from the reading at the press while the request runs, though a 
   await flushPromises();
   // The daemon takes the used credit out of the held reading before it replies.
   act(() => store.setState({ accountQuotas: [quotaOf(undefined)] }));
-  expect(dialogText()).toContain("One usage limit reset will be used on");
-  expect(dialogText()).not.toContain("has no usage limit resets available.");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.confirm.subject", { account: "Codex Work" }));
+  expect(dialogText()).not.toContain(format("en", "quota.resetCredits.confirm.none", { account: "Codex Work" }));
   expect(submit().textContent).toBe("Use reset");
   expect(submit().getAttribute("aria-busy")).toBe("true");
   expect(spoken()).toBe("");
   settle({ type: "reset_credit_used", id: null, outcome: "reset" } as Event);
   await flushPromises();
-  expect(spoken()).toBe("Usage of ⁨Codex Work⁩ has been reset.");
+  expect(spoken()).toBe(format("en", "quota.resetCredits.done", { account: "⁨Codex Work⁩" }));
 });
 
 it("goes back to the live reading when the request fails", async () => {
@@ -201,7 +202,7 @@ it("goes back to the live reading when the request fails", async () => {
   press(submit());
   await flushPromises();
   act(() => store.setState({ accountQuotas: [quotaOf(undefined)] }));
-  expect(dialogText()).toContain("has no usage limit resets available.");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.confirm.none", { account: "Codex Work" }));
   expect(submit().disabled).toBe(true);
 });
 
@@ -212,7 +213,9 @@ it("begins every write after the use with that the reset worked, with the usage 
   press(submit());
   await flushPromises();
   act(() => store.setState({ accountQuotas: [readingAt(NOW + 1000)] }));
-  expect(spoken()).toMatch(/^Usage of ⁨Codex Work⁩ has been reset\. Usage updated\. 5h 100% remaining/);
+  expect(spoken()).toContain(format("en", "quota.resetCredits.done", { account: "⁨Codex Work⁩" }));
+  expect(spoken()).toContain(format("en", "quota.resetCredits.updated"));
+  expect(spoken()).toContain(format("en", "quota.remaining", { window: "5h", percent: 100 }));
 });
 
 it("begins the write for a reading that failed with that the reset worked", async () => {
@@ -222,7 +225,8 @@ it("begins the write for a reading that failed with that the reset worked", asyn
   press(submit());
   await flushPromises();
   act(() => store.setState({ accountQuotas: [{ ...quotaOf(undefined), unavailable: { code: "quota_timed_out", params: { agent: "Codex" }, message: "late" } }] }));
-  expect(spoken()).toBe("Usage of ⁨Codex Work⁩ has been reset. Usage could not be updated yet.");
+  expect(spoken()).toContain(format("en", "quota.resetCredits.done", { account: "⁨Codex Work⁩" }));
+  expect(spoken()).toContain(format("en", "quota.resetCredits.updateFailed"));
 });
 
 it("takes the baseline for the reading after the use from the store when the reply comes, not from the last render", async () => {
@@ -235,9 +239,9 @@ it("takes the baseline for the reading after the use from the store when the rep
   store.setState({ accountQuotas: [readingAt(NOW + 500, 40)] });
   settle({ type: "reset_credit_used", id: null, outcome: "reset" } as Event);
   await flushPromises();
-  expect(dialogText()).toContain("Updating usage…");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.updating"));
   act(() => store.setState({ accountQuotas: [readingAt(NOW + 1000)] }));
-  expect(dialogText()).toContain("Usage updated.");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.updated"));
 });
 
 it("stays updated when the wait for the reading would have run out after it arrived", async () => {
@@ -247,10 +251,10 @@ it("stays updated when the wait for the reading would have run out after it arri
   press(submit());
   await flushPromises();
   act(() => store.setState({ accountQuotas: [readingAt(NOW + 1000)] }));
-  expect(dialogText()).toContain("Usage updated.");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.updated"));
   act(() => void vi.advanceTimersByTime(READING_WAIT_MS));
-  expect(dialogText()).toContain("Usage updated.");
-  expect(dialogText()).not.toContain("could not be updated");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.updated"));
+  expect(dialogText()).not.toContain(format("en", "quota.resetCredits.updateFailed"));
   expect(meterValues()).toEqual(["100"]);
 });
 
@@ -264,10 +268,10 @@ it("does not take a reading that landed while the use was running for the one af
   act(() => store.setState({ accountQuotas: [readingAt(NOW + 500, 40)] }));
   settle({ type: "reset_credit_used", id: null, outcome: "reset" } as Event);
   await flushPromises();
-  expect(dialogText()).toContain("Updating usage…");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.updating"));
   expect(meterValues()).toEqual(["60"]);
   act(() => store.setState({ accountQuotas: [readingAt(NOW + 1000)] }));
-  expect(dialogText()).toContain("Usage updated.");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.updated"));
   expect(meterValues()).toEqual(["100"]);
 });
 
@@ -278,7 +282,7 @@ it("keeps the old values, marked out of date, when the reading after the use fai
   await flushPromises();
   act(() => store.setState({ accountQuotas: [{ ...quotaOf(undefined), unavailable: { code: "quota_timed_out", params: { agent: "Codex" }, message: "late" } }] }));
   expect(meterValues()).toEqual(["60"]);
-  expect(dialogText()).toContain("Usage could not be updated yet.");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.updateFailed"));
 });
 
 it("stops waiting for the reading after a minute and leaves the meters as last read", async () => {
@@ -287,9 +291,9 @@ it("stops waiting for the reading after a minute and leaves the meters as last r
   mount(daemon, <UseResetCreditDialog agent="codex" account={null} accountName="Codex Work" onClose={() => {}} />);
   press(submit());
   await flushPromises();
-  expect(dialogText()).toContain("Updating usage…");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.updating"));
   act(() => void vi.advanceTimersByTime(READING_WAIT_MS));
-  expect(dialogText()).toContain("Usage could not be updated yet.");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.updateFailed"));
   expect(meterValues()).toEqual(["60"]);
 });
 
@@ -314,8 +318,8 @@ it("holds the confirm button while the request runs, so a second press sends not
 });
 
 it.each([
-  ["nothing_to_reset", "does not need a reset right now."],
-  ["no_credit", "has no usage limit resets available."],
+  ["nothing_to_reset", format("en", "quota.resetCredits.nothingToReset", { account: "⁨Codex Work⁩" })],
+  ["no_credit", format("en", "quota.resetCredits.noCredit", { account: "⁨Codex Work⁩" })],
 ] as const)("tells the outcome %s in a notice and closes", async (outcome, words) => {
   const { daemon, showNotice } = fakeDaemon(quotaOf({ available_count: 1, credits: [credit()] }), used(outcome));
   const onClose = vi.fn();
@@ -351,7 +355,7 @@ it("stays open when the request fails, for another try", async () => {
 it("names only the account when Codex gave no details, and holds confirm when none is left", () => {
   const { daemon } = fakeDaemon(quotaOf({ available_count: 2, credits: null }), used("reset"));
   mount(daemon, <UseResetCreditDialog agent="codex" account={null} accountName="Codex Work" onClose={() => {}} />);
-  expect(dialogText()).toContain("One usage limit reset will be used on");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.confirm.subject", { account: "Codex Work" }));
   expect(dialogText()).not.toContain("expires");
   expect(submit().disabled).toBe(false);
 });
@@ -359,6 +363,6 @@ it("names only the account when Codex gave no details, and holds confirm when no
 it("holds confirm and says none is left once the reading shows no reset", () => {
   const { daemon } = fakeDaemon(quotaOf(undefined), used("reset"));
   mount(daemon, <UseResetCreditDialog agent="codex" account={null} accountName="Codex Work" onClose={() => {}} />);
-  expect(dialogText()).toContain("has no usage limit resets available.");
+  expect(dialogText()).toContain(format("en", "quota.resetCredits.confirm.none", { account: "Codex Work" }));
   expect(submit().disabled).toBe(true);
 });

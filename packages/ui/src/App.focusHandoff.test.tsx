@@ -3,6 +3,7 @@
 // for that runs after each of their own renders (`useFocusHandoff`): the terminal pane (with its history's owner
 // line), the update notice and the connection banner. Each case drives the removal by what removes the control in
 // the app, so the handoff is shown to run, not only to land in the right place once it does.
+import { messageText } from "./i18n/catalog";
 import { defaultDaemonReply } from "./test/testDaemon";
 import { act } from "react";
 import { fakeTimers } from "./test/clock";
@@ -160,16 +161,16 @@ it("says a window that retries until it connects is not getting an answer, with 
   stubWindow();
   const daemon = { ...fakeDaemon({ connectionState: "reconnecting" }), retriesUntilConnected: true };
   mountApp(daemon);
-  expect(document.body.textContent).toContain("The daemon is not answering.");
-  expect(document.body.textContent).not.toContain("Connecting to the daemon");
+  expect(document.body.textContent).toContain(messageText("en", "app.daemonNotAnswering"));
+  expect(document.body.textContent).not.toContain(messageText("en", "app.connecting"));
   expect(bannerTryAgain()).toBeDefined();
 });
 
 it("says a window that does not retry until it connects is connecting while it reconnects, without Try again", async () => {
   stubWindow();
   mountApp(fakeDaemon({ connectionState: "reconnecting" }));
-  expect(document.body.textContent).toContain("Connecting to the daemon");
-  expect(document.body.textContent).not.toContain("The daemon is not answering.");
+  expect(document.body.textContent).toContain(messageText("en", "app.connecting"));
+  expect(document.body.textContent).not.toContain(messageText("en", "app.daemonNotAnswering"));
   expect(bannerTryAgain()).toBeUndefined();
 });
 
@@ -228,7 +229,7 @@ it.each([
   expect(document.querySelector("[data-region=terminal] [role=region][tabindex]")).toBeNull();
   // The empty state's creation action, where focus meant for the terminal goes with no session on screen.
   expect(regionOfFocus()).toBe("terminal");
-  expect(document.activeElement?.textContent).toBe("New hub session");
+  expect(document.activeElement?.textContent).toBe(messageText("en", "sidebar.hubSessions.new"));
   expect(document.activeElement).not.toBe(document.body);
   expect(document.activeElement?.hasAttribute("data-focus-visible")).toBe(ringed);
   expect(getInteractionModality()).toBe(modality);
@@ -248,7 +249,7 @@ it.each([
   expect(document.querySelector("[data-region=terminal] [role=region][tabindex]")).toBeNull();
   // The same place as from a live terminal: the empty state's action, which is offered here.
   expect(regionOfFocus()).toBe("terminal");
-  expect(document.activeElement?.textContent).toBe("New hub session");
+  expect(document.activeElement?.textContent).toBe(messageText("en", "sidebar.hubSessions.new"));
   expect(document.activeElement?.hasAttribute("data-focus-visible")).toBe(ringed);
   expect(getInteractionModality()).toBe(modality);
 });
@@ -273,7 +274,7 @@ it.each([
   await act(async () => {});
   expect(railWorkspace(other.name)?.getAttribute("aria-current")).toBe("true");
   expect(regionOfFocus()).toBe("terminal");
-  expect(document.activeElement?.textContent).toBe("New hub session");
+  expect(document.activeElement?.textContent).toBe(messageText("en", "sidebar.hubSessions.new"));
   expect(document.activeElement?.hasAttribute("data-focus-visible")).toBe(ringed);
   expect(getInteractionModality()).toBe(modality);
 });
@@ -292,7 +293,7 @@ it.each([
   await deliver(daemon, { type: "session_deleted", session: live.id });
   expect(agentInput()?.closest("[inert]")).not.toBeNull();
   expect(regionOfFocus()).toBe("terminal");
-  expect(document.activeElement?.textContent).toBe("New hub session");
+  expect(document.activeElement?.textContent).toBe(messageText("en", "sidebar.hubSessions.new"));
   expect(document.activeElement?.hasAttribute("data-focus-visible")).toBe(ringed);
   expect(getInteractionModality()).toBe(modality);
 });

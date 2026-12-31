@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { setInteractionModality } from "react-aria";
@@ -104,7 +105,7 @@ it("shows user messages and agent replies while omitting Octoboard messages", as
   expect(container.textContent).not.toContain("Ship it");
   expect(container.querySelector("[role=switch]")).toBeNull();
   expect(container.querySelector("h2")?.textContent).toBe("Session history");
-  expect(container.querySelector("[role=region]")?.getAttribute("aria-label")).toBe("Messages of this session");
+  expect(container.querySelector("[role=region]")?.getAttribute("aria-label")).toBe(messageText("en", "history.messages"));
 });
 
 it("shows a message of a speaker this build does not know, its text intact, with no speaker label and not as the user's", async () => {
@@ -152,22 +153,22 @@ it("renders agent replies as Markdown without a toggle", async () => {
 
 it("says nothing was said in a session with no messages", async () => {
   const container = await mount({ type: "session_history", id: null, session: "s-1", messages: [] });
-  expect(container.textContent).toContain("No messages in this session");
+  expect(container.textContent).toContain(messageText("en", "history.empty"));
   expect(container.querySelector("article")).toBeNull();
 });
 
 it("points at reopening when the record is unavailable", async () => {
   const container = await mount({ type: "session_history", id: null, session: "s-1", messages: [], unavailable: true });
-  expect(container.textContent).toContain("History unavailable");
+  expect(container.textContent).toContain(messageText("en", "history.unavailable"));
   // The record's state, not a failed load, so it is a neutral empty panel rather than a failure or an
   // Alert: the heading says what is missing, the line why, and the remedy under it, with no Try again
   // and no Details button.
   const panel = container.querySelector(partSelector.emptyState)!;
   expect(container.querySelector(partSelector.alert)).toBeNull();
   expect(panel.querySelector(".bg-danger-soft")).toBeNull();
-  expect(panel.querySelector("h2")?.textContent).toBe("History unavailable");
-  expect(panel.querySelector("p")?.textContent).toBe("The agent's record of this session could not be read.");
-  expect(panel.querySelectorAll("p")[1]?.textContent).toBe("Reopen the session to see its conversation view.");
+  expect(panel.querySelector("h2")?.textContent).toBe(messageText("en", "history.unavailable"));
+  expect(panel.querySelector("p")?.textContent).toBe(messageText("en", "history.unavailable.description"));
+  expect(panel.querySelectorAll("p")[1]?.textContent).toBe(messageText("en", "history.unavailable.remedy"));
   expect(panel.querySelector("button")).toBeNull();
   // The status region speaks it, so the panel is silent and does not announce itself as well.
   expect(panel.getAttribute("aria-hidden")).toBe("true");
@@ -176,8 +177,8 @@ it("points at reopening when the record is unavailable", async () => {
 
 it("shows a failed request as an error with Try again, and reads again when it is pressed", async () => {
   const container = await mount(new Error("gone"));
-  expect(container.textContent).toContain("Could not load the history of this session");
-  expect(container.textContent).toContain("Something unexpected went wrong.");
+  expect(container.textContent).toContain(messageText("en", "history.failed"));
+  expect(container.textContent).toContain(messageText("en", "error.unexpected.summary"));
   // It arrived after the view painted, so the title and the reason announce themselves, and nothing else does.
   const announcement = container.querySelector("[role=alert]")!;
   expect(announcement.textContent).toBe("Could not load the history of this sessionSomething unexpected went wrong.");
@@ -186,7 +187,7 @@ it("shows a failed request as an error with Try again, and reads again when it i
   expect(panel.querySelector(`:scope > ${partSelector.surface}`)?.textContent).toBe("gone");
   expect([...panel.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Copy", "Try again"]);
   expect(errorAlerts.report).not.toHaveBeenCalled();
-  expect(container.textContent).not.toContain("History unavailable");
+  expect(container.textContent).not.toContain(messageText("en", "history.unavailable"));
   request.mockResolvedValue({ type: "session_history", id: null, session: "s-1", messages: history });
   const retry = [...container.querySelectorAll("button")].find((button) => button.textContent === "Try again")!;
   await act(async () => retry.click());
@@ -212,7 +213,7 @@ it("reads a failed request again when a fresh snapshot arrives, but a loaded one
 
 it("treats a history containing only Octoboard messages as empty", async () => {
   const container = await mount({ type: "session_history", id: null, session: "s-1", messages: history.filter((message) => message.speaker === "octoboard") });
-  expect(container.textContent).toContain("No messages in this session");
+  expect(container.textContent).toContain(messageText("en", "history.empty"));
   expect(container.querySelector("article")).toBeNull();
 });
 
@@ -220,10 +221,10 @@ it("speaks an unavailable and an empty history through a status", async () => {
   fakeTimers();
   const unavailable = await mount({ type: "session_history", id: null, session: "s-1", messages: [], unavailable: true });
   await act(async () => void vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
-  expect(unavailable.querySelector("[role=status]")?.textContent).toContain("Reopen the session to see its conversation view.");
+  expect(unavailable.querySelector("[role=status]")?.textContent).toContain(messageText("en", "history.unavailable.remedy"));
   const empty = await mount({ type: "session_history", id: null, session: "s-1", messages: [] });
   await act(async () => void vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
-  expect(empty.querySelector("[role=status]")?.textContent).toContain("No messages in this session");
+  expect(empty.querySelector("[role=status]")?.textContent).toContain(messageText("en", "history.empty"));
 });
 
 describe("its status sentence while the history is not exposed", () => {
@@ -270,13 +271,13 @@ describe("its status sentence while the history is not exposed", () => {
     expect(status(container) ?? "").toBe("");
     await show(true);
     await act(async () => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
-    expect(status(container)).toBe("Loading history…");
+    expect(status(container)).toBe(messageText("en", "history.loading"));
   });
 
   it("does not say a sentence again that was already written when the view is covered and exposed again", async () => {
     const { container, show } = await mountHeld({ type: "session_history", id: null, session: "s-1", messages: [] }, true);
     await act(async () => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
-    expect(status(container)).toContain("No messages in this session");
+    expect(status(container)).toContain(messageText("en", "history.empty"));
     const writes = vi.fn();
     const observer = new MutationObserver(writes);
     observer.observe(container, { childList: true, characterData: true, subtree: true });
@@ -284,13 +285,13 @@ describe("its status sentence while the history is not exposed", () => {
     await show(true);
     await act(async () => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS * 3));
     expect(observer.takeRecords()).toEqual([]);
-    expect(status(container)).toContain("No messages in this session");
+    expect(status(container)).toContain(messageText("en", "history.empty"));
     observer.disconnect();
   });
 
   it("does not hold a failure's alert, which is not a status sentence", async () => {
     const { container } = await mountHeld(new Error("gone"), false);
-    expect(container.querySelector("[role=alert]")?.textContent).toContain("Could not load the history of this session");
+    expect(container.querySelector("[role=alert]")?.textContent).toContain(messageText("en", "history.failed"));
   });
 });
 
@@ -302,7 +303,7 @@ it("shows a loading state until the reply arrives", async () => {
   roots.push(root);
   await act(async () => root.render(host(<SessionHistoryView session={session} />)));
   await act(async () => void vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
-  expect(container.querySelector("[role=status]")?.textContent).toBe("Loading history…");
+  expect(container.querySelector("[role=status]")?.textContent).toBe(messageText("en", "history.loading"));
   expect(container.querySelector("article")).toBeNull();
 });
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it } from "vitest";
 
@@ -14,7 +15,7 @@ it("is folded to begin with, labelled as the session's own, and shows the script
   fakeTimers();
   const container = mountHost(<RequestScript text={SCRIPT} />);
   const trigger = container.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
-  expect(trigger.textContent).toBe("Script written by the session");
+  expect(trigger.textContent).toBe(format("en", "dialog.sessionRequest.script.text"));
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   await act(async () => trigger.click());
   expect(trigger.getAttribute("aria-expanded")).toBe("true");

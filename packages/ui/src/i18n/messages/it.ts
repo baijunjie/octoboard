@@ -4282,7 +4282,7 @@ export const it: Translation<"one" | "many" | "other"> = {
   "scheduledTasks.new": "Nuova attività pianificata",
   "scheduledTasks.listFailedTitle": "Impossibile leggere le attività pianificate",
   "scheduledTasks.empty": "Ancora nessuna attività pianificata",
-  "scheduledTasks.empty.description": "Crea un’attività manualmente o chiedi a un agente di crearla per te. L’attività avvia una sessione all’ora prevista e le invia il tuo prompt.",
+  "scheduledTasks.empty.description": "Crea un’attività manualmente o chiedi a un agente di crearla per te.",
   "scheduledTasks.noWorkspaces": "Aggiungi prima un’area di lavoro. Un’attività pianificata avvia una sessione al suo interno.",
   "scheduledTasks.noWorkspaces.description": "Un’attività pianificata avvia la sua sessione in un’area di lavoro.",
   "scheduledTasks.actionsLabel": "Azioni per l’attività pianificata {name}",

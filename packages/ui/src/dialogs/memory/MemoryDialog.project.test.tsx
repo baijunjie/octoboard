@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../../i18n/catalog";
 import { beforeEach, expect, it } from "vitest";
 
 import { partSelector } from "../../primitives";
@@ -24,7 +25,7 @@ it("opens the project's memory under its own title and intro, naming the project
   await settle();
   expect(request).toHaveBeenCalledWith({ type: "list_memories", project: PROJECT.id });
   expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe("Project memory");
-  expect(text()).toContain(`All sessions in ${PROJECT.name} share this memory.`);
+  expect(text()).toContain(format("en", "memory.project.intro", { name: PROJECT.name }));
   expect(text()).toContain("1 of 200 entries");
 });
 
@@ -35,8 +36,8 @@ it("switches between the empty description and intro while keeping the full proj
 
   const expectEmpty = () => {
     expect(text()).toContain("No memory yet");
-    expect(text()).toContain(`Save what you want sessions in ${name} to remember.`);
-    expect(text()).not.toContain("share this memory.");
+    expect(text()).toContain(format("en", "memory.project.empty.description", { name }));
+    expect(text()).not.toContain(format("en", "memory.project.intro", { name }));
   };
   const expectNameReference = () => {
     const references = document.querySelectorAll("[data-inline-reference]");
@@ -50,9 +51,9 @@ it("switches between the empty description and intro while keeping the full proj
   expectNameReference();
   broadcast(savedEvent(mine("a")));
   expect(text()).toContain("About a");
-  expect(text()).toContain("share this memory.");
+  expect(text()).toContain(format("en", "memory.project.intro", { name }));
   expect(text()).not.toContain("No memory yet");
-  expect(text()).not.toContain("Save what you want sessions");
+  expect(text()).not.toContain(format("en", "memory.project.empty.description", { name }));
   expectNameReference();
   expect(document.querySelector("ul")?.getAttribute("aria-label")).toContain(`\u2068${name}\u2069`);
 
@@ -76,9 +77,9 @@ it("adds an entry to the project, sending no flag", async () => {
   await settle();
   await click(button("Add entry"));
   await settle();
-  expect(inputLabelled("Summary").placeholder).toBe("Summarize the entry in one sentence");
-  expect(document.querySelector("textarea")?.placeholder).toBe("Write what you want project sessions to remember");
-  expect(text()).toContain("Sessions use the summary to decide whether to read the full entry.");
+  expect(inputLabelled("Summary").placeholder).toBe(format("en", "memory.field.summaryPlaceholder"));
+  expect(document.querySelector("textarea")?.placeholder).toBe(format("en", "memory.project.field.contentPlaceholder"));
+  expect(text()).toContain(format("en", "memory.field.summaryNote"));
   type(inputLabelled("Summary"), "Review preference");
   type(document.querySelector("textarea")!, "Summarize review findings first.");
   await click(button("Add"));
@@ -95,7 +96,7 @@ it("asks what project sessions should remember when editing an existing entry", 
   expect(edit).toBeDefined();
   await click(edit);
   await settle();
-  expect(document.querySelector("textarea")?.placeholder).toBe("Write what you want project sessions to remember");
+  expect(document.querySelector("textarea")?.placeholder).toBe(format("en", "memory.project.field.contentPlaceholder"));
 });
 
 it("deletes one entry or all of them through the project", async () => {

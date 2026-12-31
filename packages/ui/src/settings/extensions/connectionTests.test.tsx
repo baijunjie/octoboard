@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { partSelector } from "../../primitives";
 import { providerLabel } from "../../agents/providers";
 import { FIRST_WRITE_DELAY_MS } from "../../components/announce/StatusAnnouncer";
@@ -94,7 +95,7 @@ it("puts the reason note in a paragraph of its own under the badge line, with no
   fakeTimers({ now: NOW });
   const container = mountHost(<ConnectionSection connection={check({ result: "failed", failure: "server_error", message: "x" })} running={false} />);
   const note = container.querySelector("p")!;
-  expect(note.textContent).toBe("The server answered with an error.");
+  expect(note.textContent).toBe(messageText("en", "settings.extensions.connection.failure.serverError"));
   const badges = chipSaying(container, "Test failed").parentElement!;
   expect(badges.contains(note)).toBe(false);
   expect(badges.nextElementSibling).toBe(note);
@@ -155,7 +156,7 @@ it("puts the server's or the system's own words under the account, as a diagnost
   fakeTimers({ now: NOW });
   const container = mountHost(<ConnectionSection connection={check({ result: "failed", failure: "server_error", message: "invalid_token: expired" })} running={false} />);
   expect(container.querySelector(".diagnostic-block")?.textContent).toContain("invalid_token: expired");
-  expect(container.querySelector("p")?.textContent).toBe("The server answered with an error.");
+  expect(container.querySelector("p")?.textContent).toBe(messageText("en", "settings.extensions.connection.failure.serverError"));
 });
 
 it("says only the result for a failure this build does not know, with the server's words as the detail", () => {
@@ -192,7 +193,7 @@ it("says a test is running in plain readable text, with no spinner and no announ
   expect(lineText(container)).not.toContain("Test failed");
   expect(lineText(container)).not.toContain("old");
   expect(lineText(container)).not.toContain("Just now");
-  expect(lineText(container)).not.toContain("Not tested yet.");
+  expect(lineText(container)).not.toContain(messageText("en", "settings.extensions.serverStatus.notTestedYet"));
   expect(container.querySelector("h4")!.textContent).toBe("Connection test");
   expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
   expect(container.querySelector('[role="progressbar"], svg')).toBeNull();

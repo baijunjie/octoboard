@@ -2,6 +2,7 @@
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { CodedError } from "../../errors/codedError";
 import type { Account, AccountQuota } from "../../protocol";
 import { accountQuotas, request, settings } from "./agentAccountsSectionTestState";
@@ -144,7 +145,7 @@ describe("turning an account off", () => {
     const { dialog } = await mountSettings("Codex");
     expect(dialog.textContent).toContain("Disable account");
     expect(disableSwitch(dialog).checked).toBe(false);
-    expect(dialog.textContent).toContain("Once this is on, this account no longer appears in account choices or usage displays, except while a running session still uses it. New sessions will not use it, and running sessions keep running.");
+    expect(dialog.textContent).toContain(messageText("en", "settings.accounts.disableHiddenDescriptionOffInUse"));
     expect([...dialog.querySelectorAll('input[role="switch"]')].at(-1)).toBe(disableSwitch(dialog));
     await act(async () => disableSwitch(dialog).click());
     expect(request).toHaveBeenLastCalledWith({ type: "set_account_disabled", agent: "codex", account: "codex-work", disabled: true });
@@ -153,7 +154,7 @@ describe("turning an account off", () => {
   it("describes a turned-off account's Disable account switch by its state", async () => {
     settings.accounts[1]!.disabled = true;
     const { dialog } = await mountSettings("Codex");
-    expect(dialog.textContent).toContain("This account is disabled: it no longer appears in account choices or usage displays");
+    expect(dialog.textContent).toContain(messageText("en", "settings.accounts.disableHiddenDescriptionOnInUse"));
     expect(dialog.textContent).not.toContain("Once on, this account");
   });
 

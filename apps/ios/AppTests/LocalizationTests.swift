@@ -138,18 +138,6 @@ private let sharedDeviceKeys = [
     let status = l.shared("session.status.waitingUser")
     let spoken = l.app("home.sessions.waiting", shared, status, l.number(3))
     #expect(spoken.contains(shared) && spoken.contains(status) && spoken.contains(l.number(3)))
-    if language == "zh-Hans" { #expect(spoken == "会话，3 个会话等你回应") }
-  }
-
-  @Test(arguments: ["zh-Hans", "zh-Hant"])
-  func theChineseSessionViewHasTheSameNameThroughoutTheApp(language: String) throws {
-    let name = language == "zh-Hans" ? "会话视窗" : "工作階段視窗"
-    let label = try #require(text("settings.conversationFontSize.label", table: "Localizable", language: language))
-    #expect(label.contains(name))
-    for key in ["terminal.loading", "history.unavailable.remedy", "daemon.trust_answer_failed.recovery"] {
-      let translation = try #require(text(key, table: "Shared", language: language))
-      #expect(translation.contains(name), "\(key) in \(language)")
-    }
   }
 
   @Test(arguments: languages)

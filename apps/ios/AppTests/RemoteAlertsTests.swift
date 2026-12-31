@@ -31,10 +31,13 @@ import UserNotifications
 
   @Test func generalShowsOneLocalizedWarningForTheAffectedDevices() {
     let l = Localizer(language: "zh-CN")
-    let suffix = "：提醒可能延迟或无法送达。"
-    #expect(notificationWarning(names: ["MacBook Pro"], allowed: true, l: l) == l.isolated("MacBook Pro") + suffix)
+    #expect(
+      notificationWarning(names: ["MacBook Pro"], allowed: true, l: l)
+        == l.app("remoteNotifications.degraded", l.isolatedList(["MacBook Pro"])))
     let names = ["MacBook Pro", "Mac mini"]
-    #expect(notificationWarning(names: names, allowed: true, l: l) == l.isolatedList(names) + suffix)
+    #expect(
+      notificationWarning(names: names, allowed: true, l: l)
+        == l.app("remoteNotifications.degraded", l.isolatedList(names)))
   }
 
   @Test func theAppAsShippedOffersAndShowsNothing() async {

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -120,12 +121,12 @@ it("names each Advanced picker by its sessions and its setting, and describes it
   const describedBy = (group: string, name: string) =>
     (groupPicker(group, name).getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean).map((id) => document.getElementById(id)?.textContent ?? "");
   expect(describedBy("Hub sessions", "Reasoning effort")).toEqual([]);
-  expect(describedBy("Project sessions", "Reasoning effort")).toEqual(["For project sessions, settings on the project or session take precedence."]);
+  expect(describedBy("Project sessions", "Reasoning effort")).toEqual([format("en", "dialog.workspace.projectLaunchOverridesNote")]);
   // The model list's state is a mark inside each Model field, not an Alert, so it describes neither picker; the
   // project's Model picker is described by the note on its sessions alone.
   expect(document.body.querySelector(partSelector.alert)).toBeNull();
   expect(describedBy("Hub sessions", "Model")).toEqual([]);
-  expect(describedBy("Project sessions", "Model")).toEqual(["For project sessions, settings on the project or session take precedence."]);
+  expect(describedBy("Project sessions", "Model")).toEqual([format("en", "dialog.workspace.projectLaunchOverridesNote")]);
   // The headers that name the pickers are hidden from assistive technology, so they are not read a
   // second time beside the names, and no visible text of the table is outside them.
   for (const [group, name] of pickers) {
@@ -143,9 +144,9 @@ it("keeps the default agent, accounts and session instructions notes visible, an
   render();
   await openAdvanced();
   const text = document.body.textContent ?? "";
-  expect(text).toContain("A project with its own default agent uses that instead.");
-  expect(text).toContain("Sessions in this workspace use the account selected here for their agent, unless the project or session specifies another.");
-  expect(text).toContain("take precedence over them where the two conflict.");
+  expect(text).toContain(format("en", "dialog.workspace.defaultAgentNote"));
+  expect(text).toContain(format("en", "dialog.workspace.accountsNote"));
+  expect(text).toContain(format("en", "dialog.workspace.sessionInstructionsPrecedenceNote"));
   expect(text).not.toContain("Each agent has its own models");
   const aboutButtons = buttons().filter((button) => button.getAttribute("aria-label")?.startsWith("About"));
   for (const group of ["Hub sessions", "Project sessions"]) {

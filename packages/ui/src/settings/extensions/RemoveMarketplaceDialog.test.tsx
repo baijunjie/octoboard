@@ -2,6 +2,8 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
+
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { SAMPLE, snapshotState } from "../../fixtures/builders";
 import { createFixtureDaemon } from "../../fixtures/fixtureDaemon";
@@ -89,7 +91,7 @@ const listed = () => [...dialog().querySelectorAll("li")].map((row) => withoutIs
 it("leaves the plugins alone unless the option is ticked, which it is not at first", async () => {
   const { sent, held, marketplaces } = await mount();
   expect(option()!.checked).toBe(false);
-  expect(text()).toContain("The plugins installed from it stay");
+  expect(text()).toContain(messageText("en", "settings.extensions.marketplace.remove.message"));
   await press(button("Remove"));
   expect(sent).toEqual([{ type: "remove_extension_marketplace", marketplace: "mkt-acme" }]);
   expect(await held()).toEqual(["ext-docs", "ext-lint", "ext-other", "ext-orphan", "ext-import"]);
@@ -112,7 +114,7 @@ it("says what ticking adds in place of the plugins staying, and names it on the 
   expect(button("Remove")).toBeUndefined();
   expect(button("Remove and uninstall")).toBeDefined();
   await press(option());
-  expect(text()).toContain("The plugins installed from it stay");
+  expect(text()).toContain(messageText("en", "settings.extensions.marketplace.remove.message"));
   expect(text()).not.toContain("cannot be recovered");
   expect(button("Remove")).toBeDefined();
 });
@@ -140,7 +142,7 @@ it("holds Confirm once the ticked plugins change, until the current list is take
   await press(option());
   await act(async () => void (await request({ type: "delete_extension", extension: "ext-lint" })));
   await settle();
-  expect(text()).toContain("The plugins installed from it have changed.");
+  expect(text()).toContain(messageText("en", "settings.extensions.marketplace.remove.withPlugins.changed"));
   expect(option()!.checked).toBe(true);
   expect(button("Remove and uninstall")!.disabled).toBe(true);
   await press(button("Use current list"));
@@ -182,7 +184,7 @@ it("asks again, with nothing removed, when the daemon refuses the list as out of
   expect(errorAlerts.getSnapshot()).toEqual([]);
   expect(await marketplaces()).toContain("mkt-acme");
   expect(await held()).toContain("ext-docs");
-  expect(text()).toContain("The plugins installed from it have changed.");
+  expect(text()).toContain(messageText("en", "settings.extensions.marketplace.remove.withPlugins.changed"));
   expect(text()).toContain("(3)");
   expect(button("Remove and uninstall")!.disabled).toBe(true);
   await press(button("Use current list"));
@@ -196,7 +198,7 @@ it("holds Confirm on a refusal even where the library still lists the same plugi
   await mount({}, (body) => (body.type === "remove_extension_marketplace_with_plugins" ? Promise.reject(daemonError("extension_marketplace_plugins_changed", { marketplace: "mkt-acme", name: "acme" })) : undefined));
   await press(option());
   await press(button("Remove and uninstall"));
-  expect(text()).toContain("The plugins installed from it have changed.");
+  expect(text()).toContain(messageText("en", "settings.extensions.marketplace.remove.withPlugins.changed"));
   expect(button("Remove and uninstall")!.disabled).toBe(true);
   // Unticking leaves the plain removal, which the refusal does not concern.
   await press(option());
@@ -223,14 +225,14 @@ it.each([
 
 it("says the servers' values, secrets and sign-ins go too only where a plugin's servers hold some", async () => {
   await mount();
-  expect(text()).toContain("deletes every version kept and their rules");
+  expect(text()).toContain(messageText("en", "settings.extensions.marketplace.remove.withPlugins.hint"));
   expect(text()).not.toContain("MCP");
 });
 
 it("counts what the servers of one plugin hold for the whole marketplace, and not what another marketplace's hold", async () => {
   const given = { plugin_servers: [{ name: "search", revision: 0, env: { TOKEN: { kind: "secret" as const, set: true } } }] };
   await mount({ packages: [docs, { ...lint, ...given }] });
-  expect(text()).toContain("the values, secrets and sign-ins of their MCP servers");
+  expect(text()).toContain(messageText("en", "settings.extensions.marketplace.remove.withPlugins.hint.serverValues"));
 });
 
 it("leaves what a plugin of another marketplace holds out of what it says", async () => {

@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { acknowledgeAllAlerts } from "../../test/alertQueue";
 import { FIXTURE_PROVIDERS } from "../../fixtures/fixtureProviders";
@@ -116,7 +117,7 @@ it("restores the defaults by clearing the changed settings alone, and then has n
   expect(request.mock.calls.map(([body]) => body)).toEqual(["agent_model_haiku", "agent_model_opus"].map((setting) => ({ type: "set_provider_setting", agent: "codex", setting, value: null })));
   expect(families().map((select) => select.value)).toEqual(["luna", "sol", "astra", "astra"]);
   expect(restore.getAttribute("aria-disabled")).toBe("true");
-  expect(describedText(restore)).toBe("Every value is the default.");
+  expect(describedText(restore)).toBe(messageText("en", "settings.accounts.settingGroup.atDefaults"));
   expect(document.activeElement).toBe(restore);
   await press(restore);
   expect(request).toHaveBeenCalledTimes(2);

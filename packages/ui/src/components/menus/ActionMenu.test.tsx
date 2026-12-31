@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act, type ComponentProps, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Trash2 } from "lucide-react";
@@ -225,7 +226,7 @@ it("closes only the failed submenu, then reloads when its trigger is opened agai
   expect(document.querySelector(partSelector.alert)).toBeNull();
   expect(errorAlerts.getSnapshot()).toEqual([]);
   expect(document.activeElement).toBe(item);
-  expect(openTooltip()?.textContent).toContain("Could not load the items");
+  expect(openTooltip()?.textContent).toContain(messageText("en", "menu.loadFailed"));
   expect(openTooltip()?.textContent).toContain("Git could not read this.");
   expect(openTooltip()?.textContent).toContain(detail);
 
@@ -948,7 +949,7 @@ it("shows a resolving action immediately without holding up siblings, and keeps 
     { label: "Open in", icon: Trash2, items: [{ label: "File manager", icon: Trash2, onClick: () => {} }] },
   ]);
   const items = [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
-  expect(items.map((item) => item.textContent)).toEqual(["Copy relative path", "Copy absolute path", "Open in"]);
+  expect(items.map((item) => item.textContent)).toEqual([messageText("en", "common.copyRelativePath"), messageText("en", "common.copyAbsolutePath"), "Open in"]);
   expect(items[0].getAttribute("aria-disabled")).not.toBe("true");
   expect(items[1].getAttribute("aria-disabled")).toBe("true");
   expect(document.body.textContent).not.toContain("Loading");

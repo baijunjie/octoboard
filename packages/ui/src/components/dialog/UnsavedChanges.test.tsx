@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act, useEffect, useState } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -86,7 +87,7 @@ describe("the question", () => {
     mount(leave, discard);
     await askToLeave();
     const dialog = document.querySelector<HTMLElement>(ASKING)!;
-    expect(dialog.textContent).toContain("The changes in this form have not been saved. They will be lost.");
+    expect(dialog.textContent).toContain(messageText("en", "unsavedChanges.message"));
     expect(document.activeElement).toBe(dialog);
     act(() => {
       dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));

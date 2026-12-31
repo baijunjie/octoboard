@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "./i18n/catalog";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { sessionOf } from "./fixtures/builders";
@@ -125,7 +126,7 @@ it("fails a request the reconnect cut off in the UI's language, as a closed conn
     client.reconnect();
     const error = await reply.catch((cause: unknown) => cause);
     expect(error).toBeInstanceOf(CodedError);
-    expect(error).toMatchObject({ code: "connection_closed", message: "守护进程控制连接在收到回复前已重新建立。" });
+    expect(error).toMatchObject({ code: "connection_closed", message: messageText("zh-CN", "connection.error.connectionReplaced") });
     // It waited for a hello that never came, and is not sent on the new socket after it was failed.
     FakeSocket.last.receive(hello());
     expect(FakeSocket.all.flatMap((socket) => socket.sent)).toEqual([]);

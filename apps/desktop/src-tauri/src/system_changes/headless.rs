@@ -883,15 +883,15 @@ mod tests {
                         mark: "octoboard-device".into(),
                         file: Some("~/.ssh/authorized_keys".into()),
                         host: "build.example".into(),
-                        user: "dev".into(),
+                        user: "deploy-user".into(),
                         detail: "unreachable".into(),
                         locked: None,
                     },
                     private_key_left: Some(PrivateKeyLeft {
                         service: "dev.octoboard.desktop".into(),
-                        account: "e".into(),
+                        account: "private-account-42".into(),
                         host: "build.example".into(),
-                        user: "dev".into(),
+                        user: "deploy-user".into(),
                         detail: "refused".into(),
                     }),
                 },
@@ -910,17 +910,26 @@ mod tests {
         )
         .await;
         assert_eq!(report.status.code(), 1);
-        assert_eq!(
-            report.lines,
-            [
-                "This computer’s key for “Build server”: its line, marked “octoboard-device”, is \
-                 still in ~/.ssh/authorized_keys of dev on build.example, to be removed there; \
-                 its private key is still in this computer’s credential store, under \
-                 “dev.octoboard.desktop” with the account e.",
-                "The account “Work” (claude) shares its agent’s default configuration. It \
-                 still does: in use",
-            ]
-        );
+        assert_eq!(report.lines.len(), 2);
+        for value in [
+            "Build server",
+            "octoboard-device",
+            "~/.ssh/authorized_keys",
+            "deploy-user",
+            "private-account-42",
+            "build.example",
+            "dev.octoboard.desktop",
+        ] {
+            assert!(report.lines[0].contains(value), "{value}");
+        }
+        assert_eq!(report.lines[1], sharing_left("in use"));
+    }
+
+    fn sharing_left(message: &str) -> String {
+        en().text(
+            "uninstallCleanUp.accountSharing.left",
+            &[("name", "Work"), ("agent", "claude"), ("message", message)],
+        )
     }
 
     #[test]
@@ -934,7 +943,10 @@ mod tests {
                     detail: "access denied".into()
                 }
             ),
-            "Launch at login: the entry is still in the system’s startup list (access denied)."
+            en().text(
+                "uninstallCleanUp.launchAtLogin.left",
+                &[("detail", "access denied")]
+            )
         );
         assert_eq!(
             line(
@@ -943,7 +955,7 @@ mod tests {
                     error: crate::command_line::Error::failed("busy")
                 }
             ),
-            "The command-line tool: its link is still there."
+            en().text("uninstallCleanUp.commandLine.left", &[])
         );
         assert_eq!(
             line(
@@ -960,8 +972,23 @@ mod tests {
                     }
                 }
             ),
-            "This computer’s key for “Build server”: the authorized keys of dev on build.example \
-             may be incomplete, to be restored from ~/.ssh/authorized_keys.octoboard on that host."
+            en().text(
+                "uninstallCleanUp.deviceKey.left",
+                &[
+                    ("name", "Build server"),
+                    (
+                        "parts",
+                        &en().text(
+                            "uninstallCleanUp.deviceKey.fileIncomplete",
+                            &[
+                                ("user", "dev"),
+                                ("host", "build.example"),
+                                ("copy", "~/.ssh/authorized_keys.octoboard")
+                            ]
+                        )
+                    )
+                ]
+            )
         );
         assert_eq!(
             line(
@@ -974,8 +1001,7 @@ mod tests {
                     }
                 }
             ),
-            "The account “Work” (claude) shares its agent’s default configuration. It still \
-             does: in use"
+            sharing_left("in use")
         );
     }
 
@@ -989,9 +1015,14 @@ mod tests {
         assert_eq!(
             report.lines,
             [
-                "Could not tell what is left of stand_in (unreadable).",
-                "Could not tell what is left of the accounts that share a default configuration \
-                 (this computer's daemon could not be started: no).",
+                en().text(
+                    "uninstallCleanUp.failed.other",
+                    &[("feature", "stand_in"), ("detail", "unreadable")]
+                ),
+                en().text(
+                    "uninstallCleanUp.failed.accountSharing",
+                    &[("detail", "this computer's daemon could not be started: no")]
+                ),
             ]
         );
     }
@@ -1006,11 +1037,9 @@ mod tests {
         assert_eq!(
             report.lines,
             [
-                "The clean-up did not finish within 0 seconds and was ended. This was still in \
-                 effect then, and some of it may have been removed since it was read:",
-                "This computer’s key for “Build server”: its line in the authorized keys of dev on \
-                 build.example, and its private key in this computer’s credential store.",
-                "Launch at login: the entry in the system’s startup list.",
+                en().text("uninstallCleanUp.outOfTime", &[("seconds", "0")]),
+                in_effect_line(&key("Build server"), en()),
+                in_effect_line(&LOGIN, en()),
             ]
         );
         // The exception after the stalled one was never reached, and the daemon only read.
@@ -1040,7 +1069,7 @@ mod tests {
         assert_eq!(report.lines.len(), 2);
         assert_eq!(
             out_of_time(bound, None, en()).lines[1],
-            "What is still in effect could not be read."
+            en().text("uninstallCleanUp.notRead", &[])
         );
     }
 
@@ -1069,12 +1098,7 @@ mod tests {
         assert_eq!(report.status, Status::Left);
         assert_eq!(
             report.lines,
-            [
-                "The account “Work” (claude) shares its agent’s default configuration. It still \
-                 does: settings.json left linked"
-                    .to_owned(),
-                hand_restore(),
-            ]
+            [sharing_left("settings.json left linked"), hand_restore(),]
         );
         assert!(hand_restore().contains("<entry>.bak-<stamp>"));
     }
@@ -1090,10 +1114,7 @@ mod tests {
         let report = out_of_time(CLEAR_BOUND, Some(&listed), en());
         assert_eq!(report.status, Status::Left);
         assert_eq!(report.lines.len(), 3, "{:?}", report.lines);
-        assert_eq!(
-            report.lines[1],
-            "The account “Work” (claude) shares its agent’s default configuration."
-        );
+        assert_eq!(report.lines[1], in_effect_line(&sharing(), en()));
         assert_eq!(report.lines[2], hand_restore());
         let others = Listed {
             changes: vec![LOGIN],
@@ -1122,7 +1143,10 @@ mod tests {
                 en(),
             );
             assert!(
-                !line.contains(&format!("of {kind} could")),
+                line != en().text(
+                    "uninstallCleanUp.failed.other",
+                    &[("feature", kind), ("detail", "why")]
+                ),
                 "{kind} has no words of its own: {line}"
             );
         }
@@ -1134,7 +1158,10 @@ mod tests {
                 },
                 en()
             ),
-            "Could not tell what is left of later_kind (why)."
+            en().text(
+                "uninstallCleanUp.failed.other",
+                &[("feature", "later_kind"), ("detail", "why")]
+            )
         );
     }
 
@@ -1250,36 +1277,38 @@ mod tests {
     fn what_is_shown_is_cut_to_what_the_message_box_holds_and_says_where_the_rest_is() {
         let lines = vec!["a".repeat(30), "b".repeat(30), "c".repeat(30)];
         let log = Path::new("logs").join(LOG_NAME);
-        let all = shown(&lines, Some(&log), SHOWN_LIMIT, en());
-        assert_eq!(
-            all,
-            format!(
-                "{}\r\n{}\r\n{}\r\nThis list is saved in {}.\r\n",
-                lines[0],
-                lines[1],
-                lines[2],
-                log.display()
-            )
-        );
-        // 32 units a line: two fit beside the count of the rest, which is counted too.
-        let cut = shown(&lines, None, 80, en());
-        assert_eq!(
-            cut,
-            format!("{}\r\n{}\r\nAnd 1 more.\r\n", lines[0], lines[1])
-        );
-        assert_eq!(
-            shown(&lines, None, 70, en()),
-            format!("{}\r\nAnd 2 more.\r\n", lines[0])
-        );
-        // Where the list is saved is counted as well, and is what stays when room is short.
-        let saved = format!("This list is saved in {}.\r\n", log.display());
+        let saved = saved_line(&log);
+        let more = |count: &str| en().text("uninstallCleanUp.more", &[("count", count)]) + "\r\n";
         let units = |text: &str| text.encode_utf16().count();
-        let tight = shown(&lines, Some(&log), units(&saved) + 50, en());
-        assert_eq!(tight, format!("{}\r\nAnd 2 more.\r\n{saved}", lines[0]));
+        let row = units(&lines[0]) + 2;
+        let count = units(&more("3"));
         assert_eq!(
-            shown(&lines, Some(&log), 10, en()),
-            format!("And 3 more.\r\n{saved}")
+            shown(&lines, Some(&log), SHOWN_LIMIT, en()),
+            format!("{}\r\n{saved}", lines.join("\r\n"))
         );
+        assert_eq!(
+            shown(&lines, None, 2 * row + count, en()),
+            format!("{}\r\n{}\r\n{}", lines[0], lines[1], more("1"))
+        );
+        assert_eq!(
+            shown(&lines, None, row + count, en()),
+            format!("{}\r\n{}", lines[0], more("2"))
+        );
+        assert_eq!(
+            shown(&lines, Some(&log), units(&saved) + row + count, en()),
+            format!("{}\r\n{}{saved}", lines[0], more("2"))
+        );
+        assert_eq!(
+            shown(&lines, Some(&log), 0, en()),
+            format!("{}{saved}", more("3"))
+        );
+    }
+
+    fn saved_line(log: &Path) -> String {
+        en().text(
+            "uninstallCleanUp.saved",
+            &[("path", &log.display().to_string())],
+        ) + "\r\n"
     }
 
     #[test]
@@ -1352,7 +1381,8 @@ mod tests {
         // The catalogs write the word for seconds in the form 120 takes in each language.
         assert_eq!(CLEAR_BOUND.as_secs(), 120);
         assert!(
-            out_of_time(CLEAR_BOUND, None, Catalog::of(Some("ru"))).lines[0].contains("120 секунд")
+            out_of_time(CLEAR_BOUND, None, Catalog::of(Some("ru"))).lines[0]
+                .contains(&CLEAR_BOUND.as_secs().to_string())
         );
     }
 
@@ -1368,8 +1398,11 @@ mod tests {
             .join(LOG_NAME);
         let text = shown(&lines, Some(&log), SHOWN_LIMIT, en());
         assert!(text.encode_utf16().count() + HEADING_UNITS <= MESSAGE_UNITS);
-        assert!(text.ends_with(&format!("This list is saved in {}.\r\n", log.display())));
-        assert!(text.contains(" more.\r\n"), "{text}");
+        assert!(text.ends_with(&saved_line(&log)));
+        let omitted = lines.len() - text.lines().count() + 2;
+        assert!(
+            text.contains(&en().text("uninstallCleanUp.more", &[("count", &omitted.to_string())]))
+        );
     }
 
     #[test]
@@ -1395,10 +1428,7 @@ mod tests {
             .collect();
         assert_eq!(
             String::from_utf16(&units).unwrap(),
-            format!(
-                "The device key for \"服务器\".\r\nsecond\r\nThis list is saved in {}.\r\n",
-                log.display()
-            )
+            format!("{}\r\n{}", left.lines.join("\r\n"), saved_line(&log))
         );
         std::fs::remove_file(&shown_file).unwrap();
         // The next clean-up forgets the earlier one's log before it clears, and writes none where

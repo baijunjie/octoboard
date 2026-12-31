@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "./i18n/catalog";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -60,7 +61,7 @@ it.each(["sidebar", "terminal"] as const)("opens hub session settings from the %
   )!;
   expect(trigger).toBeDefined();
   await act(async () => trigger.click());
-  expect(document.body.querySelector('[role="dialog"] h2')?.textContent).toBe("Open hub session");
+  expect(document.body.querySelector('[role="dialog"] h2')?.textContent).toBe(messageText("en", "dialog.hubSession.title"));
   expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("The session will be opened in the workspace Main.");
   expect(vi.mocked(daemon.request).mock.calls.some(([body]) => body.type === "open_session")).toBe(false);
   await act(async () => Array.from(document.body.querySelectorAll("button")).find((button) => button.textContent === "Open")!.click());
@@ -84,10 +85,10 @@ it("replaces the whole app with the key refused screen, with no retry, once the 
       </ThemeProvider>
     </PlatformProvider>,
   );
-  expect(container.querySelector("h1")?.textContent).not.toBe("This address no longer opens the daemon");
+  expect(container.querySelector("h1")?.textContent).not.toBe(messageText("en", "connection.keyRefused.title"));
   await act(async () => daemon.store.setState({ connectionState: "keyRefused" }));
-  expect(container.querySelector("h1")?.textContent).toBe("This address no longer opens the daemon");
-  expect(container.textContent).toContain("Its key has changed.");
+  expect(container.querySelector("h1")?.textContent).toBe(messageText("en", "connection.keyRefused.title"));
+  expect(container.textContent).toContain(messageText("en", "connection.keyRefused.description"));
   expect(container.querySelector('[data-region="sidebar"]')).toBeNull();
   expect(container.querySelector("button")).toBeNull();
 });

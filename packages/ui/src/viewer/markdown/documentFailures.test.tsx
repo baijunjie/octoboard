@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import katex from "katex";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -46,7 +47,7 @@ it.each([false, true])("says a KaTeX parse error where the formula stands, with 
 it("says an arbitrary formula renderer exception the same way", async () => {
   vi.spyOn(katex, "renderToString").mockImplementationOnce(() => { throw new TypeError("Renderer invariant failed"); });
   await mount(<FormulaView source="x" inline={false} display overBudget={false} />);
-  expect(markNames()).toEqual(["This formula could not be drawn, so its source is shown."]);
+  expect(markNames()).toEqual([messageText("en", "viewer.markdown.formulaFailed")]);
   expect(queued()).toEqual([]);
 });
 
@@ -67,7 +68,7 @@ it.each(["file_not_found", "permission_denied", "unexpected_error"])("marks a pr
       <p id="paragraph"><DaemonImageFixture /></p>
     </ViewerHost>,
   );
-  expect(document.querySelector("#paragraph button")?.getAttribute("aria-label")).toBe("This image could not be shown.");
+  expect(document.querySelector("#paragraph button")?.getAttribute("aria-label")).toBe(messageText("en", "viewer.markdown.imageFailed"));
   expect(queued()).toEqual([]);
 });
 
@@ -80,7 +81,7 @@ it("marks a document image whose data cannot be decoded, with no error alert dia
     () => document.querySelector("img") !== null,
   );
   act(() => document.querySelector("img")!.dispatchEvent(new Event("error")));
-  expect(document.querySelector("#paragraph button")?.getAttribute("aria-label")).toBe("This image could not be shown.");
+  expect(document.querySelector("#paragraph button")?.getAttribute("aria-label")).toBe(messageText("en", "viewer.markdown.imageFailed"));
   expect(queued()).toEqual([]);
 });
 
@@ -96,7 +97,7 @@ it("stands a failed image in the paragraph as a named glyph, with no sentence of
   );
   const paragraph = document.getElementById("paragraph")!;
   const mark = paragraph.querySelector("button")!;
-  expect(mark.getAttribute("aria-label")).toBe("This image could not be shown.");
+  expect(mark.getAttribute("aria-label")).toBe(messageText("en", "viewer.markdown.imageFailed"));
   expect(mark.textContent).toBe("");
   expect(paragraph.textContent).toBe("Diagram");
   expect(paragraph.querySelector("div")).toBeNull();
@@ -134,7 +135,7 @@ it("opens a failed linked image's popover on a touch press without activating th
   const { opened, mark } = await mountLinkedFailedImage();
   expect(mark).not.toBeNull();
   press(mark, "touch");
-  expect(document.querySelector('[role="dialog"]')?.textContent).toBe("This image could not be shown.");
+  expect(document.querySelector('[role="dialog"]')?.textContent).toBe(messageText("en", "viewer.markdown.imageFailed"));
   expect(opened).toEqual([]);
 });
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { setInteractionModality } from "react-aria";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -131,18 +132,18 @@ it("says why a tab needs attention in a tooltip when it takes keyboard focus", a
   const tab = Array.from(document.body.querySelectorAll<HTMLElement>("[role=tab]")).find((t) => t.textContent === "Agent accounts")!;
   act(() => setInteractionModality("keyboard"));
   act(() => tab.focus());
-  expect(document.querySelector("[role=tooltip]")?.textContent).toBe("This part has something that needs your attention.");
+  expect(document.querySelector("[role=tooltip]")?.textContent).toBe(format("en", "configuration.import.tab.attentionTip"));
   act(() => tab.blur());
   expect(document.querySelector("[role=tooltip]")).toBeNull();
 });
 
 it("says each workspace is created as a new one at the top of the workspaces panel, and the intro only names the file", async () => {
   await reviewing();
-  expect(document.body.textContent).toContain("These are the contents of mine.json.");
-  expect(document.body.textContent).toContain("Each workspace is created as a new one; your existing workspaces stay as they are.");
+  expect(document.body.textContent).toContain(format("en", "configuration.import.review.intro", { file: "mine.json" }));
+  expect(document.body.textContent).toContain(format("en", "configuration.import.workspaces.note"));
   await openTab("Agent accounts");
-  expect(document.body.textContent).not.toContain("Each workspace is created as a new one");
-  expect(document.body.textContent).toContain("These are the contents of mine.json.");
+  expect(document.body.textContent).not.toContain(format("en", "configuration.import.workspaces.note"));
+  expect(document.body.textContent).toContain(format("en", "configuration.import.review.intro", { file: "mine.json" }));
 });
 
 it("keeps the tab bar when the document carries only one region", async () => {
@@ -150,7 +151,7 @@ it("keeps the tab bar when the document carries only one region", async () => {
   expect(tabs()).toEqual(["Agent accounts, needs attention"]);
   // Importing that file is importing that region: nothing to check but the agents.
   expect(accountsBox()).toBeUndefined();
-  expect(document.body.textContent).toContain("The default account will be named Main.");
+  expect(document.body.textContent).toContain(format("en", "configuration.import.accounts.defaultAccountNamed", { name: "Main" }));
 });
 
 it("shows each account with its status, whether it is disabled and the directory the file gives it, and never sharing", async () => {
@@ -160,23 +161,23 @@ it("shows each account with its status, whether it is disabled and the directory
   expect(row("Work").textContent).toContain("New");
   expect(row("Work").textContent).not.toContain("Shares");
   expect(row("Work").querySelector('[role=img][aria-label="Directory in the file"]')).not.toBeNull();
-  expect(row("Work").textContent).not.toContain("Directory in the file");
+  expect(row("Work").textContent).not.toContain(format("en", "configuration.import.accounts.field.directory"));
   expect(row("Work").textContent).toContain("~/.work");
   // An account used as it is has no directory line and no choice.
-  expect(row("Home").textContent).toContain("Already exists, used as it is");
+  expect(row("Home").textContent).toContain(format("en", "configuration.import.accounts.status.existing"));
   expect(row("Home").querySelector('[role=img][aria-label="Directory in the file"]')).toBeNull();
   expect(row("Home").querySelector("button[aria-haspopup=listbox]")).toBeNull();
   expect(row("Team").textContent).toContain("Disabled");
   expect(row("Team").textContent).toContain("~/.team");
   // An agent to add says so in its own card.
-  expect(cardTitled(document.body, "Codex")!.textContent).toContain("Will be added to the agent list.");
-  expect(cardTitled(document.body, "Claude Code")!.textContent).not.toContain("added to the agent list");
-  expect(document.body.textContent).toContain("The default account will be named Main.");
-  expect(document.body.textContent).toContain("The accounts are created without being logged in.");
+  expect(cardTitled(document.body, "Codex")!.textContent).toContain(format("en", "configuration.import.accounts.agentWillBeAdded"));
+  expect(cardTitled(document.body, "Claude Code")!.textContent).not.toContain(format("en", "configuration.import.accounts.agentWillBeAdded"));
+  expect(document.body.textContent).toContain(format("en", "configuration.import.accounts.defaultAccountNamed", { name: "Main" }));
+  expect(document.body.textContent).toContain(format("en", "configuration.import.accounts.note"));
 });
 
 it("tells that the accounts are not logged in only while an imported agent has an account to create", async () => {
-  const note = "The accounts are created without being logged in.";
+  const note = format("en", "configuration.import.accounts.note");
   await reviewing();
   await openTab("Agent accounts");
   expect(document.body.textContent).toContain(note);
@@ -194,22 +195,22 @@ it("shows the switches of the file in the first card, and nothing of any one age
   await reviewing();
   await openTab("Agent accounts");
   const card = cardTitled(document.body, "Agent account settings")!;
-  expect(card.textContent).not.toContain("added to the agent list");
+  expect(card.textContent).not.toContain(format("en", "configuration.import.accounts.agentWillBeAdded"));
   expect(card.textContent).not.toContain("default account");
   expect(settingLinesOf(card.querySelector("ul:not([role])")!)).toEqual({
-    "Automatically select an account": { badge: "Turns on", note: "A new session then uses the account whose weekly limit resets soonest." },
-    "Automatically switch accounts at the usage limit": { badge: "No change" },
-    "Start usage windows automatically": { badge: "Turns off" },
+    [format("en", "settings.autoSelect.label")]: { badge: "Turns on", note: format("en", "configuration.import.settings.consequence.autoSelectAccount") },
+    [format("en", "settings.autoSwitch.label")]: { badge: "No change" },
+    [format("en", "settings.startQuotaWindows.label")]: { badge: "Turns off" },
   });
   const headings = Array.from(document.body.querySelectorAll("section h3"), (heading) => heading.textContent);
-  expect(headings.slice(-3)).toEqual(["Agent account settings", "Claude Code", "Codex"]);
+  expect(headings.slice(-3)).toEqual([format("en", "configuration.import.agentSettings.heading"), "Claude Code", "Codex"]);
 });
 
 it("puts an agent's default account changes, then its settings, then its accounts under a subheading, in the agent's own card", async () => {
   await reviewing();
   await openTab("Agent accounts");
   const claude = cardTitled(document.body, "Claude Code")!;
-  expect(claude.textContent).toContain("The default account will be named Main.");
+  expect(claude.textContent).toContain(format("en", "configuration.import.accounts.defaultAccountNamed", { name: "Main" }));
   expect(claude.textContent).not.toContain("will be disabled");
   expect(agentSettingLinesOf(claude)).toEqual({});
   const order = Array.from(claude.children, (child) => child.tagName + ":" + (child.textContent ?? "").slice(0, 20));
@@ -229,8 +230,8 @@ it("gives an agent with no account of its own a card of its default account's ch
   await reviewing();
   await openTab("Agent accounts");
   const codex = cardTitled(document.body, "Codex")!;
-  expect(codex.textContent).toContain("Will be added to the agent list.");
-  expect(codex.textContent).toContain("The default account will be disabled.");
+  expect(codex.textContent).toContain(format("en", "configuration.import.accounts.agentWillBeAdded"));
+  expect(codex.textContent).toContain(format("en", "configuration.import.accounts.defaultAccountDisabled"));
   expect(agentSettingLinesOf(codex)).toEqual({ Tags: { badge: "Set to the file's", values: ["review (now No tags)"] } });
   expect(codex.querySelector("h4")).toBeNull();
   // The header, then the one stack of blocks (the default-account lines and the settings); no accounts list.
@@ -263,7 +264,7 @@ it("collapses an agent that is unchecked to its heading, left out, and imports n
   const claude = cardTitled(document.body, "Claude Code")!;
   expect(claude.textContent).toBe("Claude CodeLeft out");
   expect(row("Work")).toBeUndefined();
-  expect(cardTitled(document.body, "Codex")!.textContent).toContain("Will be added to the agent list.");
+  expect(cardTitled(document.body, "Codex")!.textContent).toContain(format("en", "configuration.import.accounts.agentWillBeAdded"));
   await press("Import");
   const request = mounted.sent().at(-1)!;
   expect(request).toMatchObject({ apply_agents: ["codex"], account_resolutions: [] });
@@ -316,8 +317,8 @@ it("says why an account cannot be created in a warning mark after its name, not 
   expect(row("Work").querySelector("button[data-status-mark]")).toBeNull();
   const inUse = await markPopover(row("Team"));
   expect(inUse.name).toBe("Directory of ⁨Team⁩ is in use");
-  expect(inUse.text).toContain("The directory is already in use by Shared.");
-  expect(inUse.text).toContain("The account is left out unless you choose another directory for it.");
+  expect(inUse.text).toContain(format("en", "configuration.import.accounts.status.directoryInUse", { name: "Shared" }));
+  expect(inUse.text).toContain(format("en", "configuration.import.accounts.status.remedy"));
   const invalid = await markPopover(row("Odd"));
   expect(invalid.name).toBe("⁨Odd⁩ cannot be created");
   expect(invalid.text).toContain("This account cannot be created: ");
@@ -335,12 +336,12 @@ it("tells an account whose directory is from another operating system so, and ne
   });
   const named = account({ name: "Dup", foreign_directory: true, proposed_directory: null, status: "invalid", error: NAME_TAKEN });
   await reviewing({ accounts: { ...ACCOUNTS, agents: [{ ...ACCOUNTS.agents[0], accounts: [foreign, named] }] }, workspaces: [], id: null, settings: null, settings_sections: [], settings_versions: {} });
-  const notice = "The directory in the file was written on another operating system, so it cannot be used here.";
+  const notice = format("en", "configuration.import.accounts.status.foreignDirectory");
   // In the account's mark, never a loose line in the row.
   expect(row("Win").textContent).not.toContain(notice);
   const { text } = await markPopover(row("Win"));
   expect(text).toContain(notice);
-  expect(text).toContain("The account is left out unless you choose another directory for it.");
+  expect(text).toContain(format("en", "configuration.import.accounts.status.remedy"));
   expect(text).not.toContain("absolute");
   expect((await markPopover(row("Dup"))).text).not.toContain(notice);
   expect(row("Win").querySelector("button[aria-haspopup=listbox]")!.textContent).toBe("Leave out");
@@ -371,7 +372,7 @@ it("offers only Leave out for an account whose name is the problem, and words th
   await act(async () => document.body.querySelector<HTMLElement>("[role=option]")!.click());
   expect(row("Dup").querySelector("input")).toBeNull();
   const { text } = await markPopover(row("Dup"));
-  expect(text).toContain("The account is left out.");
+  expect(text).toContain(format("en", "configuration.import.accounts.status.leftOut"));
   expect(text).not.toContain("another directory");
   // A directory that cannot be used keeps the way out, and its field's example follows the agent.
   await choose("Bad", "Another directory");
@@ -444,7 +445,7 @@ it("sends no accounts when the box is unchecked and drops their tab, and then a 
   expect(workspacesMarks()).toEqual(["Accounts not set up for ⁨Site⁩"]);
   await act(async () => accountsBox().click());
   expect(tabs()).toEqual(["Workspaces and projects, needs attention"]);
-  expect(document.body.textContent).not.toContain("The accounts are created without being logged in.");
+  expect(document.body.textContent).not.toContain(format("en", "configuration.import.accounts.note"));
   expect(workspacesMarks()).toEqual(["Accounts not set up for ⁨Laptop⁩", "Accounts not set up for ⁨Site⁩"]);
   await press("Import");
   const request = mounted.sent().at(-1)!;
@@ -474,7 +475,7 @@ it("stops at a typed account directory that is not a path, brings the accounts t
   await press("Import");
   expect(mounted.sent().map((body) => body.type)).toEqual(["inspect_configuration"]);
   expect(row("Odd")).toBeDefined();
-  expect(row("Odd").textContent).toContain("Enter a directory, or leave the account out.");
+  expect(row("Odd").textContent).toContain(format("en", "configuration.import.accounts.directory.required"));
   expect(document.querySelector("[role=tab][aria-selected=true]")!.textContent).toContain("Agent accounts");
   type(row("Odd").querySelector("input")!, "relative");
   expect(row("Odd").textContent).toContain("Enter an absolute path");
@@ -537,12 +538,12 @@ it("tells of each account's outcome in the result, with a note that the new ones
   expect(rowText("Odd")).toContain("rel");
   expect(card.querySelector("button[data-status-mark]")).toBeNull();
   const codex = Array.from(document.body.querySelectorAll("section")).find((section) => document.getElementById(section.getAttribute("aria-labelledby")!)?.textContent === "Codex")!;
-  expect(codex.textContent).toContain("Added to the agent list.");
-  expect(card.textContent).not.toContain("added to the agent list");
+  expect(codex.textContent).toContain(format("en", "configuration.import.result.accounts.agentWasAdded"));
+  expect(card.textContent).not.toContain(format("en", "configuration.import.accounts.agentWillBeAdded"));
   // The default account's lines stand in the agent's own card, above its accounts.
-  expect(card.textContent).toContain("The default account is now named as in the file.");
-  expect(card.textContent).toContain("The default account is now disabled.");
-  expect(text).toContain("Agent account settings");
-  expect(text).toContain("The new accounts are not logged in yet.");
+  expect(card.textContent).toContain(format("en", "configuration.import.result.accounts.defaultAccountNamed"));
+  expect(card.textContent).toContain(format("en", "configuration.import.result.accounts.defaultAccountDisabled"));
+  expect(text).toContain(format("en", "configuration.import.agentSettings.heading"));
+  expect(text).toContain(format("en", "configuration.import.result.accounts.loginNote"));
   expect(Array.from(document.body.querySelectorAll("button")).map((button) => button.textContent)).not.toContain("Log in");
 });

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import "../input/focusGuard";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
@@ -145,7 +146,7 @@ it("leaves a cleared recommendation empty when returning to the question", async
   expect(option("Ham").checked).toBe(false);
   await click(buttonNamed("Submit"));
   expect(panel.submits()).toHaveLength(0);
-  expect(text()).toContain("Choose at least one option.");
+  expect(text()).toContain(messageText("en", "report.invalid.requiredSelection"));
 });
 
 it("draws a short question as the page's heading, with its description quieter under it, and names and describes its options by them", async () => {
@@ -184,7 +185,7 @@ it("pages one question at a time with the footer's Back, Next and Submit and the
   await click(buttonNamed("Next"));
   expect(shownQuestion()).toBe("size");
   expect(position()).toBe("2 / 3");
-  expect(text()).not.toContain("Choose an option.");
+  expect(text()).not.toContain(messageText("en", "report.invalid.requiredChoice"));
   await click(buttonNamed("Next"));
   expect(shownQuestion()).toBe("toppings");
   expect(buttonNamed("Next")).toBeUndefined();
@@ -236,13 +237,13 @@ it("shows no error before the first Submit, then sends nothing and lands on the 
   await click(buttonNamed("Submit"));
   expect(panel.submits()).toHaveLength(0);
   expect(shownQuestion()).toBe("size");
-  expect(text()).toContain("Choose an option.");
+  expect(text()).toContain(messageText("en", "report.invalid.requiredChoice"));
   expect(document.activeElement?.closest("[data-page-field]")?.getAttribute("data-page-field")).toBe("size");
   // From then on each question shows its own errors as its fields change.
   await click(option("Small"));
-  expect(text()).not.toContain("Choose an option.");
+  expect(text()).not.toContain(messageText("en", "report.invalid.requiredChoice"));
   await click(buttonNamed("Next"));
-  expect(text()).toContain("Choose at least one option.");
+  expect(text()).toContain(messageText("en", "report.invalid.requiredSelection"));
 });
 
 it("requires the written answer while Other is chosen, and shows the note while a preset is", async () => {
@@ -252,10 +253,10 @@ it("requires the written answer while Other is chosen, and shows the note while 
   expect(text()).toContain("Add a note (optional)");
   await click(option("Other"));
   expect(text()).not.toContain("Add a note");
-  expect(text()).toContain("Your answer (required)");
+  expect(text()).toContain(messageText("en", "report.yourAnswer"));
   await click(buttonNamed("Submit"));
   expect(panel.submits()).toHaveLength(0);
-  expect(text()).toContain("Enter a value.");
+  expect(text()).toContain(messageText("en", "report.invalid.required"));
   typeInEditor(editorField(document.querySelector("[data-page-field=color_answer]")!), "Green");
   await click(buttonNamed("Submit"));
   expect(panel.submits()).toEqual([{ type: "submit_question_set", question_set: "q1", data: { color: "__other__", color_answer: "Green" }, segments: { color_answer: [{ kind: "text", text: "Green" }] } }]);
@@ -341,7 +342,7 @@ it("raises the error, unlocks the fields and keeps the draft when the delivery c
   await click(buttonNamed("Submit"));
   await settle();
   expect(errorAlerts.getSnapshot()).toHaveLength(1);
-  expect(errorAlerts.getSnapshot()[0].title).toBe("Could not submit the answers");
+  expect(errorAlerts.getSnapshot()[0].title).toBe(messageText("en", "questions.submitFailedTitle"));
   expect(errorAlerts.getSnapshot()[0].error).toMatchObject({ code: "session_not_running" });
   expect(document.getElementById("questions-submit")?.getAttribute("aria-busy")).not.toBe("true");
   expect(option("Blue").checked).toBe(true);
@@ -376,7 +377,7 @@ it("keeps the draft and the question shown across the panel going away and comin
 it("shows the failure card with Try again when the set cannot be loaded, and loads it on retry", async () => {
   const panel = mount([COLOR], { refuseLoad: true });
   await settle();
-  expect(text()).toContain("Could not load these questions");
+  expect(text()).toContain(messageText("en", "questions.loadFailed"));
   expect(document.querySelector("[data-question-page]")).toBeNull();
   panel.control.refuseLoad = false;
   await click(buttonNamed("Try again"));
@@ -649,7 +650,7 @@ it("checks every field of a question of several fields before sending, then send
   enter(panel, { channel: "stable", count: "20", mode: "safe", extras: ["docs", "logs"] });
   await click(buttonNamed("Submit"));
   expect(panel.submits()).toHaveLength(0);
-  expect(text()).toContain("Enter a value.");
+  expect(text()).toContain(messageText("en", "report.invalid.required"));
   expect(text()).toMatch(/Enter \u2068?10\u2069? or less\./);
   expect(text()).toContain("Choose 1 or fewer.");
   expect(document.activeElement?.closest("[data-page-field]")?.getAttribute("data-page-field")).toBe("version");
@@ -658,7 +659,7 @@ it("checks every field of a question of several fields before sending, then send
   await click(buttonNamed("Submit"));
   await settle();
   expect(panel.submits()).toHaveLength(0);
-  expect(text()).toContain("The value could not be checked against the expected format.");
+  expect(text()).toContain(messageText("en", "report.invalid.patternUnchecked"));
 });
 
 it("sends a question of several fields once its pattern is gone, every answer in the set's order and the text area as segments", async () => {

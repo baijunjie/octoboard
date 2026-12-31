@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { daemonError } from "../../test/daemonError";
 import type { ClientRequestBody, ParsedMcpServer } from "../../protocol";
 import { click, type, withoutIsolates } from "../../test/dom";
@@ -70,8 +71,8 @@ it("reads pasted JSON and lists every server, those that would be skipped marked
     expect(row.textContent).toContain("Skipped");
     expect(checkbox(row).checked).toBe(false);
   }
-  expect(kept.textContent).toContain("A connector already has this name.");
-  expect(socket.textContent).toContain("Its transport is not one sessions can be given.");
+  expect(kept.textContent).toContain(messageText("en", "settings.extensions.mcpJson.skip.name_taken"));
+  expect(socket.textContent).toContain(messageText("en", "settings.extensions.mcpJson.skip.unsupported_transport"));
   expect(rooted.textContent).toContain("Its cwd field cannot be given to sessions.");
   expect(button(dialog, "Create 2 connectors")).toBeDefined();
 });
@@ -115,7 +116,7 @@ it("stops at a refusal, and reads the JSON again so what was created reads as ta
 it("says under the field when the text is not MCP JSON, or is blank, without leaving the first step", async () => {
   const { dialog, sent } = mount();
   await submit(dialog);
-  expect(dialog.textContent).toContain("Paste MCP JSON, or choose a file.");
+  expect(dialog.textContent).toContain(messageText("en", "settings.extensions.mcpJson.textRequired"));
   expect(sent).toEqual([]);
   type(field(dialog), "nope");
   await submit(dialog);
@@ -137,7 +138,7 @@ it("says under the field when the JSON holds no server, without leaving the firs
   const { dialog } = mount({ parsed: [] });
   type(field(dialog), "{}");
   await submit(dialog);
-  expect(dialog.textContent).toContain("The JSON holds no MCP servers.");
+  expect(dialog.textContent).toContain(messageText("en", "settings.extensions.mcpJson.none"));
   expect(field(dialog).value).toBe("{}");
   expect(button(dialog, "Back")).toBeUndefined();
 });

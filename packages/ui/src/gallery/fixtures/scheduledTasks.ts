@@ -758,7 +758,7 @@ export const scheduledTasksScenarios: Scenario[] = [
     category: "normal",
     title: "Scheduled tasks page with no tasks",
     description:
-      "With nothing scheduled the content area shows the empty state alone, centred in it: the glyph, No scheduled tasks yet, the line saying what a scheduled task does, and New scheduled task as the panel's action. The sidebar keeps its header with the add button and holds one compact empty row in the list's place, whose press starts New scheduled task too. The breadcrumb has no task after Scheduled tasks.",
+      "With nothing scheduled the content area shows the empty state alone, centred in it: the glyph, No scheduled tasks yet, the line explaining that you can create a task manually or ask an agent to create one, and New scheduled task as the panel's action. The sidebar keeps its header with the add button and holds one compact empty row in the list's place, whose press starts New scheduled task too. The breadcrumb has no task after Scheduled tasks.",
     state,
     scheduledTasks: { tasks: [] },
     steps: [showPage],

@@ -4449,7 +4449,7 @@ export const ja: Translation<"other"> = {
   "scheduledTasks.new": "新しいスケジュールタスク",
   "scheduledTasks.listFailedTitle": "スケジュールタスクを読み込めませんでした",
   "scheduledTasks.empty": "スケジュールタスクはまだありません",
-  "scheduledTasks.empty.description": "タスクは手動で作成することも、エージェントに作成を依頼することもできます。指定した時刻にセッションが始まり、プロンプトが送信されます。",
+  "scheduledTasks.empty.description": "タスクは手動で作成することも、エージェントに作成を依頼することもできます。",
   "scheduledTasks.noWorkspaces": "先にワークスペースを追加してください。スケジュールタスクはワークスペースでセッションを開始します。",
   "scheduledTasks.noWorkspaces.description": "スケジュールタスクはワークスペースでセッションを開始します。",
   "scheduledTasks.actionsLabel": "スケジュールタスク {name} の操作",

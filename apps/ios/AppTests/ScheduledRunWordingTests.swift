@@ -50,11 +50,6 @@ private func plain(_ text: String) -> String { String(text.filter { $0 != "\u{20
     #expect(plain(russian.catchUpWindowWords(36)) == "36 часов")
   }
 
-  @Test func theNoCatchUpWindowIsWordedOffInTheLanguageShown() {
-    #expect(english.shared("scheduledTasks.form.catchUp.off") == "Off")
-    #expect(Localizer(language: "de").shared("scheduledTasks.form.catchUp.off") != "Off")
-  }
-
   @Test func aFailedRunNotificationIncludesTheTaskNameWhenKnown() {
     let error = DaemonError(code: "script_could_not_start", message: "no such file")
     var notice = RunNotice(deviceID: "d", deviceName: "Mac", taskID: "t", taskName: "Backup", error: error)

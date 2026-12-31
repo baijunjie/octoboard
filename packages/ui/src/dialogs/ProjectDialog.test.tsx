@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
@@ -42,14 +43,14 @@ it("preselects the agent detected for a typed directory, and only the latest ans
   expect(agentValue()).toBe("grok");
 });
 
-const emptyProjectHint = "An empty project will be created in this directory.";
+const emptyProjectHint = format("en", "dialog.project.createEmptyHint");
 
 it("describes creating an empty project only after the directory is confirmed missing, and clears the hint as the path changes", async () => {
   const pending = render();
   const directory = input("Directory");
   expect(document.body.textContent).not.toContain(emptyProjectHint);
   type(directory, "~/code/new-project");
-  expect(document.body.textContent).toContain("Checking the directory…");
+  expect(document.body.textContent).toContain(format("en", "dialog.project.pathChecking"));
   expect(document.body.textContent).not.toContain(emptyProjectHint);
   await settle(PAST_LOCAL_DETECTION_MS);
   await answer(pending[0], null, false);
@@ -60,7 +61,7 @@ it("describes creating an empty project only after the directory is confirmed mi
 
   type(directory, "~/code/existing");
   expect(document.body.textContent).not.toContain(emptyProjectHint);
-  expect(document.body.textContent).toContain("Checking the directory…");
+  expect(document.body.textContent).toContain(format("en", "dialog.project.pathChecking"));
   await settle(PAST_LOCAL_DETECTION_MS);
   await answer(pending[1], null, true);
   expect(document.body.textContent).not.toContain(emptyProjectHint);
@@ -197,10 +198,10 @@ async function failedProbe(error: Error) {
 
 it("offers Try again for a remote that could not be reached, and describes the field by the failure's words alone", async () => {
   const pending = await failedProbe(new CodedError("plain", "git_remote_unreachable", { detail: "fatal: unable to access" }));
-  expect(urlAlert()!.textContent).toContain("The repository could not be read.");
+  expect(urlAlert()!.textContent).toContain(format("en", "daemon.git_remote_unreachable.summary"));
   expect(tryAgain()).toBeDefined();
   const described = input("Repository URL").getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)!.textContent).join(" ");
-  expect(described).toContain("The repository could not be read.");
+  expect(described).toContain(format("en", "daemon.git_remote_unreachable.summary"));
   expect(described).not.toContain("Try again");
   await act(async () => tryAgain().click());
   expect(pending[1].body).toEqual({ type: "probe_git_remote", remote_url: "https://example.com/o/r.git", asked_by_person: true });

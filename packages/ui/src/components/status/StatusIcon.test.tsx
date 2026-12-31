@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../../i18n/catalog";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -84,7 +85,7 @@ it("draws starting, switching and reconnecting alike, apart from the name they c
 it("draws a status this client does not know as a neutral dashed circle, still", () => {
   const container = mountForTooltip(<StatusIcon status="unknown" />);
   const slot = container.querySelector("[role=img]")!;
-  expect(slot.getAttribute("aria-label")).toBe("Status unknown");
+  expect(slot.getAttribute("aria-label")).toBe(format("en", "session.status.unknown"));
   const glyph = slot.firstElementChild!;
   expect(glyph.classList.contains("lucide-circle-dashed")).toBe(true);
   // Not the "?" of the help tips.

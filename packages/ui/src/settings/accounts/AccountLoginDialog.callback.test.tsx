@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../../components/announce/StatusAnnouncer";
 import { firstWriteDelayPassed } from "../../components/announce/statusAnnouncerTestSupport";
@@ -109,7 +110,7 @@ it("offers no field in the desktop app's own window on the daemon's machine", as
   const local = setup({ isLocal: true, desktop: true });
   await settleFrames();
   expect(local.field()).toBeUndefined();
-  expect(local.text()).not.toContain("Page did not open after authorizing?");
+  expect(local.text()).not.toContain(messageText("en", "settings.signInCallback.disclosure"));
 });
 
 it("folds the field under a disclosure in a browser reaching the daemon at a loopback address, which may be an SSH forward", async () => {
@@ -117,18 +118,18 @@ it("folds the field under a disclosure in a browser reaching the daemon at a loo
   await settleFrames();
   const trigger = Array.from(dialog().querySelectorAll("button")).find((found) => found.textContent === "Page did not open after authorizing?")!;
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
-  expect(text()).not.toContain("After you authorize, the browser cannot open the page it is sent to.");
+  expect(text()).not.toContain(messageText("en", "settings.signInCallback.prompt"));
   await click(trigger);
   await settleFrames();
   expect(field()).toBeDefined();
-  expect(text()).toContain("If the page after authorizing did not open, copy the whole address from the browser’s address bar and paste it here.");
+  expect(text()).toContain(messageText("en", "settings.signInCallback.ifNotOpened"));
 });
 
 it("asks for the address in a desktop window on a daemon elsewhere where the forward is not asked for", async () => {
   const { field, text } = setup({ isLocal: false, desktop: true });
   await settleFrames();
   expect(field()).toBeDefined();
-  expect(text()).not.toContain("Page did not open after authorizing?");
+  expect(text()).not.toContain(messageText("en", "settings.signInCallback.disclosure"));
 });
 
 it("offers the field in a window that cannot tell whether it is on the daemon's machine", async () => {
@@ -141,7 +142,7 @@ it("offers no field for a login with no loopback callback, even from another com
   const { field, text } = setup({ login: waiting({ callback: undefined }) });
   await settleFrames();
   expect(field()).toBeUndefined();
-  expect(text()).not.toContain("Page did not open after authorizing?");
+  expect(text()).not.toContain(messageText("en", "settings.signInCallback.disclosure"));
 });
 
 it.each([["not asked for, as in a browser at an address other than a loopback one", undefined], ["unavailable", forwardOf("unavailable")]])("asks for the address as the way to finish where the forward is %s, with an example of it", async (_, forward) => {
@@ -149,32 +150,32 @@ it.each([["not asked for, as in a browser at an address other than a loopback on
   await settleFrames();
   expect(field()).toBeDefined();
   expect(withoutIsolates(field()!.placeholder)).toBe("Ex. http://localhost:1455/auth/callback?code=…");
-  expect(text()).toContain("After you authorize, the browser cannot open the page it is sent to. Copy the whole address from the browser’s address bar and paste it here.");
-  expect(text()).not.toContain("Page did not open after authorizing?");
+  expect(text()).toContain(messageText("en", "settings.signInCallback.prompt"));
+  expect(text()).not.toContain(messageText("en", "settings.signInCallback.disclosure"));
 });
 
 it("says under the field that an address is wanted when Send is pressed with none, and not after one was delivered", async () => {
   const { request, button, field, text } = setup();
   await settleFrames();
   // Nothing said before a submit.
-  expect(text()).not.toContain("Paste the address from the browser.");
+  expect(text()).not.toContain(messageText("en", "settings.signInCallback.required"));
   // Send is available with nothing typed.
   expect(button("Send")!.hasAttribute("disabled")).toBe(false);
   expect(button("Send")!.getAttribute("aria-disabled")).not.toBe("true");
   await click(button("Send"));
   await settleFrames();
   expect(request).not.toHaveBeenCalled();
-  expect(text()).toContain("Paste the address from the browser.");
+  expect(text()).toContain(messageText("en", "settings.signInCallback.required"));
   expect(field()!.getAttribute("aria-invalid")).toBe("true");
   // Typing takes the message away; the field emptied by a delivery does not bring it back.
   type(field()!, PASTED);
   await settleFrames();
-  expect(text()).not.toContain("Paste the address from the browser.");
+  expect(text()).not.toContain(messageText("en", "settings.signInCallback.required"));
   await click(button("Send"));
   await settleFrames();
   expect(field()!.value).toBe("");
   expect(text()).toContain("Address sent.");
-  expect(text()).not.toContain("Paste the address from the browser.");
+  expect(text()).not.toContain(messageText("en", "settings.signInCallback.required"));
   expect(field()!.getAttribute("aria-invalid")).not.toBe("true");
 });
 
@@ -186,7 +187,7 @@ it.each(["forwarding", "forwarded"] as const)("folds the field under a disclosur
   await click(trigger);
   await settleFrames();
   expect(field()).toBeDefined();
-  expect(text()).toContain("If the page after authorizing did not open, copy the whole address from the browser’s address bar and paste it here.");
+  expect(text()).toContain(messageText("en", "settings.signInCallback.ifNotOpened"));
 });
 
 it("lays out a typed address left to right, and the placeholder in the UI's direction", async () => {
@@ -241,7 +242,7 @@ it("brings a folded field out of its disclosure when the forward fails, and does
   await settleFrames();
   expect(trigger()).toBeUndefined();
   expect(field()).toBeDefined();
-  expect(withoutIsolates(dialog().textContent)).toContain("After you authorize, the browser cannot open the page it is sent to.");
+  expect(withoutIsolates(dialog().textContent)).toContain(messageText("en", "settings.signInCallback.prompt"));
   setForward(forwardOf("forwarding"));
   await settleFrames();
   expect(trigger()).toBeUndefined();
@@ -309,12 +310,12 @@ it("sends the pasted address, holds Send while it goes, and says once it was del
   await act(async () => deliver(ACK));
   await settleFrames();
   expect(field()!.value).toBe("");
-  expect(text()).toContain("Address sent. Waiting for the result…");
+  expect(text()).toContain(messageText("en", "settings.signInCallback.sent"));
   expect(button("Send")!.getAttribute("aria-busy")).not.toBe("true");
   // The field emptied, Send keeps focus rather than dropping it to the page.
   expect(document.activeElement).toBe(button("Send"));
   await firstWriteDelayPassed();
-  expect([...document.querySelectorAll('[role="status"]')].some((region) => region.textContent === "Address sent. Waiting for the result…")).toBe(true);
+  expect([...document.querySelectorAll('[role="status"]')].some((region) => region.textContent === messageText("en", "settings.signInCallback.sent"))).toBe(true);
 });
 
 it("announces the delivered address from outside the disclosure, and has no status region while the disclosure is closed", async () => {
@@ -344,8 +345,8 @@ it("announces the delivered address from outside the disclosure, and has no stat
   await click(trigger());
   await settleFrames();
   await firstWriteDelayPassed();
-  expect(withoutIsolates(dialog().textContent)).toContain("Address sent. Waiting for the result…");
-  expect(statuses().some((region) => region.textContent === "Address sent. Waiting for the result…")).toBe(false);
+  expect(withoutIsolates(dialog().textContent)).toContain(messageText("en", "settings.signInCallback.sent"));
+  expect(statuses().some((region) => region.textContent === messageText("en", "settings.signInCallback.sent"))).toBe(false);
   expect(statuses().length).toBe(others + 1);
   // The line nothing is saying stays readable to a screen reader.
   expect(sentLine(dialog())!.getAttribute("aria-hidden")).toBeNull();
@@ -353,7 +354,7 @@ it("announces the delivered address from outside the disclosure, and has no stat
   type(field()!, `${PASTED}&again=1`);
   await click(button("Send"));
   await settleFrames();
-  expect(statuses().some((region) => region.textContent === "Address sent. Waiting for the result…")).toBe(true);
+  expect(statuses().some((region) => region.textContent === messageText("en", "settings.signInCallback.sent"))).toBe(true);
   expect(sentLine(dialog())!.getAttribute("aria-hidden")).toBe("true");
 });
 
@@ -376,7 +377,7 @@ it("leaves a delivery said in the disclosure unsaid when the field comes out of 
   await firstWriteDelayPassed();
   expect(trigger()).toBeUndefined();
   expect(statuses().length).toBe(others + 1);
-  expect(statuses().some((region) => region.textContent === "Address sent. Waiting for the result…")).toBe(false);
+  expect(statuses().some((region) => region.textContent === messageText("en", "settings.signInCallback.sent"))).toBe(false);
   expect(sentLine(dialog())!.getAttribute("aria-hidden")).toBeNull();
 });
 
@@ -422,14 +423,14 @@ it("clears the message asking for an address when the login is started again", a
   await settleFrames();
   await click(button("Send"));
   await settleFrames();
-  expect(text()).toContain("Paste the address from the browser.");
+  expect(text()).toContain(messageText("en", "settings.signInCallback.required"));
   set([waiting({ status: "failed", failure: { code: "login_failed", params: { agent: "Claude Code", detail: "denied" }, message: "denied" } })]);
   await settleFrames();
   await click(button("Log in again"));
   await settleFrames();
   set([waiting()]);
   await settleFrames();
-  expect(text()).not.toContain("Paste the address from the browser.");
+  expect(text()).not.toContain(messageText("en", "settings.signInCallback.required"));
   expect(field()!.getAttribute("aria-invalid")).not.toBe("true");
 });
 

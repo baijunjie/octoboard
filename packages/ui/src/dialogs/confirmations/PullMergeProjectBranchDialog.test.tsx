@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../../i18n/catalog";
 import { act, useState } from "react";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 
@@ -48,7 +49,7 @@ it("asks for the pull and merge of the named project, stating the counts and the
   expect(dialog.querySelector("h2")?.textContent).toBe("Pull and merge");
   expect(dialog.textContent).toContain("Website");
   expect(dialog.textContent).toContain("has diverged from its upstream: 2 commits ahead and 3 commits behind.");
-  expect(dialog.textContent).toContain("creates a merge commit");
+  expect(dialog.textContent).toContain(format("en", "dialog.pullMerge.message"));
   expect(dialog.querySelector("button[type=submit]")?.textContent).toBe("Pull and merge");
   expect(dialog.textContent).toContain("Cancel");
 });
@@ -121,8 +122,8 @@ it("turns into a failure modal for the pull, with the conflicted paths under Err
   expect(errorAlerts.getSnapshot()).toEqual([]);
   const dialogs = [...document.querySelectorAll('[role="alertdialog"]')];
   expect(dialogs).toHaveLength(1);
-  expect(dialogs[0].textContent).toContain("Could not pull the branch");
-  expect(dialogs[0].textContent).toContain("the merge was cancelled and nothing changed");
+  expect(dialogs[0].textContent).toContain(format("en", "sidebar.project.pullFailedTitle"));
+  expect(dialogs[0].textContent).toContain(format("en", "daemon.pull_merge_conflict.summary"));
   expect(dialogs[0].querySelector("pre")?.textContent).toBe(detail);
   expect([...dialogs[0].querySelectorAll("button[type=submit]")].map((button) => button.textContent)).not.toContain("Pull and merge");
 });
@@ -162,7 +163,7 @@ it("raises an alert for any other refusal of the confirmed pull, and says nothin
   await confirm();
   expect(onClose).not.toHaveBeenCalled();
   expect(showNotice).not.toHaveBeenCalled();
-  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ title: "Could not pull the branch", error: expect.objectContaining({ code: "git_pull_failed" }) })]);
+  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ title: format("en", "sidebar.project.pullFailedTitle"), error: expect.objectContaining({ code: "git_pull_failed" }) })]);
 });
 
 it("treats a reply that asks for a merge to a request that already confirmed one as an unexpected failure", async () => {
@@ -170,7 +171,7 @@ it("treats a reply that asks for a merge to a request that already confirmed one
   await confirm();
   expect(onClose).not.toHaveBeenCalled();
   expect(showNotice).not.toHaveBeenCalled();
-  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ title: "Could not pull the branch" })]);
+  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ title: format("en", "sidebar.project.pullFailedTitle") })]);
   expect(errorAlerts.getSnapshot()).toHaveLength(1);
 });
 

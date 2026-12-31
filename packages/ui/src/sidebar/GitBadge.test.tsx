@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import React, { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -246,7 +247,7 @@ for (const placement of PLACEMENTS) {
 
   it(`shows no tooltip for the state whose visible text already says it, on ${placement.name}`, () => {
     const badge = placement.mount(gitStatusOf(web.id, { branch: null, upstream: null }), "git-branch");
-    expect(badge.textContent).toBe("No commits yet");
+    expect(badge.textContent).toBe(messageText("en", "sidebar.git.noCommitsYet"));
     expect(hoverAndRead(badge)).toBeUndefined();
     expect(hoverAndRead(badge.querySelector("svg.lucide-git-branch")!)).toBeUndefined();
     expect(badge.getAttribute("tabindex")).toBeNull();

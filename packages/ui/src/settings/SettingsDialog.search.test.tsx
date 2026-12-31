@@ -7,7 +7,7 @@ import { FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { booleanSetting } from "../configuration/booleanSettings";
 import examples from "../../../../contracts/direct/v1/management.json";
 import { MACOS_MACHINE, remoteAccessOf } from "../fixtures/builders";
-import { translatorFor } from "../i18n/catalog";
+import { messageText, translatorFor } from "../i18n/catalog";
 import { currentLanguage, setLanguage } from "../i18n/language";
 import { LanguageProvider } from "../i18n/react";
 import { ThemeProvider } from "../preferences/theme";
@@ -375,7 +375,7 @@ describe("a search that finds nothing", () => {
     expect(document.querySelector('[role="tablist"]')!.closest("[hidden]")).not.toBeNull();
     expect(panel()!.hidden).toBe(true);
     expect(document.body.textContent).toContain("No matching settings");
-    expect(document.querySelector('[role="status"]')?.textContent).toBe("No setting matches the search.");
+    expect(document.querySelector('[role="status"]')?.textContent).toBe(messageText("en", "settings.search.none.sentence"));
   });
 
   it("keeps the column's decorative ground, divider included, while nothing is found", async () => {
@@ -775,7 +775,7 @@ describe("a row that waits on a read of the system", () => {
     await search("launch at login");
     // No tab and no count for a row that is not on screen: the search finds nothing yet.
     expect(shownTabs()).toEqual([]);
-    expect(status()).toBe("No setting matches the search.");
+    expect(status()).toBe(messageText("en", "settings.search.none.sentence"));
     expect(shownEntries()).toEqual([]);
     await read.resolve("disabled");
     expect(tabNames()).toEqual(["General, 1 matching setting"]);
@@ -795,7 +795,7 @@ describe("a row that waits on a read of the system", () => {
     await act(async () => void vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
     await search("screen recording");
     expect(shownTabs()).toEqual([]);
-    expect(status()).toBe("No setting matches the search.");
+    expect(status()).toBe(messageText("en", "settings.search.none.sentence"));
     await read.resolve({ screenRecording: false, accessibility: true });
     expect(tabNames()).toEqual(["Permissions, 1 matching setting"]);
     expect(selectedTab()?.textContent).toContain("Permissions");
@@ -859,7 +859,7 @@ describe("when the permissions cannot be read", () => {
     expect(shownEntries()).toEqual(["permissions.unreadable"]);
     expect(alertText()).toContain("Could not read the permissions");
     expect(document.body.textContent).not.toContain("No matching settings");
-    expect(status()).not.toBe("No setting matches the search.");
+    expect(status()).not.toBe(messageText("en", "settings.search.none.sentence"));
   });
 
   it("brings the Permissions section on screen when the selected one has no match, and announces the one match", async () => {

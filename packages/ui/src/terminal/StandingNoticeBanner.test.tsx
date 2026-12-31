@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format, messageText } from "../i18n/catalog";
 import { act } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -94,12 +95,12 @@ describe("the banner", () => {
     const one = mountBanner([plain]);
     // The list says what the bar's sentence does not: the remedy of the failure it nests.
     const bar = one.container.querySelector("span[aria-hidden=true]")!.textContent!;
-    expect(bar).not.toContain("Fix or skip the slow step in the shell");
+    expect(bar).not.toContain(messageText("en", "daemon.shell_environment_timeout.recovery"));
     expect(bar).not.toContain("env -0");
     expect(one.button("Details")).toBeDefined();
     press(one.button("Details")!);
     expect(one.entries()).toHaveLength(1);
-    expect(one.entries()[0]!.textContent).toContain("Fix or skip the slow step in the shell");
+    expect(one.entries()[0]!.textContent).toContain(messageText("en", "daemon.shell_environment_timeout.recovery"));
   });
 
   it("says only how many several notices are, with All in place of Details, as they come and go", () => {
@@ -191,9 +192,9 @@ describe("the banner", () => {
   it("says on the bar that a message waits on an input box that cannot be read, and under Details what to do", () => {
     const { container, button, entries } = mountBanner([waiting]);
     const bar = container.querySelector("span[aria-hidden=true]")!.textContent!;
-    expect(bar).toBe("A message from the app is waiting because this session's input box cannot be read. A list or another view may be covering it.");
+    expect(bar).toBe(messageText("en", "daemon.message_waits_on_input.summary"));
     press(button("Details")!);
-    expect(entries()[0]!.textContent).toContain("Close the list or view, or send or clear what the input box holds, so the message can go in.");
+    expect(entries()[0]!.textContent).toContain(messageText("en", "daemon.message_waits_on_input.recovery"));
   });
 
   it.each([
@@ -230,7 +231,7 @@ describe("the banner", () => {
   it("lists what was left out of the session under Details, each with its kind, its reason and the agent's own words", () => {
     const { container, button, entries } = mountBanner([skipped]);
     const bar = container.querySelector("span[aria-hidden=true]")!.textContent!;
-    expect(bar).toBe("Some skills, agents or commands were left out of this session.");
+    expect(bar).toBe(messageText("en", "daemon.items_skipped"));
     press(button("Details")!);
     const items = [...entries()[0]!.querySelectorAll("li")].map((item) => item.textContent);
     expect(items).toEqual([
@@ -254,7 +255,7 @@ describe("the banner", () => {
 
   it("says on the bar that some agents run on their starter's model, and under Details which and why", () => {
     const { container, button, entries } = mountBanner([unmatched]);
-    expect(container.querySelector("span[aria-hidden=true]")!.textContent).toBe("Some agents run on the model of the agent that starts them.");
+    expect(container.querySelector("span[aria-hidden=true]")!.textContent).toBe(messageText("en", "daemon.agent_models_unmatched.summary"));
     press(button("Details")!);
     const text = comparable(entries()[0]!.textContent!);
     expect(text).toContain(comparable("Codex has no model matching the one these agents ask for: reviewer (opus), kit:security (sonnet)."));
@@ -269,7 +270,7 @@ describe("the banner", () => {
     const region = list()!.querySelector<HTMLElement>("[role=region]");
     expect(region !== null).toBe(overflows);
     if (!region) return;
-    expect(region.getAttribute("aria-label")).toBe("Items to note in this session");
+    expect(region.getAttribute("aria-label")).toBe(messageText("en", "terminal.standingNotice.list"));
     expect(region.tabIndex).toBe(0);
     expect(region.querySelectorAll("section")).toHaveLength(2);
   });
@@ -392,21 +393,21 @@ describe("the banner", () => {
       return mountHost(<Said />, { daemon: testDaemon() }).querySelector("#said")!.textContent!;
     };
     expect(said(skipped)).toBe([
-      "Some skills, agents or commands were left out of this session.",
-      `${isolate("lint")}: ${isolate("Codex")} or the project already has one with this name.`,
-      `${isolate("mute")}: ${isolate("Codex")} did not accept it.`,
-      `${isolate("later")}: It was left out of this session.`,
+      messageText("en", "daemon.items_skipped"),
+      format("en", "terminal.standingNotice.skipped.spoken", { name: isolate("lint"), reason: format("en", "terminal.standingNotice.skipped.nameTaken", { agent: isolate("Codex") }) }),
+      format("en", "terminal.standingNotice.skipped.spoken", { name: isolate("mute"), reason: format("en", "terminal.standingNotice.skipped.notAccepted", { agent: isolate("Codex") }) }),
+      format("en", "terminal.standingNotice.skipped.spoken", { name: isolate("later"), reason: format("en", "terminal.standingNotice.skipped.unknownReason") }),
     ].join(" "));
     expect(said(hooks)).not.toContain("left out");
     // Speech has no Details, so it takes the whole message: which agents, why, and what they run on.
-    expect(comparable(said(unmatched))).toBe(comparable("Codex has no model matching the one these agents ask for: reviewer (opus), kit:security (sonnet). They run on the model of the agent that starts them."));
+    expect(comparable(said(unmatched))).toBe(comparable(format("en", "daemon.agent_models_unmatched", { agent: "Codex", agents: "reviewer (opus), kit:security (sonnet)" })));
   });
 
   it("names, both listed and spoken, the item whose name another item that was left out holds", () => {
     const holding = standingNoticeOf("items_skipped", { agent: "Codex" }, "Left out.", 17, [{ kind: "skill", name: "kit", reason: "holds_name_taken", other: "lint" }]);
     const Said = () => <p id="said">{useStandingNoticeAnnouncement(holding)}</p>;
     const said = mountHost(<Said />, { daemon: testDaemon() }).querySelector("#said")!.textContent!;
-    expect(said).toContain(`${isolate("kit")}: It contains the skill ${isolate("lint")}, whose name is already in use.`);
+    expect(said).toContain(format("en", "terminal.standingNotice.skipped.spoken", { name: isolate("kit"), reason: format("en", "terminal.standingNotice.skipped.holdsNameTaken", { other: isolate("lint") }) }));
   });
 
   it("describes the dismiss button by the bar's summary, so a screen reader reaching the bar hears it", () => {
@@ -433,7 +434,7 @@ describe("the banner", () => {
     // The earlier one nests the failure that made the launch plain: its reason in the sentence, its own remedy under it
     // and its details (the command that did not finish) after.
     expect(earlier!.textContent).toContain("Reason: A shell startup file is probably blocked");
-    expect(earlier!.textContent).toContain("Fix or skip the slow step in the shell");
+    expect(earlier!.textContent).toContain(messageText("en", "daemon.shell_environment_timeout.recovery"));
     expect(earlier!.querySelector("code")?.textContent).toBe("/bin/zsh -l -i -c 'env -0'");
   });
 
@@ -531,7 +532,7 @@ describe("messages waiting on the input box", () => {
 
   it("alone say so on the bar, with Send now in Details only", () => {
     const { bar, button, sendNow } = mountWaits([own], []);
-    expect(bar()).toBe("A message is waiting for the input box");
+    expect(bar()).toBe(messageText("en", "queue.wait.announced"));
     expect(button("Send now")).toBeUndefined();
     press(button("Details")!);
     expect(sendNow("q")).toBeDefined();
@@ -546,8 +547,8 @@ describe("messages waiting on the input box", () => {
     expect(entry("q").textContent).not.toContain("also sends");
     expect(comparable(entry("l:7").textContent!)).toContain(comparable("Sent to this session by Lead the release"));
     expect(entry("l:7").textContent).toContain("Report\n\n  - back");
-    expect(entry("l:7").textContent).toContain("Goes in after the message before it.");
-    expect(entry("l:7").textContent).toContain("Sending it now also sends the messages waiting before it.");
+    expect(entry("l:7").textContent).toContain(messageText("en", "queue.wait.behind"));
+    expect(entry("l:7").textContent).toContain(messageText("en", "queue.wait.sendsBefore"));
     expect(entry("l:7").textContent).not.toContain("Send or clear");
   });
 
@@ -576,7 +577,7 @@ describe("messages waiting on the input box", () => {
     press(button("All")!);
     expect(entry("l:1").textContent).toContain(t("queue.from.app"));
     expect(entry("l:2").textContent).toContain("Your message");
-    expect(entry("l:3").textContent).toContain("Sent to this session by another session");
+    expect(entry("l:3").textContent).toContain(messageText("en", "queue.from.session"));
     expect(entry("l:4").textContent).toContain("Sender unknown");
     // The first has none before it.
     expect(entry("l:1").textContent).not.toContain("Goes in after");
@@ -657,7 +658,7 @@ describe("messages waiting on the input box", () => {
     tell([], [{ ...peer, wait: { reason: "unreadable", place: 0, within_ms: 9_000 } }]);
     expect(bar()).toBeUndefined();
     tell([], [{ ...peer, wait: { reason: "unreadable", place: 0, within_ms: 9_000 } }, { ...peer, id: "l:9" }]);
-    expect(bar()).toBe("A message is waiting for the input box");
+    expect(bar()).toBe(messageText("en", "queue.wait.announced"));
   });
 
   it("show again for a queued message sent anew, though not for one held on while no wait is told", () => {
@@ -669,6 +670,6 @@ describe("messages waiting on the input box", () => {
     expect(bar()).toBeUndefined();
     tell([{ ...untold, state: "waiting" }], []);
     tell([own], []);
-    expect(bar()).toBe("A message is waiting for the input box");
+    expect(bar()).toBe(messageText("en", "queue.wait.announced"));
   });
 });

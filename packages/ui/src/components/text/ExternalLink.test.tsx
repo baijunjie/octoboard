@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -28,7 +29,7 @@ it("keeps a real destination, visible external marker and accessible description
   expect(anchor.getAttribute("href")).toBe(URL);
   expect(anchor.target).toBe("_blank");
   expect(anchor.rel).toBe("noopener noreferrer");
-  expect(anchor.getAttribute("aria-description")).toBe("Opens in your browser");
+  expect(anchor.getAttribute("aria-description")).toBe(messageText("en", "common.opensExternally"));
   expect(anchor.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(anchor.textContent).toBe("Guide");
 });
@@ -135,7 +136,7 @@ it("reports a failed opener with localized copy, the destination as plain text a
   const anchor = mount(<ExternalLink href={URL}>Guide</ExternalLink>, { kind: "tauri", host: BROWSER_HOST, links: { open: vi.fn().mockRejectedValue(cause) } });
   await act(async () => anchor.click());
   const alert = document.querySelector('[role="alertdialog"]')!;
-  expect(alert.textContent).toContain("The link did not open in a browser. Its address is shown below.");
+  expect(alert.textContent).toContain(messageText("en", "externalLink.unavailable"));
   expect(alert.querySelector("p[dir=ltr]")?.textContent).toBe(URL);
   expect(alert.querySelector("[data-inline-reference]")).toBeNull();
   expect(errorAlerts.getSnapshot()[0].error).toMatchObject({ recovery: "openExternal", cause });
@@ -158,7 +159,7 @@ async function alertForOpenFailure(cause: unknown): Promise<{ alert: Element; er
 
 it("words an address a remote window could not forward by the port and the daemon, without the address to open by hand", async () => {
   const nothing = await alertForOpenFailure(new LinkForwardError("nothing_listening", 3000));
-  expect(plain(nothing.alert)).toContain("Could not open the link");
+  expect(plain(nothing.alert)).toContain(messageText("en", "externalLink.unavailableTitle"));
   expect(plain(nothing.alert)).toContain("Nothing is listening on port 3000 on build-server.");
   expect(nothing.alert.querySelector("p[dir=ltr]")).toBeNull();
   expect(nothing.error).toMatchObject({ recovery: "none" });
@@ -167,7 +168,7 @@ it("words an address a remote window could not forward by the port and the daemo
 it("gives a server that forbids forwarding and a connection that is down their remedies", async () => {
   const refused = await alertForOpenFailure(new LinkForwardError("forwarding_refused", 3000));
   expect(plain(refused.alert)).toContain("The SSH server on build-server does not allow port forwarding");
-  expect(plain(refused.alert)).toContain("Allow TCP forwarding in that SSH server’s settings");
+  expect(plain(refused.alert)).toContain(messageText("en", "error.recovery.forwardRefused"));
 });
 
 it("says a connection that is down is down, and offers the connection remedy", async () => {
@@ -180,7 +181,7 @@ it("raises any other forwarding failure as unexpected, its text kept for Error d
   const failed = await alertForOpenFailure(new LinkForwardError("failed", 3000, "cannot listen on a loopback port"));
   expect(failed.error).toBeInstanceOf(Error);
   expect(failed.error).not.toMatchObject({ recovery: expect.anything() });
-  expect(plain(failed.alert)).not.toContain("Its address is shown below");
+  expect(plain(failed.alert)).not.toContain(messageText("en", "externalLink.unavailable"));
 });
 
 it("shows the forwarded address when the browser itself failed to open it", async () => {
@@ -205,6 +206,6 @@ it("keeps unsafe destinations as noninteractive text", () => {
 
 it("explains that Direct does not support forwarding loopback links", async () => {
   const direct = await alertForOpenFailure(new LinkForwardError("direct", 3000));
-  expect(plain(direct.alert)).toContain("Direct connection does not support forwarding local addresses.");
+  expect(plain(direct.alert)).toContain(messageText("en", "remoteDaemons.direct.loopback"));
   expect(plain(direct.alert)).not.toContain("SSH server");
 });

@@ -1,3 +1,4 @@
+import { messageText } from "../i18n/catalog";
 import { describe, expect, it } from "vitest";
 
 import { avoidUnavailableAccount, settledInitialChoice } from "./openingChoice";
@@ -171,7 +172,7 @@ describe("an account whose last reading found it not logged in", () => {
   it("says why over a switch holding the session, which ends on its own and says nothing", () => {
     const entries = switchEntries(sessionOf("s", "c-1", "p-1", "Title", "idle"), stored, t, {}, readings([signedOut("claude", "w")]));
     expect(switchEntryBlock(t, entries[1], { switching: true, ownChanging: false })?.reason).toEqual({ state: "Not logged in" });
-    expect(switchEntryBlock(t, entries[2], { switching: true, ownChanging: false })).toEqual({ detail: "Unavailable while this session is switching its account" });
+    expect(switchEntryBlock(t, entries[2], { switching: true, ownChanging: false })).toEqual({ detail: messageText("en", "accountChoice.switching.detail") });
   });
 });
 

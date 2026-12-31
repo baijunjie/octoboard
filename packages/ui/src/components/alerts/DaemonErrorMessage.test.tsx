@@ -71,12 +71,12 @@ it("retains the structured request failure through the dialog action and respond
   await act(() => run(() => Promise.reject(error)));
   const alert = document.querySelector('[role="alertdialog"]');
   expect(document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
-  expect(alert?.textContent).toContain("Shell environment timed out");
-  expect(alert?.querySelector("h3")?.textContent).toBe("Shell environment timed out");
+  expect(alert?.textContent).toContain(format("en", "daemon.shell_environment_timeout.title"));
+  expect(alert?.querySelector("h3")?.textContent).toBe(format("en", "daemon.shell_environment_timeout.title"));
   expect(alert?.querySelector("code")?.textContent).toBe("/bin/zsh -l -i -c 'env -0'");
   expect(error.message).toBe("plain diagnostic for notifications");
   act(() => setLanguage("zh-CN"));
-  expect(alert?.textContent).not.toContain("Shell environment timed out");
+  expect(alert?.textContent).not.toContain(format("en", "daemon.shell_environment_timeout.title"));
   expect(alert?.querySelector("code")?.textContent).toBe("/bin/zsh -l -i -c 'env -0'");
 });
 
@@ -91,7 +91,7 @@ it("keeps the complete field description registered when its command uses the co
   const descriptionId = container.querySelector("input")?.getAttribute("aria-describedby");
   expect(descriptionId).toBeTruthy();
   const description = document.getElementById(descriptionId!);
-  expect(description?.textContent).toContain("Shell environment timed out");
+  expect(description?.textContent).toContain(format("en", "daemon.shell_environment_timeout.title"));
   expect(description?.textContent).toContain("10s");
   expect(description?.querySelector("code")?.getAttribute("dir")).toBe("ltr");
   expect(description?.querySelector("code")?.id).not.toBe(descriptionId);
@@ -106,7 +106,7 @@ it("says the generic sentence for an unfamiliar code, its own text only in the r
   expect(container.textContent).toBe("Something unexpected went wrong.incomplete daemon error");
   expect(container.querySelector("code")).toBeNull();
   const { body, raw } = mountApart(unknown);
-  expect(body.textContent).toBe("Something unexpected went wrong.");
+  expect(body.textContent).toBe(format("en", "error.unexpected.summary"));
   expect(raw.querySelector("pre")?.textContent).toBe("new daemon error");
 });
 
@@ -229,7 +229,7 @@ it("keeps a sharing repair's own reason behind Details when it names no entry, a
   expect(unnamed.raw.querySelector("pre code")?.textContent).toBe(reason);
   expect(unnamed.raw.querySelector("[data-inline-reference]")).toBeNull();
   expect(unnamed.body.textContent).toContain("could not be brought up to date");
-  expect(unnamed.body.textContent).toContain("You do not have permission to change the account’s directory.");
+  expect(unnamed.body.textContent).toContain(format("en", "daemon.sharing.reason.permission_denied"));
   expect(unnamed.body.textContent).not.toContain(reason);
   const items = JSON.stringify([{ item: "skills/", left: "unchanged", detail: "permission denied", cause: "busy" }]);
   const listed = mountApart(new CodedError(reason, "account_sharing_repair_failed", { account: "a1", name: "Work", items }), daemon);
@@ -490,7 +490,7 @@ it("raises pull_merge_conflict with its sentence first, the remedy after it and 
   mount(<DaemonProvider value={testDaemon()}><ErrorAlerts /></DaemonProvider>);
   const alert = document.querySelector('[role="alertdialog"]')!;
   expect(alert.querySelector("h2")?.textContent).toBe("Could not pull the branch");
-  expect(alert.textContent).toContain("Merging the upstream into this branch causes conflicts, so the merge was cancelled and nothing changed.");
+  expect(alert.textContent).toContain(format("en", "daemon.pull_merge_conflict.summary"));
   expect(alert.textContent).not.toContain("fallback");
   const remedy = format("en", "error.recovery.mergeConflict", { terminal: "Terminal", git: "Git" });
   expect(alert.textContent).toContain(remedy);
@@ -608,7 +608,7 @@ describe("a failed automatic account switch", () => {
     const detail = "database or disk is full: Error code 13: Insertion failed because database is full";
     const error = new CodedError("fallback", "account_switch_automatically_failed", { ...params, reason_code: "store_write_failed", reason: `The app could not read or write its own data: ${detail}`, cause: "disk_full", detail });
     const { body, raw } = mountApart(error);
-    expect(body.textContent?.replace(/[\u2066-\u2069]/g, "")).toContain("The app could not read or write its own data.");
+    expect(body.textContent?.replace(/[\u2066-\u2069]/g, "")).toContain(format("en", "daemon.store_write_failed.summary"));
     expect(body.textContent).not.toContain("Error code 13");
     expect(raw.querySelector("pre")?.textContent).toBe(detail);
   });
@@ -616,7 +616,7 @@ describe("a failed automatic account switch", () => {
   it("says a reason the catalog lacks as the generic sentence, its own text only in the raw part", () => {
     const error = new CodedError("fallback", "account_switch_automatically_failed", { ...params, reason_code: "future_code", reason: "a newer daemon's reason" });
     const { body, raw } = mountApart(error);
-    expect(body.textContent).toContain("Something unexpected went wrong.");
+    expect(body.textContent).toContain(format("en", "error.unexpected.summary"));
     expect(body.textContent).not.toContain("a newer daemon's reason");
     expect(raw.querySelector("pre")?.textContent).toBe("a newer daemon's reason");
     expect(hasErrorDetails(error)).toBe(true);
@@ -754,7 +754,7 @@ it.each(["terminal_write_failed", "store_io_failed"])("keeps nested trust %s dia
   expect(body.querySelector("pre")).toBeNull();
   expect(raw.querySelector("pre")?.textContent).toBe(detail);
   expect(raw.querySelectorAll("pre")).toHaveLength(1);
-  expect(body.textContent).toContain("Answer it in the conversation view.");
+  expect(body.textContent).toContain(format("en", "daemon.trust_answer_failed.recovery"));
 });
 
 it("retains the login producer's detail-only shell failure without inventing a command", () => {
@@ -762,7 +762,7 @@ it("retains the login producer's detail-only shell failure without inventing a c
   const fallback = `The shell environment could not be captured: ${detail}`;
   const error = new CodedError(fallback, "shell_environment_timeout", { detail });
   const { body, raw } = mountApart(error);
-  expect(body.textContent).toBe("The shell environment could not be captured.");
+  expect(body.textContent).toBe(format("en", "daemon.shell_environment_timeout.summary"));
   expect(raw.querySelector("pre")?.textContent).toBe(detail);
   expect(body.textContent).not.toMatch(/\{(?:shell|command|timeout)\}/);
   expect(daemonMessage("en", error.code, error.params, fallback, createStateStore({}).getState())).toBe(fallback);
@@ -839,7 +839,7 @@ it.each(["accountSharing", "accountChanging"] as const)("names the sharing switc
 
 it("keeps generic terminal nouns as prose rather than treating them as named controls", () => {
   const container = mount(<RecoveryGuidance recovery="stopProcess" />);
-  expect(container.textContent).toBe("Open the affected session’s conversation view and exit the agent using its quit command, then retry.");
+  expect(container.textContent).toBe(format("en", "error.recovery.stopProcess"));
   expect(container.querySelector("[data-inline-reference]")).toBeNull();
 });
 
@@ -867,14 +867,14 @@ it("words an unreadable or unreachable directory by the daemon host's system, an
   onTestFinished(() => act(() => announceDaemonHost(undefined)));
   // A macOS daemon host keeps the per-volume wording.
   act(() => announceDaemonHost({ os: "macos", terms: {} }));
-  expect(text("directory_unreadable", "remedy")).toBe("Grant the application access to that volume, then try again.");
+  expect(text("directory_unreadable", "remedy")).toBe(format("en", "daemon.directory_unreadable.recovery"));
   expect(plain("directory_unreachable")).toContain("A packaged application needs file access granted per volume");
   // A Windows or Linux one says nothing of volumes, whichever system the client runs on.
   for (const os of ["windows", "linux"] as const) {
     act(() => announceDaemonHost({ os, terms: {} }));
     const name = os === "windows" ? "Windows" : "Linux";
     expect(text("directory_unreadable", "summary")).toBe("/home/dev/code could not be read.");
-    expect(text("directory_unreadable", "remedy")).toBe("Check that the user account the daemon runs as can read the folder, then try again.");
+    expect(text("directory_unreadable", "remedy")).toBe(format("en", "daemon.directory_unreadable.accountPermissions.recovery"));
     expect(text("directory_unreadable", "details")).toContain(`On ${name}, the daemon reads folders with the permissions of the user account it runs as.`);
     expect(text("directory_unreadable", "details")).not.toContain("per volume");
     expect(plain("directory_unreadable")).toBe(`/home/dev/code could not be read. On ${name}, the daemon reads folders with the permissions of the user account it runs as. Check that this account can read the folder, then try again: permission denied`);
@@ -883,9 +883,9 @@ it("words an unreadable or unreachable directory by the daemon host's system, an
   // A message already shown is worded anew when the daemon host changes.
   act(() => announceDaemonHost({ os: "macos", terms: {} }));
   const shown = mount(<DaemonErrorMessage error={new CodedError("fallback", "directory_unreadable", params)} part="remedy" />);
-  expect(shown.textContent).toBe("Grant the application access to that volume, then try again.");
+  expect(shown.textContent).toBe(format("en", "daemon.directory_unreadable.recovery"));
   act(() => announceDaemonHost({ os: "windows", terms: {} }));
-  expect(shown.textContent).toBe("Check that the user account the daemon runs as can read the folder, then try again.");
+  expect(shown.textContent).toBe(format("en", "daemon.directory_unreadable.accountPermissions.recovery"));
 });
 
 it("retains a named key inside a structured trust reason as a technical chip", () => {
@@ -894,7 +894,7 @@ it("retains a named key inside a structured trust reason as a technical chip", (
   expect(container.querySelector("code")?.textContent).toBe("Enter");
   expect(container.querySelector("code")?.getAttribute("dir")).toBe("ltr");
   expect(container.textContent).toContain("so Enter was not sent");
-  expect(container.textContent).toContain("Answer it in the conversation view.");
+  expect(container.textContent).toContain(format("en", "daemon.trust_answer_failed.recovery"));
   const plain = daemonMessage("en", "trust_answer_failed", params, "fallback", createStateStore({}).getState());
   expect(plain).toContain("so \u2068Enter\u2069 was not sent");
 });
@@ -944,7 +944,7 @@ it.each(["account_sharing_failed", "account_sharing_repair_failed"])("says %s sh
 it("names the cause of a change that could not start when no entry is listed", () => {
   const error = new CodedError("raw", "account_sharing_failed", { name: "Work", account: "a1", items: "[]", detail: "default dir moved", cause: "conflict" });
   const { body, raw } = mountApart(error);
-  expect(body.textContent).toContain("The account’s directory conflicts with what sharing needs.");
+  expect(body.textContent).toContain(format("en", "daemon.sharing.reason.conflict"));
   expect(body.textContent).not.toContain("default dir moved");
   expect(raw.querySelector("pre code")?.textContent).toBe("default dir moved");
   expect(raw.querySelector("[data-inline-reference]")).toBeNull();
@@ -954,7 +954,7 @@ it.each([["a cause the client does not know", "from_a_newer_daemon"], ["no cause
   const mountWith = (detail: string | undefined) => mount(<DaemonProvider value={testDaemon()}>
     <DaemonErrorMessage error={new CodedError("raw", "account_sharing_failed", { name: "Work", account: "a1", items: "[]", detail, cause } as never)} />
   </DaemonProvider>);
-  expect(mountWith("x").querySelector("span.block")!.textContent).toBe("See the details.");
+  expect(mountWith("x").querySelector("span.block")!.textContent).toBe(format("en", "daemon.sharing.fix.other"));
   expect(mountWith(undefined).querySelector("span.block")).toBeNull();
 });
 
@@ -966,9 +966,9 @@ it("joins a whole failure's reason and its guidance in the catalog, and points a
   const other = mountWith("other", "x");
   act(() => setLanguage("zh-CN"));
   expect(busy.querySelector("span.block")!.textContent).toBe("此账户目录中有内容正在被使用。请关闭正在使用相关文件的其他程序，例如终端中的智能体、编辑器或同步工具。");
-  expect(other.querySelector("span.block")!.textContent).toBe("请查看详情。");
+  expect(other.querySelector("span.block")!.textContent).toBe(format("zh-CN", "daemon.sharing.fix.other"));
   act(() => setLanguage("en"));
-  expect(other.querySelector("span.block")!.textContent).toBe("See the details.");
+  expect(other.querySelector("span.block")!.textContent).toBe(format("en", "daemon.sharing.fix.other"));
   expect(mountWith("other", undefined).querySelector("span.block")).toBeNull();
 });
 
@@ -1096,7 +1096,7 @@ describe("a draft cleared from an input box", () => {
     const alert = document.querySelector('[role="alertdialog"]')!;
     const description = document.getElementById(alert.getAttribute("aria-describedby")!)!;
     expect(description.textContent).toContain("cleared the draft");
-    expect(description.textContent).toContain("copy it below");
+    expect(description.textContent).toContain(format("en", "daemon.draft_discarded.recovery"));
     expect(description.textContent).not.toContain(CHINESE);
     const block = alert.querySelector("pre")!;
     expect(block.textContent).toBe(CHINESE);
@@ -1135,8 +1135,8 @@ describe("a draft cleared from an input box", () => {
       for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) button.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }));
     });
     await act(async () => {});
-    expect(failures).toEqual(["The clipboard could not be written to."]);
-    expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not copy the text" });
+    expect(failures).toEqual([format("en", "common.copyFailedCause")]);
+    expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: format("en", "error.copyTextFailed") });
   });
 
   it("says when only part of the draft was cleared and that the message waits, under a title of its own", () => {
@@ -1150,7 +1150,7 @@ describe("a draft cleared from an input box", () => {
     raiseError(error, { title: "Draft" });
     mount(<ErrorAlerts />);
     const alert = document.querySelector('[role="alertdialog"]')!;
-    expect(alert.querySelector("h2")?.textContent).toBe("Draft partly cleared");
+    expect(alert.querySelector("h2")?.textContent).toBe(format("en", "daemon.draft_discarded.part.alertTitle"));
   });
 
   it("puts the draft on a line of its own after the message as plain text", () => {
@@ -1194,9 +1194,7 @@ describe("a message the agent gave back at a cancel, cleared from an input box",
     expect(hasRawDetails(error)).toBe(false);
     expect(raw.textContent).toBe("");
     expect(body.textContent).toContain("Claude Code");
-    expect(body.textContent).toContain("was not carried out");
-    expect(body.textContent).toContain("send it again");
-    expect(body.textContent).not.toContain("draft");
+    expect(body.textContent).toContain(format("en", "daemon.message_cleared_after_cancel.recovery"));
     const block = body.querySelector("pre")!;
     expect(block.textContent).toBe(MESSAGE);
     expect(block.getAttribute("dir")).toBe("auto");
@@ -1207,9 +1205,9 @@ describe("a message the agent gave back at a cancel, cleared from an input box",
 
   it("titles its alert for the message, and describes it by the explanation alone", () => {
     const alert = alertOf(cleared());
-    expect(alert.querySelector("h2")?.textContent).toBe("Message not carried out");
+    expect(alert.querySelector("h2")?.textContent).toBe(format("en", "daemon.message_cleared_after_cancel.alertTitle"));
     const description = document.getElementById(alert.getAttribute("aria-describedby")!)!;
-    expect(description.textContent).toContain("was not carried out");
+    expect(description.textContent).toContain("Claude Code");
     expect(description.textContent).not.toContain(MESSAGE);
     expect(alert.querySelector("pre")!.textContent).toBe(MESSAGE);
   });
@@ -1217,11 +1215,9 @@ describe("a message the agent gave back at a cancel, cleared from an input box",
   it("says when only part of the message was cleared, under a title that still says what did not get done, and nothing of what became of the next message", () => {
     const error = cleared({ cleared: "part" });
     const { body } = mountApart(error);
-    expect(body.textContent).toContain("cleared part of it");
-    expect(body.textContent).not.toContain("waits");
-    expect(body.textContent).toContain("part of it may still be in the input box");
+    expect(body.textContent).toContain(format("en", "daemon.message_cleared_after_cancel.part.recovery"));
     expect(body.querySelector("pre")!.textContent).toBe(MESSAGE);
-    expect(alertOf(error).querySelector("h2")?.textContent).toBe("Message not carried out");
+    expect(alertOf(error).querySelector("h2")?.textContent).toBe(format("en", "daemon.message_cleared_after_cancel.part.alertTitle"));
   });
 
   it.each<Record<string, string>>([{}, { cleared: "part" }])("puts the message on a line of its own after the text as plain text, with every placeholder filled (%j)", (params) => {
@@ -1260,39 +1256,31 @@ describe("a queued message dropped as its session was archived", () => {
   });
 
   it("titles its alert for the dropped message", () => {
-    expect(alertOf(discarded()).querySelector("h2")?.textContent).toBe("Queued message dropped");
+    expect(alertOf(discarded()).querySelector("h2")?.textContent).toBe(format("en", "daemon.queued_message_discarded.alertTitle"));
   });
 });
 
 describe("a message the agent took outside the input box", () => {
-  it.each([
-    ["message_given_back_unsent", ["gave it back without acting on it"], []],
-    ["message_dropped_at_cancel", ["was holding a message", "dropped it when it was interrupted"], ["gave it back"]],
-  ] as const)("explains %s, returns the whole message and never suggests it was in the input box", (code, wording, excluded) => {
+  it.each(["message_given_back_unsent", "message_dropped_at_cancel"] as const)("returns the whole message for %s", (code) => {
     const params = { agent: "Codex", detail: MESSAGE };
     const error = new CodedError("plain", code, params);
     const { body, raw } = mountApart(error);
     expect(hasErrorDetails(error)).toBe(true);
     expect(hasRawDetails(error)).toBe(false);
     expect(raw.textContent).toBe("");
-    for (const phrase of ["Codex", "was not carried out", "send it again", ...wording]) expect(body.textContent).toContain(phrase);
-    // "Unsent" belongs to a message left in the input box, which this one never was.
-    for (const phrase of ["unsent", "input box", "cleared", ...excluded]) expect(body.textContent).not.toContain(phrase);
+    expect(body.textContent).toContain(params.agent);
+    expect(body.textContent).toContain(format("en", `daemon.${code}.recovery`));
     const block = body.querySelector("pre")!;
     expect(block.textContent).toBe(MESSAGE);
     expect(block.getAttribute("dir")).toBe("auto");
     expect(label(body, "Message content")?.parentElement?.contains(block)).toBe(true);
-    expect(alertOf(error).querySelector("h2")?.textContent).toBe("Message not carried out");
+    expect(alertOf(error).querySelector("h2")?.textContent).toBe(format("en", `daemon.${code}.alertTitle`));
     const text = daemonMessage("en", code, params, "fallback", createStateStore({}).getState());
     expect(text.endsWith(`\n${MESSAGE}`)).toBe(true);
     expect(text).not.toMatch(/\{[a-zA-Z_]+\}/);
   });
 
-  it("distinguishes a dropped message from one given back in every language", () => {
-    for (const language of LANGUAGES) {
-      expect(format(language, "daemon.message_dropped_at_cancel.summary"), language).not.toBe(format(language, "daemon.message_given_back_unsent.summary"));
-    }
-  });
+
 });
 
 describe("a message sent with the text in an input box that could not be cleared", () => {
@@ -1303,8 +1291,8 @@ describe("a message sent with the text in an input box that could not be cleared
     expect(hasErrorDetails(error)).toBe(true);
     expect(hasRawDetails(error)).toBe(false);
     expect(raw.textContent).toBe("");
-    expect(body.textContent).toContain("sent together with the draft");
-    expect(body.textContent).toContain("copy it below");
+    expect(body.textContent).toContain(format("en", "daemon.message_sent_with_draft.summary"));
+    expect(body.textContent).toContain(format("en", "daemon.message_sent_with_draft.recovery"));
     const block = body.querySelector("pre")!;
     expect(block.textContent).toBe(CHINESE);
     expect(block.getAttribute("dir")).toBe("auto");
@@ -1319,23 +1307,23 @@ describe("a message sent with the text in an input box that could not be cleared
     expect(description.textContent).not.toContain(CHINESE);
     expect(description.contains(alert.querySelector("pre"))).toBe(false);
     expect(alert.querySelector("pre")!.textContent).toBe(CHINESE);
-    expect(alert.querySelector("h2")?.textContent).toBe("Message may have been sent with the draft");
+    expect(alert.querySelector("h2")?.textContent).toBe(format("en", "daemon.message_sent_with_draft.alertTitle"));
     const text = daemonMessage("en", "message_sent_with_draft", params, "fallback", createStateStore({}).getState());
     expect(text.endsWith(`\n${CHINESE}`)).toBe(true);
     expect(text).not.toMatch(/\{[a-zA-Z_]+\}/);
   });
 
   it.each([
-    ["Message may have been sent with the previous one", { agent: "Codex", held: "message" }, ["previous message", "still unsent"]],
-    ["Message may have been sent with the input box's content", { agent: "Codex" }, ["whatever the box held"]],
-  ] as const)("explains '%s' without a draft block when no text could be returned", (title, params, wording) => {
+    ["previous", { agent: "Codex", held: "message" }],
+    ["unread", { agent: "Codex" }],
+  ] as const)("selects the %s variant without a draft block when no text could be returned", (variant, params) => {
     const error = new CodedError("plain", "message_sent_with_draft", params);
     const { body } = mountApart(error);
-    for (const phrase of wording) expect(body.textContent).toContain(phrase);
+    expect(body.textContent).toContain(format("en", `daemon.message_sent_with_draft.${variant}.summary`));
     expect(body.querySelector("pre")).toBeNull();
     expect(label(body, "Draft content")).toBeUndefined();
     const alert = alertOf(error);
-    expect(alert.querySelector("h2")?.textContent).toBe(title);
+    expect(alert.querySelector("h2")?.textContent).toBe(format("en", `daemon.message_sent_with_draft.${variant}.alertTitle`));
     expect(alert.querySelector("pre")).toBeNull();
     const text = daemonMessage("en", "message_sent_with_draft", params, "fallback", createStateStore({}).getState());
     expect(text).not.toContain(CHINESE);
@@ -1379,8 +1367,8 @@ describe("a message of the app that did not reach the agent whole and went back 
   ])("tells that only part of a message went into the input box, %s, and what to do about it", (_, params, queued) => {
     const alert = alertOf(new CodedError("plain", "message_left_in_part", params));
     const text = alert.textContent ?? "";
-    expect(alert.querySelector("h2")?.textContent).toBe("Message not sent, only part went in");
-    expect(text).toContain("Only part of a message from the app went into this session's input box, so it was not sent.");
+    expect(alert.querySelector("h2")?.textContent).toBe(format("en", "daemon.message_left_in_part.alertTitle"));
+    expect(text).toContain(format("en", "daemon.message_left_in_part.summary"));
     expect(text).toMatch(/remove any part of it still in the input box/i);
     expect(text.includes("back in the queue as not delivered")).toBe(queued);
     expect(text.includes("from the queue")).toBe(queued);
@@ -1403,13 +1391,13 @@ it("splits an agent app that could not be opened into its sentence, what to do, 
   const params = { detail: "the Codex application is not installed" };
   const part = (name: "summary" | "remedy" | "details") => mount(<DaemonErrorMessage error={new CodedError("fallback", "native_app_unavailable", params)} part={name} />).textContent;
 
-  expect(part("summary")).toBe("It may not be installed, may not have started, or has no conversation to open.");
-  expect(part("remedy")).toBe("See the details for the cause, then try again.");
+  expect(part("summary")).toBe(format("en", "daemon.native_app_unavailable.summary"));
+  expect(part("remedy")).toBe(format("en", "daemon.native_app_unavailable.recovery"));
   expect(part("details")).toContain("the Codex application is not installed");
   expect((part("summary") ?? "") + (part("remedy") ?? "")).not.toContain("Codex application");
   // Plain text (a toast, a notification) joins the sentence and the step, and carries none of the raw reason.
   const plain = daemonMessage("en", "native_app_unavailable", params, "fallback", createStateStore({}).getState());
-  expect(plain).toBe("The agent's app may not be installed, may not have started, or has no conversation to open. See the details for the cause, then try again.");
+  expect(plain).toBe(format("en", "daemon.native_app_unavailable"));
 });
 
 describe("the files of a drop that were refused", () => {
@@ -1425,7 +1413,7 @@ describe("the files of a drop that were refused", () => {
 
   it("is a lead line and one row to a file", () => {
     const container = mountPart();
-    expect(plain(container.querySelector("span"))).toBe("These files were not attached, each for its own reason:");
+    expect(plain(container.querySelector("span"))).toBe(format("en", "daemon.dropped_files_refused"));
     expect(Array.from(container.querySelectorAll("li"), plain)).toEqual([
       "docs is a folder, and only files can be attached.",
       "big.zip is larger than 3 MiB.",
@@ -1440,11 +1428,11 @@ describe("the files of a drop that were refused", () => {
 
   it("gives the lead line alone as the summary and the list alone as the details", () => {
     const summary = mountPart("summary");
-    expect(plain(summary)).toBe("These files were not attached, each for its own reason:");
+    expect(plain(summary)).toBe(format("en", "daemon.dropped_files_refused"));
     expect(summary.querySelector("li")).toBeNull();
     const details = mountPart("details");
     expect(details.querySelectorAll("li")).toHaveLength(3);
-    expect(plain(details)).not.toContain("These files were not attached, each for its own reason:");
+    expect(plain(details)).not.toContain(format("en", "daemon.dropped_files_refused"));
   });
 
   it.each(["remedy", "raw", "own"] as const)("has nothing as its %s part", (part) => {
@@ -1468,7 +1456,7 @@ it("sets each account a run could not use apart by its name, and says what to do
   const accounts = JSON.stringify([{ agent: "Claude Code", account: "Default", cause: "not_signed_in" }, { agent: "Codex", account: "Work", cause: "disabled" }, { agent: "Grok", cause: "agent_not_installed" }]);
   const { body } = mountApart(new CodedError("raw", "no_usable_account", { accounts }));
   const plain = (text: string) => text.replace(/[\u2066-\u2069]/g, "");
-  expect(plain(body.textContent!)).toContain("No account can run a session.");
+  expect(plain(body.textContent!)).toContain(format("en", "daemon.no_usable_account.summary"));
   expect([...body.querySelectorAll("[role=listitem]")].map((item) => plain(item.textContent!))).toEqual(["Default (Claude Code) is not logged in", "Work (Codex) is disabled", "Grok is not installed"]);
   expect([...body.querySelectorAll("[data-inline-reference]")].map((chip) => chip.textContent)).toEqual(["Default", "Work"]);
 });

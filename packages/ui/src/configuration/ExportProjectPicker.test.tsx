@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act, useState } from "react";
 import { expect, it } from "vitest";
 
@@ -210,7 +211,7 @@ it("says no project matches, with no list and no Select all, while the filter ma
   fakeTimers();
   mount();
   await typeKeyword("zzz");
-  expect(document.body.textContent).toContain("No matching projects");
+  expect(document.body.textContent).toContain(format("en", "sidebar.filter.noMatch"));
   expect(list()).toBeNull();
   expect(button("Select all")).toBeUndefined();
   expect(button("Deselect all")).toBeUndefined();
@@ -223,7 +224,7 @@ it("announces that no project matches through a live region, once, and clears it
   const status = () => document.body.querySelector('[role="status"]')!;
   expect(status().textContent).toBe("");
   await typeKeyword("zzz");
-  expect(status().textContent).toBe("No matching projects");
+  expect(status().textContent).toBe(format("en", "sidebar.filter.noMatch"));
   // Said by the live region alone: the panel on show is hidden from assistive technology, so it is not read twice.
   const panel = Array.from(document.body.querySelectorAll("span")).find((el) => el.textContent === "No matching projects" && !el.closest('[role="status"]'));
   expect(panel).toBeDefined();

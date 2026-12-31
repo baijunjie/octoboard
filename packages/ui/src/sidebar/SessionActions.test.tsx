@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -202,7 +203,7 @@ it("keeps Open in the app enabled, noting that the app may not see the conversat
 
   const item = openInAppItem();
   expect(item?.getAttribute("aria-disabled")).not.toBe("true");
-  expect(item?.textContent).toContain("The agent's app may not see this conversation");
+  expect(item?.textContent).toContain(messageText("en", "sidebar.session.openInApp.notSeen.note"));
 });
 
 it("gives the whole sentence as the description of Open in the app, which stays enabled, where the conversation is already known to be unseen", async () => {
@@ -213,7 +214,7 @@ it("gives the whole sentence as the description of Open in the app, which stays 
   const item = openInAppItem();
   expect(item?.getAttribute("aria-disabled")).not.toBe("true");
   expect(item?.getAttribute("aria-label")).toBe("Open in Claude app");
-  expect(item?.textContent).toContain("The agent's app may not see this conversation");
+  expect(item?.textContent).toContain(messageText("en", "sidebar.session.openInApp.notSeen.note"));
   expect(descriptionOf(item)).toBe(NOT_SEEN_SENTENCE);
 
   press(item!, "mouse");
@@ -255,7 +256,7 @@ it("gives the whole sentence of why a session at work cannot be opened as the de
   await openMenu(container);
   await act(async () => {});
 
-  expect(descriptionOf(openInAppItem())).toBe("The session is still working or waiting for you. It can be opened once it is waiting for instructions or interrupted.");
+  expect(descriptionOf(openInAppItem())).toBe(messageText("en", "sidebar.session.openInApp.working"));
 });
 
 it("keeps Open in the app enabled for a locked archived session, which is opened as it is", async () => {

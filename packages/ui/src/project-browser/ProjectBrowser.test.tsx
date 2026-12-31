@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format, messageText } from "../i18n/catalog";
 import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -273,7 +274,7 @@ it("says the files are loading from a status region that outlives the loading", 
   expect(statuses()).toHaveLength(1);
   expect(region?.textContent).toBe("");
   await wait(FIRST_WRITE_DELAY_MS);
-  expect(region?.textContent).toBe("Loading files…");
+  expect(region?.textContent).toBe(format("en", "browser.loading"));
 
   await answer("list_project_dir", dir("files-live"));
   expect(region?.isConnected).toBe(true);
@@ -286,12 +287,12 @@ it("says the changes are loading once, from one status region, across the source
   expect(statuses()).toHaveLength(1);
   expect(region?.textContent).toBe("");
   await wait(FIRST_WRITE_DELAY_MS);
-  expect(region?.textContent).toBe("Loading changes…");
+  expect(region?.textContent).toBe(messageText("en", "git.loading"));
 
   // The source arrives and the change list starts loading: the same words, in the same region.
   await answer("get_project_source", source("git-live"));
   expect(statuses()).toEqual([region]);
-  expect(region?.textContent).toBe("Loading changes…");
+  expect(region?.textContent).toBe(messageText("en", "git.loading"));
 
   await answer("list_project_changes", changes("git-live"));
   expect(statuses()).toEqual([region]);
@@ -387,7 +388,7 @@ it("debounces whole-project searches and ignores an older query's reply", async 
   expect(mark.closest("[role=row], ul, [role=tree]")).toBeNull();
   expect(document.body.textContent).not.toContain("not every match may be listed");
   pressMark(mark);
-  expect(document.body.querySelector("[role=dialog][aria-label='The search is incomplete']")?.textContent).toContain("stopped at its limits, or could not read some files or folders");
+  expect(document.body.querySelector("[role=dialog][aria-label='The search is incomplete']")?.textContent).toContain(format("en", "browser.filter.partial.details"));
 });
 
 it("marks a cut-short project folder with a warning mark right after the pane's title, not a line under the tree", async () => {
@@ -412,7 +413,7 @@ it.each(["the mark", "its popover"])("hands focus to the selected tab, not Close
   if (holder === "its popover") {
     pressMark(mark);
     const popover = document.body.querySelector<HTMLElement>("[role=dialog]")!;
-    expect(popover.textContent).toContain("Not every entry of this folder is shown.");
+    expect(popover.textContent).toContain(messageText("en", "browser.partial"));
     await act(async () => popover.focus());
     expect(popover.contains(document.activeElement)).toBe(true);
   }
@@ -481,8 +482,8 @@ it("remembers independent keywords and open states for both tabs, and the Change
   await act(async () => toggle("Filter by file name").click());
   await type("server");
   // The Files tree is always by folder: there is no layout to choose.
-  expect(toggle("Show as flat list")).toBeNull();
-  expect(toggle("Group by folder")).toBeNull();
+  expect(toggle(messageText("en", "git.layout.flat"))).toBeNull();
+  expect(toggle(messageText("en", "git.layout.tree"))).toBeNull();
   await tab("changes");
   await answer("get_project_source", source("independent-filter"));
   await answer("list_project_changes", changes("independent-filter"));
@@ -493,10 +494,10 @@ it("remembers independent keywords and open states for both tabs, and the Change
   await tab("files");
   expect(field().value).toBe("server");
   expect(document.activeElement).toBe(document.querySelector('[role="tab"][data-key="files"]'));
-  expect(toggle("Group by folder")).toBeNull();
+  expect(toggle(messageText("en", "git.layout.tree"))).toBeNull();
   await tab("changes");
   expect(field().value).toBe("alpha");
-  expect(toggle("Show as flat list").getAttribute("aria-pressed")).toBe("true");
+  expect(toggle(messageText("en", "git.layout.flat")).getAttribute("aria-pressed")).toBe("true");
   await act(async () => toggle("Hide the filter").click());
   await tab("files");
   expect(field().value).toBe("server");
@@ -572,13 +573,13 @@ it("announces a files failure that appears after the panel painted, but not one 
   const [request] = pending.splice(index, 1);
   await act(async () => request.reject(new CodedError("no access", "unexpected_error", {})));
   expect(document.querySelector(partSelector.emptyState)).not.toBeNull();
-  expect(document.querySelector("[role=alert]")?.textContent).toContain("Something unexpected went wrong.");
+  expect(document.querySelector("[role=alert]")?.textContent).toContain(messageText("en", "error.unexpected.summary"));
   expect(document.querySelector("[role=alert]")?.textContent).not.toContain("no access");
 
   const tab = (key: string) => document.querySelector<HTMLElement>(`[role="tab"][data-key="${key}"]`)!;
   await act(async () => tab("changes").click());
   await act(async () => tab("files").click());
-  expect(document.querySelector(partSelector.emptyState)?.textContent).toContain("Something unexpected went wrong.");
+  expect(document.querySelector(partSelector.emptyState)?.textContent).toContain(messageText("en", "error.unexpected.summary"));
   expect(document.querySelector("[role=alert]")).toBeNull();
 });
 
@@ -594,20 +595,20 @@ const folder = (name: string) => ({ name, kind: "directory", size: null, version
 it("folds every expanded folder from the tab row, and is disabled while none is open", async () => {
   await mount("collapse-all", "files");
   await answer("list_project_dir", { ...dir("collapse-all"), entries: [folder("src"), folder("docs")] } as Event);
-  expect(labelled("Collapse all folders").disabled).toBe(true);
+  expect(labelled(messageText("en", "browser.collapseAll")).disabled).toBe(true);
   await act(async () => document.querySelector<HTMLElement>('[data-key="path:src"]')!.click());
   await answer("list_project_dir", { ...dir("collapse-all"), path: "src", entries: [folder("nested")] } as Event);
   await act(async () => document.querySelector<HTMLElement>('[data-key="path:src/nested"]')!.click());
   await answer("list_project_dir", { ...dir("collapse-all"), path: "src/nested", entries: [{ name: "a.ts", kind: "file", size: 1, version: "v", target: null }] } as Event);
   expect(rowKeys()).toEqual(["path:docs", "path:src", "path:src/nested", "path:src/nested/a.ts"]);
-  expect(labelled("Collapse all folders").disabled).toBe(false);
+  expect(labelled(messageText("en", "browser.collapseAll")).disabled).toBe(false);
   // Focus on a row that goes with the folding moves to the top-level folder it was under.
   await act(async () => document.querySelector<HTMLElement>('[data-key="path:src/nested/a.ts"]')!.focus());
   await act(async () => labelled("Collapse all folders").click());
   await act(async () => void vi.runOnlyPendingTimers());
   expect(rowKeys()).toEqual(["path:docs", "path:src"]);
   expect(document.activeElement).toBe(document.querySelector('[data-key="path:src"]'));
-  expect(labelled("Collapse all folders").disabled).toBe(true);
+  expect(labelled(messageText("en", "browser.collapseAll")).disabled).toBe(true);
 });
 
 it("keeps the Collapse all button disabled when only folders hidden under a folded one stay expanded", async () => {
@@ -617,11 +618,11 @@ it("keeps the Collapse all button disabled when only folders hidden under a fold
   await answer("list_project_dir", { ...dir("collapse-hidden"), path: "src", entries: [folder("nested")] } as Event);
   await act(async () => document.querySelector<HTMLElement>('[data-key="path:src/nested"]')!.click());
   await answer("list_project_dir", { ...dir("collapse-hidden"), path: "src/nested", entries: [{ name: "a.ts", kind: "file", size: 1, version: "v", target: null }] } as Event);
-  expect(labelled("Collapse all folders").disabled).toBe(false);
+  expect(labelled(messageText("en", "browser.collapseAll")).disabled).toBe(false);
   // Folding the parent leaves `src/nested` expanded in the state, but nothing on screen is open.
   await act(async () => document.querySelector<HTMLElement>('[data-key="path:src"]')!.click());
   expect(rowKeys()).toEqual(["path:src"]);
-  expect(labelled("Collapse all folders").disabled).toBe(true);
+  expect(labelled(messageText("en", "browser.collapseAll")).disabled).toBe(true);
 });
 
 it("hands focus to Refresh when Collapse all disables itself under a keyboard press", async () => {
@@ -657,11 +658,11 @@ it("folds every folder of the filter's results, and keeps the button out of the 
   expect(rowKeys()).toEqual(["path:docs", "path:docs/target.md", "path:src", "path:src/nested", "path:src/nested/target.txt"]);
   await act(async () => labelled("Collapse all folders").click());
   expect(rowKeys()).toEqual(["path:docs", "path:src"]);
-  expect(labelled("Collapse all folders").disabled).toBe(true);
+  expect(labelled(messageText("en", "browser.collapseAll")).disabled).toBe(true);
   await act(async () => document.querySelector<HTMLElement>('[data-key="path:src"]')!.click());
-  expect(labelled("Collapse all folders").disabled).toBe(false);
+  expect(labelled(messageText("en", "browser.collapseAll")).disabled).toBe(false);
   await act(async () => document.querySelector<HTMLElement>('[role="tab"][data-key="changes"]')!.click());
-  expect(labelled("Collapse all folders")).toBeNull();
+  expect(labelled(messageText("en", "browser.collapseAll"))).toBeNull();
 });
 
 it("keeps Collapse all disabled over the filter's results when only a folder under a folded one is expanded", async () => {
@@ -671,18 +672,18 @@ it("keeps Collapse all disabled over the filter's results when only a folder und
   await typeKeyword("target");
   await wait(SEARCH_DEBOUNCE_MS);
   await answer("search_project_files", { type: "project_file_matches", id: null, project: "collapse-results-hidden", query: "target", paths: ["src/nested/target.txt"], complete: true });
-  expect(labelled("Collapse all folders").disabled).toBe(false);
+  expect(labelled(messageText("en", "browser.collapseAll")).disabled).toBe(false);
   await act(async () => document.querySelector<HTMLElement>('[data-key="path:src"]')!.click());
   expect(rowKeys()).toEqual(["path:src"]);
-  expect(labelled("Collapse all folders").disabled).toBe(true);
+  expect(labelled(messageText("en", "browser.collapseAll")).disabled).toBe(true);
 });
 
 it("puts a fold button for the changes' folders left of the layout toggle in the tree layout only, and folds or unfolds them all", async () => {
   await mount("fold-changes", "files");
   await answer("list_project_dir", dir("fold-changes"));
   // The Files tab has its own Collapse all button and no Expand all.
-  expect(labelled("Collapse all folders")).not.toBeNull();
-  expect(labelled("Expand all folders")).toBeNull();
+  expect(labelled(messageText("en", "browser.collapseAll"))).not.toBeNull();
+  expect(labelled(messageText("en", "browser.expandAll"))).toBeNull();
   await act(async () => document.querySelector<HTMLElement>('[role="tab"][data-key="changes"]')!.click());
   await answer("get_project_source", source("fold-changes"));
   const entry = (path: string): ChangeEntry => ({
@@ -692,36 +693,36 @@ it("puts a fold button for the changes' folders left of the layout toggle in the
   });
   await answer("list_project_changes", { ...changes("fold-changes"), changes: [entry("src/a.ts"), entry("src/nested/b.ts")] } as Event);
   // The flat list has no folders to fold.
-  expect(labelled("Collapse all folders")).toBeNull();
-  expect(labelled("Expand all folders")).toBeNull();
+  expect(labelled(messageText("en", "browser.collapseAll"))).toBeNull();
+  expect(labelled(messageText("en", "browser.expandAll"))).toBeNull();
   await act(async () => labelled("Group by folder").click());
   const headerLabels = () => [...document.querySelectorAll<HTMLButtonElement>("button[aria-label]")].map((button) => button.getAttribute("aria-label"));
   const order = (fold: string) => {
     const labels = headerLabels();
     return [labels.indexOf("Hide the filter") === -1 ? labels.indexOf("Filter by file name") : labels.indexOf("Hide the filter"), labels.indexOf(fold), labels.indexOf("Show as flat list")];
   };
-  expect(labelled("Collapse all folders").disabled).toBe(false);
-  expect(labelled("Collapse all folders").querySelector(".lucide-chevrons-down-up")).not.toBeNull();
+  expect(labelled(messageText("en", "browser.collapseAll")).disabled).toBe(false);
+  expect(labelled(messageText("en", "browser.collapseAll")).querySelector(".lucide-chevrons-down-up")).not.toBeNull();
   const positions = order("Collapse all folders");
   expect(positions.every((position) => position !== -1)).toBe(true);
   expect(positions).toEqual([...positions].sort((a, b) => a - b));
 
   await act(async () => labelled("Collapse all folders").click());
-  expect(labelled("Collapse all folders")).toBeNull();
-  expect(labelled("Expand all folders").disabled).toBe(false);
-  expect(labelled("Expand all folders").querySelector(".lucide-chevrons-up-down")).not.toBeNull();
+  expect(labelled(messageText("en", "browser.collapseAll"))).toBeNull();
+  expect(labelled(messageText("en", "browser.expandAll")).disabled).toBe(false);
+  expect(labelled(messageText("en", "browser.expandAll")).querySelector(".lucide-chevrons-up-down")).not.toBeNull();
   const unfolded = order("Expand all folders");
   expect(unfolded.every((position) => position !== -1)).toBe(true);
   expect(unfolded).toEqual([...unfolded].sort((a, b) => a - b));
 
   await act(async () => labelled("Expand all folders").click());
-  expect(labelled("Collapse all folders")).not.toBeNull();
-  expect(labelled("Expand all folders")).toBeNull();
+  expect(labelled(messageText("en", "browser.collapseAll"))).not.toBeNull();
+  expect(labelled(messageText("en", "browser.expandAll"))).toBeNull();
 
   // Back to the flat list, the button goes.
   await act(async () => labelled("Show as flat list").click());
-  expect(labelled("Collapse all folders")).toBeNull();
-  expect(labelled("Expand all folders")).toBeNull();
+  expect(labelled(messageText("en", "browser.collapseAll"))).toBeNull();
+  expect(labelled(messageText("en", "browser.expandAll"))).toBeNull();
 });
 
 const changeEntry = (path: string): ChangeEntry => ({
@@ -783,7 +784,7 @@ it("hands focus to the outermost folder when the tab row's button folds a focuse
   const button = labelled("Collapse all folders");
   await act(async () => button.focus());
   await fold();
-  expect(document.activeElement).toBe(labelled("Expand all folders"));
+  expect(document.activeElement).toBe(labelled(messageText("en", "browser.expandAll")));
   expect(document.activeElement?.closest('[role="row"]')).toBeNull();
 });
 
@@ -830,10 +831,10 @@ it("brings an outermost folder the list has not rendered into view and focuses i
 it("leaves ignored files out of the search until the toggle beside the field includes them", async () => {
   await mount("include-ignored", "files");
   await answer("list_project_dir", dir("include-ignored"));
-  expect(labelled("Include ignored files")).toBeNull();
+  expect(labelled(messageText("en", "browser.filter.includeIgnored"))).toBeNull();
   await act(async () => labelled("Filter by file name").click());
   const toggle = () => labelled("Include ignored files") ?? labelled("Exclude ignored files");
-  expect(toggle().getAttribute("aria-label")).toBe("Include ignored files");
+  expect(toggle().getAttribute("aria-label")).toBe(messageText("en", "browser.filter.includeIgnored"));
   expect(toggle().getAttribute("aria-pressed")).toBe("false");
   await typeKeyword("app");
   await wait(SEARCH_DEBOUNCE_MS);
@@ -842,7 +843,7 @@ it("leaves ignored files out of the search until the toggle beside the field inc
   // The toggle repeats the search at once, with no debounce to wait out.
   await act(async () => toggle().click());
   await wait(0);
-  expect(toggle().getAttribute("aria-label")).toBe("Exclude ignored files");
+  expect(toggle().getAttribute("aria-label")).toBe(messageText("en", "browser.filter.excludeIgnored"));
   expect(toggle().getAttribute("aria-pressed")).toBe("true");
   expect(pending.find((request) => request.body.type === "search_project_files")?.body).toMatchObject({ query: "app", include_ignored: true });
   await answer("search_project_files", { type: "project_file_matches", id: null, project: "include-ignored", query: "app", paths: ["dist/app.js", "src/app.ts"], ignored: ["dist/app.js"], complete: true });

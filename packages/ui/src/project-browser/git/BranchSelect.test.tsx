@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act, useState } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -51,7 +52,7 @@ it("shows loading in place of an empty branch choice and returns to its normal p
   expect(trigger.querySelector(partSelector.spinner)).not.toBeNull();
   expect(trigger.querySelector(partSelector.selectIndicator)).toBeNull();
   act(() => setLoading(false));
-  expect(trigger.textContent).toBe("Choose a branch");
+  expect(trigger.textContent).toBe(messageText("en", "git.branch.choose"));
   expect(trigger.disabled).toBe(false);
   expect(trigger.querySelector(partSelector.spinner)).toBeNull();
   expect(trigger.querySelector(partSelector.selectIndicator)).not.toBeNull();
@@ -82,7 +83,7 @@ it("keeps a gone branch visible without offering it as a choice, and allows choo
   const container = mountRows(<BranchSelect label="Branch" branches={branches} value="removed/topic" gone selectedSessionId={undefined} onChange={changed} />);
   const trigger = container.querySelector<HTMLButtonElement>(partSelector.selectTrigger)!;
   expect(trigger.textContent).toContain("removed/topic");
-  expect(trigger.textContent).toContain("No longer exists");
+  expect(trigger.textContent).toContain(messageText("en", "git.branch.goneStatus"));
   expect(container.querySelectorAll("button")).toHaveLength(1);
   await act(async () => trigger.click());
   const choices = [...document.querySelectorAll<HTMLElement>('[role="option"]')];

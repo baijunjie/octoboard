@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 
+import { format } from "./catalog";
 import { currentLanguage, followLocalLanguage, setLanguage, t } from "./language";
 
 const KEY = "octoboard.language";
@@ -25,8 +26,8 @@ it("words a message for code outside React in the current language", () => {
   setLanguage("de");
   const german = t("common.cancel");
   setLanguage("en");
-  expect(t("common.cancel")).toBe("Cancel");
-  expect(german).not.toBe("Cancel");
+  expect(t("common.cancel")).toBe(format("en", "common.cancel"));
+  expect(german).toBe(format("de", "common.cancel"));
 });
 
 /** The language module as a page loads it: in the local daemon's window, or with `identity` in the window of the daemon

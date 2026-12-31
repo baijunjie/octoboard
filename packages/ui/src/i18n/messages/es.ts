@@ -4282,7 +4282,7 @@ export const es: Translation<"one" | "many" | "other"> = {
   "scheduledTasks.new": "Nueva tarea programada",
   "scheduledTasks.listFailedTitle": "No se pudieron leer las tareas programadas",
   "scheduledTasks.empty": "Aún no hay tareas programadas",
-  "scheduledTasks.empty.description": "Crea una tarea manualmente o pídele a un agente que la cree por ti. La tarea inicia una sesión a la hora programada y le envía tu prompt.",
+  "scheduledTasks.empty.description": "Crea una tarea manualmente o pídele a un agente que la cree por ti.",
   "scheduledTasks.noWorkspaces": "Primero añade un espacio de trabajo. Una tarea programada inicia una sesión en él.",
   "scheduledTasks.noWorkspaces.description": "Una tarea programada inicia su sesión en un espacio de trabajo.",
   "scheduledTasks.actionsLabel": "Acciones de la tarea programada {name}",

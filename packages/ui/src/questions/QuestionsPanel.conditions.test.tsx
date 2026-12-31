@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Conditional display in a question set: a field shown only for the answer that needs it, and a question skipped while its
 // condition is not met.
+import { messageText } from "../i18n/catalog";
 import "../input/focusGuard";
 import { act } from "react";
 import { expect, it } from "vitest";
@@ -73,7 +74,7 @@ it("checks a field that a condition shows, and keeps its draft across hiding and
   type(field("Width"), "");
   await click(buttonNamed("Submit"));
   expect(panel.submits()).toHaveLength(0);
-  expect(text()).toContain("Enter a value.");
+  expect(text()).toContain(messageText("en", "report.invalid.required"));
   type(field("Width"), "7");
   await click(buttonNamed("Submit"));
   expect(data(panel)).toEqual({ custom: true, width: 7 });

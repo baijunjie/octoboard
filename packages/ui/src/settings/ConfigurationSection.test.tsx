@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -52,7 +53,7 @@ it("asks the window to open the import from its own button, and opens none itsel
   mount([main]);
   await press("Import");
   expect(open).toHaveBeenCalledExactlyOnceWith({ kind: "import-configuration" });
-  expect(document.body.textContent).not.toContain("Choose an exported configuration file");
+  expect(document.body.textContent).not.toContain(messageText("en", "configuration.import.choose.filePrompt"));
 });
 
 it("has nothing to press where the platform cannot save or open a file", () => {

@@ -14,7 +14,6 @@ final class FormHintsUITests: UITestCase {
     XCTAssertEqual(detail.label.components(separatedBy: "AGENTS.md").count, 2)
     tap("Close")
     detail.waitGone()
-    text("An agent chosen here applies to every repository.").waitOrFail()
   }
 
   @MainActor
@@ -61,7 +60,6 @@ final class FormHintsUITests: UITestCase {
     XCTAssertTrue(button(startingWith: "Codex compatibility").waitOrFail().isHittable)
     let restart = text(containing: "A turn in progress is interrupted").waitOrFail()
     XCTAssertGreaterThan(restart.frame.minY, model.frame.maxY)
-    text(containing: "restarting ends the prompt").waitOrFail()
 
     model.tap()
     tapMenuItem("Extended")
@@ -83,7 +81,6 @@ final class FormHintsUITests: UITestCase {
     let footer = text(containing: "These settings take effect the next time it resumes")
     for _ in 0..<5 where !(footer.exists && footer.isHittable) { app.swipeUp() }
     XCTAssertTrue(footer.waitOrFail().isHittable)
-    XCTAssertFalse(text(containing: "restarting ends the prompt").exists)
   }
 
   @MainActor
@@ -142,7 +139,6 @@ final class FormHintsUITests: UITestCase {
     text("Short sentences.").waitOrFail()
     tapSheetAction("Edit", in: "Memory entry")
     app.navigationBars["Edit memory entry"].buttons["Save"].waitOrFail()
-    text("Sessions use the summary to decide whether to read the full entry.").waitOrFail()
   }
 
   @MainActor

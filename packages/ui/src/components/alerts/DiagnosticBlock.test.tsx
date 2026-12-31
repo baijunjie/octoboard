@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 
@@ -178,13 +179,13 @@ async function copyThatFails(failedText?: string): Promise<string> {
   );
   activate(container.querySelector<HTMLButtonElement>('button[aria-label="Copy"]')!);
   await act(async () => {});
-  expect(error).toHaveBeenCalledExactlyOnceWith("The clipboard could not be written to.");
+  expect(error).toHaveBeenCalledExactlyOnceWith(messageText("en", "common.copyFailedCause"));
   expect(errorAlerts.getSnapshot()).toHaveLength(1);
   return errorAlerts.getSnapshot()[0]!.title as string;
 }
 
 it("titles its alert as not copying the error details when its copy fails", async () => {
-  expect(await copyThatFails()).toBe("Could not copy the error details");
+  expect(await copyThatFails()).toBe(messageText("en", "error.copyDetailsFailed"));
 });
 
 it("titles its alert with what its caller gives, not error details, when its copy fails", async () => {

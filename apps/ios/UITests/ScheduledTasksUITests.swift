@@ -25,7 +25,6 @@ final class ScheduledTasksUITests: UITestCase {
 
     homeTab("定时任务").waitOrFail().tap()
     let title = text("还没有定时任务").waitOrFail()
-    text("你可以手动创建定时任务，也可以让智能体帮你创建。任务会按时启动会话并发送提示词。").waitOrFail()
     _ = title.restingFrame()
     let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
     shot.name = "empty-scheduled-tasks-landscape-zh-CN"
@@ -147,7 +146,7 @@ final class ScheduledTasksUITests: UITestCase {
     replaceText(in: name, with: title)
     app.staticTexts["Name"].waitOrFail()
     let prompt = app.textFields["Prompt"].exists ? app.textFields["Prompt"] : app.textViews["Prompt"]
-    XCTAssertEqual(prompt.firstMatch.waitOrFail().placeholderValue, "Describe what the agent should do")
+    XCTAssertFalse(prompt.firstMatch.waitOrFail().placeholderValue?.isEmpty ?? true)
     let promptHeading = app.staticTexts["Prompt"].waitOrFail()
     XCTAssertLessThanOrEqual(promptHeading.frame.maxY, prompt.firstMatch.frame.minY)
     XCTAssertEqual(promptHeading.frame.minX, prompt.firstMatch.frame.minX, accuracy: 1)

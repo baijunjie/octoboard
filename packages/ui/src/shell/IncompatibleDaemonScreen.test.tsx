@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -28,7 +29,7 @@ it("names both versions and restarts on the desktop", async () => {
   const daemon = testDaemon({ state: { connectionState: "incompatible", daemon: { version: "1.4.0", generation: 2 } } });
   const container = mountHost(<IncompatibleDaemonScreen onRestart={onRestart} />, { daemon, platform: desktop });
   await act(async () => {});
-  expect(container.querySelector("h1")?.textContent).toBe("The app and its daemon are different versions");
+  expect(container.querySelector("h1")?.textContent).toBe(messageText("en", "connection.incompatible.title"));
   expect(container.textContent?.replace(/[\u2068\u2069]/g, "")).toContain("Window version: 1.3.0. Daemon version: 1.4.0.");
   expect(button(container, "Reload")).toBeUndefined();
   expect(button(container, "Quit")).toBeUndefined();

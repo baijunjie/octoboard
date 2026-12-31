@@ -7,7 +7,7 @@ import { fakeTimers } from "../test/clock";
 import { providerLabel, settingMessageKey } from "../agents/providers";
 import { CodedError } from "../errors/codedError";
 import { workspaceOf } from "../fixtures/builders";
-import { translatorFor, type MessageKey } from "../i18n/catalog";
+import { format, translatorFor, type MessageKey } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import type { ClientRequestBody, Event, Workspace } from "../protocol";
 import { DaemonProvider } from "../store";
@@ -48,14 +48,14 @@ async function mount(owner = workspaceOf("c", "Workspace", { default_agent: firs
 it("offers separate workspace and project columns with agent-level follow badges that update live", async () => {
   const { daemon } = await mount(); await click(button("Advanced"));
   const group = document.querySelector('[role="tablist"]')!.closest('[role="group"]')!;
-  expect(document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent).toBe("Agent launch settings");
+  expect(document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent).toBe(format("en", "dialog.agentSettings.launchTitle"));
   const helpLabel = withoutIsolates((t as (key: MessageKey, params: Record<string, string>) => string)(settingMessageKey(first.id, setting().id, "helpLabel")!, { agent: isolate(providerLabel(t, TEST_PROVIDERS, first.id)) }));
   const help = buttons().find((entry) => withoutIsolates(entry.getAttribute("aria-label")) === helpLabel);
   expect(help).toBeDefined();
   expect(help!.closest('[aria-hidden="true"]')).toBeNull();
   for (const group of ["Hub sessions", "Project sessions"]) {
     expect(field(first, group)).toBeDefined();
-    expect(field(first, group).textContent).toContain("Same as agent setting");
+    expect(field(first, group).textContent).toContain(format("en", "dialog.agentSettings.sameAsAgent"));
   }
   act(() => daemon.store.setState((state) => ({ settings: { ...state.settings, provider_settings: { [first.id]: { [setting().id]: false } } } })));
   for (const group of ["Hub sessions", "Project sessions"]) expect(field(first, group).textContent).toContain("Same as agent setting, Off");

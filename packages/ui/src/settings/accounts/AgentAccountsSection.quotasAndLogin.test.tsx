@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { partSelector } from "../../primitives";
 import type { Account, AccountQuota, AgentAvailability } from "../../protocol";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../../components/announce/StatusAnnouncer";
@@ -63,7 +64,7 @@ it("explains the default account in a help tip after its path in the details hea
   expect(rowOf(container, "default:claude").querySelector('button[aria-label="About the default account"]')).toBeNull();
   const dialog = await openDetailsOf(container, "default:claude");
   const tip = dialog.querySelector<HTMLButtonElement>('button[aria-label="About the default account"]')!;
-  expect(dialog.textContent).not.toContain("The agent's own default configuration directory");
+  expect(dialog.textContent).not.toContain(messageText("en", "settings.accounts.defaultSetup"));
   expect(dialog.textContent).toContain("/home/dev/.claude");
   // It follows the path, in the body below the account's name and its badges; the title is a plain name.
   expect(tip.previousElementSibling!.textContent).toContain("/home/dev/.claude");
@@ -76,7 +77,7 @@ it("explains the default account in a help tip after its path in the details hea
   expect(text.indexOf("Plus")).toBeLessThan(text.indexOf("Logged in"));
   expect(text.indexOf("Logged in")).toBeLessThan(text.indexOf("/home/dev/.claude"));
   press(tip);
-  expect(document.querySelector('[role="dialog"][aria-label="About the default account"]')?.textContent).toBe("The agent's own default configuration directory. New sessions use it when no account is chosen, and other accounts can share its configuration.");
+  expect(document.querySelector('[role="dialog"][aria-label="About the default account"]')?.textContent).toBe(messageText("en", "settings.accounts.defaultSetup"));
 });
 
 it("shows the login state of each account: logged in once read, not logged in as the reading says, nothing while unknown", () => {
@@ -360,7 +361,7 @@ it("reports a login failure by its code, parameter names and the daemon's own te
   expect(body).toContain("- Parameters: `detail`");
   expect(body).toContain("```\nraw daemon text\n```");
   expect(body).not.toContain("private-value");
-  expect(body).not.toContain("Something unexpected went wrong");
+  expect(body).not.toContain(messageText("en", "error.unexpected.summary"));
 });
 
 it("waits for the first reading of an account of an available agent that has no entry yet", () => {

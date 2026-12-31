@@ -2,6 +2,7 @@
 // The restart a browser tab asks of the daemon it is served by, from the update notice's Restart now: with the control
 // connection not open nothing is sent and no reload is waited for; with it open the restart is sent, the tab reconnects
 // by itself for a while, and reloads once the daemon is back on the installed version (or speaks another generation).
+import { format } from "./i18n/catalog";
 import { act } from "react";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 
@@ -63,7 +64,7 @@ it("raises the failure to restart, sends no restart and waits for no reload, whi
   await pressElement(restart);
   await flushPromises();
   expect(vi.mocked(daemon.request).mock.calls.some(([body]) => body.type === "restart_daemon")).toBe(false);
-  expect(errorAlerts.getSnapshot()[0]?.title).toBe("Cannot restart");
+  expect(errorAlerts.getSnapshot()[0]?.title).toBe(format("en", "exit.daemonRestartFailed.title"));
   // The daemon coming back on the version it was meant to go to is no business of a page that sent nothing.
   await deliver(daemon, { type: "hello", daemon_version: "99.0.0", generation: 1 } as never);
   await deliver(daemon, { type: "daemon_update_status_updated", status: { ...INSTALLED, phase: "idle", installed: null } });

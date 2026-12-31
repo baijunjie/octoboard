@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -111,7 +112,7 @@ it("opens the error alert, titled as the caller says and with no recovery, when 
   press(button!);
   await act(async () => {});
   expect(onPaste).not.toHaveBeenCalled();
-  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not paste the text", message: "The clipboard could not be read." });
+  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not paste the text", message: messageText("en", "common.pasteFailedCause") });
   expect(button!.getAttribute("aria-label")).toBe("Paste");
 });
 

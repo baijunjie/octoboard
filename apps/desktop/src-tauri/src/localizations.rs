@@ -138,7 +138,7 @@ mod tests {
         let catalog = Catalog::of(Some("en"));
         assert_eq!(
             catalog.text("uninstallCleanUp.saved", &[("path", "C:\\{path}")]),
-            "This list is saved in C:\\{path}."
+            catalog.messages["uninstallCleanUp.saved"].replace("{path}", "C:\\{path}")
         );
         assert_eq!(catalog.text("no.such.key", &[]), "no.such.key");
     }

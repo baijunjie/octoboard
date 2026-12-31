@@ -2,6 +2,7 @@
 import { act } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { partSelector } from "../../primitives";
 import type { AccountSharing } from "../../protocol";
 import { CodedError } from "../../errors/codedError";
@@ -105,7 +106,7 @@ describe("an account that shares, on a host that cannot make file links", () => 
     const dialog = await openSettingsOf(section, "codex-work");
     const [sharing] = sharingSwitches(dialog);
     expect(sharing!.getAttribute("aria-disabled")).toBe("true");
-    expect(captionOf(dialog, sharing!)).toBe("Sharing cannot be changed while this account is being signed in.");
+    expect(captionOf(dialog, sharing!)).toBe(messageText("en", "settings.accounts.sharing.inUseSigningIn"));
   });
 });
 
@@ -128,7 +129,7 @@ it("words the help tip of a provider whose module names nothing it never shares 
   await set({ providers: [...TEST_PROVIDERS.filter((provider) => provider.id !== "test_agent"), sharing] });
   const dialog = await openSettingsOf(section, "test-work");
   const tip = helpTipText(dialog)!;
-  expect(tip).toContain("Login credentials are never shared.");
+  expect(tip).toContain(messageText("en", "settings.accounts.sharing.helpNever"));
   expect(tip).not.toContain(".claude.json");
   expect(tip).not.toContain("trusted_folders.toml");
 });
@@ -166,14 +167,6 @@ it.each([
   expect(container.textContent).not.toContain("Team’s directory");
 });
 
-it.each([false, true])("says in the help tip that the history is moved and stays when sharing is turned off (sharing %s)", async (shared) => {
-  settings.accounts[1]!.share_default_config = shared;
-  const { container } = await mountSettings("Codex");
-  const tip = helpTipText(container)!;
-  expect(tip).toContain("Configuration (skills, plugins, settings and more) is linked to the default account’s directory, and conversation history is moved into it.");
-  expect(tip).toContain("After sharing is turned off, this account’s conversation history stays in the default account’s directory, except the conversations of its own sessions, which are moved back into its directory.");
-});
-
 it.each([["Claude Code", [".claude.json", "plans/"]], ["Grok Build", ["trusted_folders.toml", "hooks-paths"]]])(
   "keeps each name in the %s sharing help tip in one box, so a line never ends on an empty start of it",
   async (tab, names) => {
@@ -205,7 +198,7 @@ describe("a switch that cannot be changed now", () => {
     const { container } = await mountSettings("Codex");
     const [sharing] = sharingSwitches(container);
     expect(sharing!.getAttribute("aria-disabled")).toBe("true");
-    expect(captionOf(container, sharing!)).toBe("Sharing cannot be changed while this account is being signed in.");
+    expect(captionOf(container, sharing!)).toBe(messageText("en", "settings.accounts.sharing.inUseSigningIn"));
   });
 
   it("says both reasons when sessions run and the account is being signed in", async () => {
@@ -288,7 +281,7 @@ describe("the phases of a running change", () => {
   it("counts entries only while changing, and waits to start until the first one", async () => {
     phase({ share: true, phase: "changing", done: 0, total: 5 });
     const { container, setSharing } = await mountSettings("Codex");
-    expect(valueText(container)).toBe("Waiting to start…");
+    expect(valueText(container)).toBe(messageText("en", "settings.accounts.sharing.waiting"));
     setSharing("codex-work", { account: "codex-work", progress: { share: true, phase: "changing", done: 2, total: 5, item: "skills" } });
     expect(bar(container).getAttribute("aria-valuenow")).toBe("2");
     expect(container.textContent).toContain("2 of 5");
@@ -468,7 +461,7 @@ describe("a change that did not finish", () => {
     expect(sharing!.checked).toBe(false);
     // The switch is described by a hidden copy of the title, not by what is in the closed popover.
     expect(container.textContent).not.toContain("Turning this on links");
-    expect(captionOf(container, sharing!)).toBe("Could not finish turning sharing on.");
+    expect(captionOf(container, sharing!)).toBe(messageText("en", "settings.accounts.sharing.failedOn"));
   });
 
   it("asks for the recorded choice when the switch is turned, which is the retry", async () => {
@@ -484,8 +477,8 @@ describe("a change that did not finish", () => {
     accountSharing.set("codex-work", { account: "codex-work", failure: failure({ share: false }) });
     const { container } = await mountSettings("Codex");
     const popover = openMark(container);
-    expect(paragraphs(popover)[0]).toBe("Could not finish turning sharing off.");
-    expect(popover.textContent).toContain("Turn the switch off again to try once more.");
+    expect(paragraphs(popover)[0]).toBe(messageText("en", "settings.accounts.sharing.failedOff"));
+    expect(popover.textContent).toContain(messageText("en", "settings.accounts.sharing.guidanceOff"));
     expect(sharingSwitches(container)[0]!.checked).toBe(true);
     await act(async () => sharingSwitches(container)[0]!.click());
     expect(request).toHaveBeenCalledExactlyOnceWith({ type: "set_account_sharing", account: "codex-work", share: false });
@@ -529,7 +522,7 @@ describe("a change that did not finish", () => {
     accountSharing.set("codex-work", { account: "codex-work", failure: failure({ cause, items: [{ item: "skills/", left: "unchanged", detail: "x", cause }] }) });
     const { container } = await mountSettings("Codex");
     const popover = openMark(container);
-    expect(paragraphs(popover)).toEqual(["Could not finish turning sharing on.", line, fix, ...(fix === retry ? [] : [retry])]);
+    expect(paragraphs(popover)).toEqual([messageText("en", "settings.accounts.sharing.failedOn"), line, fix, ...(fix === retry ? [] : [retry])]);
     // The line is not said again as a cause summary.
     expect(popover.querySelector("span.flex.flex-col")).toBeNull();
   });
@@ -544,7 +537,7 @@ describe("a change that did not finish", () => {
     unfinished();
     accountSharing.set("codex-work", { account: "codex-work", failure: failure({ items: [], cause }) });
     const { container } = await mountSettings("Codex");
-    expect(paragraphs(openMark(container)).slice(0, 3)).toEqual(["Could not finish turning sharing on.", line, fix]);
+    expect(paragraphs(openMark(container)).slice(0, 3)).toEqual([messageText("en", "settings.accounts.sharing.failedOn"), line, fix]);
   });
 
   it("describes the switch by the title alone, a copy that is there while the popover is closed", async () => {
@@ -552,7 +545,7 @@ describe("a change that did not finish", () => {
     accountSharing.set("codex-work", { account: "codex-work", failure: failure({ items: [], cause: "no_space" }) });
     const { container } = await mountSettings("Codex");
     const sharing = sharingSwitches(container)[0]!;
-    expect(captionOf(container, sharing)).toBe("Could not finish turning sharing on.");
+    expect(captionOf(container, sharing)).toBe(messageText("en", "settings.accounts.sharing.failedOn"));
     expect(document.querySelector("[data-status-mark-popover]")).toBeNull();
     for (const id of sharing.getAttribute("aria-describedby")!.split(" ")) expect(container.querySelector(`[id="${id}"]`)).not.toBeNull();
   });
@@ -562,7 +555,7 @@ describe("a change that did not finish", () => {
     accountSharing.set("codex-work", { account: "codex-work", failure: failure({ items: [], cause: "other" }) });
     const { container } = await mountSettings("Codex");
     const popover = openMark(container);
-    expect(paragraphs(popover)).toEqual(["Could not finish turning sharing on.", "Some files or folders could not be changed.", "Turn the switch on again to try once more."]);
+    expect(paragraphs(popover)).toEqual([messageText("en", "settings.accounts.sharing.failedOn"), messageText("en", "settings.accounts.sharing.failedSummary"), messageText("en", "settings.accounts.sharing.guidanceOn")]);
     expect(popover.querySelector("span.block")).toBeNull();
     expect(popover.textContent).toContain("could not link skills");
   });
@@ -579,7 +572,7 @@ describe("a change that did not finish", () => {
     accountSharing.set("codex-work", { account: "codex-work", failure: failure({ items: [], cause: "not_found", detail: "the directory is not readable" }) });
     const { container } = await mountSettings("Codex");
     const popover = openMark(container);
-    expect(paragraphs(popover)).toEqual(["Could not finish turning sharing on.", "A directory needed for sharing could not be found.", "Turn the switch on again to try once more."]);
+    expect(paragraphs(popover)).toEqual([messageText("en", "settings.accounts.sharing.failedOn"), "A directory needed for sharing could not be found.", messageText("en", "settings.accounts.sharing.guidanceOn")]);
     expect(popover.querySelector("span.block")).toBeNull();
     expect(popover.querySelector("code")?.textContent).toBe("the directory is not readable");
   });
@@ -588,11 +581,11 @@ describe("a change that did not finish", () => {
     unfinished();
     const { container } = await mountSettings("Codex");
     expect(container.querySelector(partSelector.alert)).toBeNull();
-    expect(paragraphs(openMark(container))).toEqual(["The last attempt to turn sharing on did not finish.", "Turn the switch on again to try once more."]);
+    expect(paragraphs(openMark(container))).toEqual([messageText("en", "settings.accounts.sharing.incompleteOn"), messageText("en", "settings.accounts.sharing.guidanceOn")]);
     expect(buttonNamed(container, "Try again")).toBeUndefined();
     const [sharing] = sharingSwitches(container);
     expect(sharing!.checked).toBe(false);
-    expect(captionOf(container, sharing!)).toBe("The last attempt to turn sharing on did not finish.");
+    expect(captionOf(container, sharing!)).toBe(messageText("en", "settings.accounts.sharing.incompleteOn"));
   });
 
   it("does not take a failure for an unfinished change when the daemon does not say it is incomplete", async () => {
@@ -607,7 +600,7 @@ describe("a change that did not finish", () => {
     accountSharing.set("codex-work", { account: "codex-work", failure: failure({ cause: "default_moved", items: [] }) });
     const { container } = await mountSettings("Codex");
     const popover = openMark(container);
-    expect(paragraphs(popover)).toEqual(["Could not finish turning sharing on.", "The default account’s directory has moved since sharing was turned on.", "Turn the switch off, then on again."]);
+    expect(paragraphs(popover)).toEqual([messageText("en", "settings.accounts.sharing.failedOn"), "The default account’s directory has moved since sharing was turned on.", messageText("en", "settings.accounts.sharing.guidanceMoved")]);
     expect(popover.textContent).toContain("could not link skills");
     expect(sharingSwitches(container)[0]!.checked).toBe(true);
     await act(async () => sharingSwitches(container)[0]!.click());
@@ -626,7 +619,7 @@ describe("a change that did not finish", () => {
     expect(mark(container)).toBeNull();
     setSharing("codex-work", { account: "codex-work", failure: failure({ detail: "again" }) });
     expect(mark(container)).not.toBeNull();
-    expect(await spoken(container)).toBe("Could not finish turning sharing on.");
+    expect(await spoken(container)).toBe(messageText("en", "settings.accounts.sharing.failedOn"));
   });
 
   it("keeps the mark as lasting state for a change asked for here, and leaves the announcing to the error alert dialog", async () => {
@@ -664,7 +657,7 @@ describe("a change that did not finish", () => {
     expect(mark(container)).toBeNull();
     setSharing("codex-work", { account: "codex-work", failure: failure({ detail: "again" }) });
     expect(mark(container)).not.toBeNull();
-    expect(await spoken(container)).toBe("Could not finish turning sharing on.");
+    expect(await spoken(container)).toBe(messageText("en", "settings.accounts.sharing.failedOn"));
   });
 
   it("shows the recorded position while the change runs again, and no warning", async () => {

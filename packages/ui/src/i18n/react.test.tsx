@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished } from "vitest";
 
 import { InlineReference } from "./InlineReference";
-import { format, globalParam } from "./catalog";
+import { format, globalParam, messageText, splitPlaceholders } from "./catalog";
 import { currentLanguage, setLanguage } from "./language";
 import { Message } from "./react";
 import { announceHost } from "./platformTerms";
@@ -93,7 +93,7 @@ it("sets a settings app asked for in a grammatical form as a chip, as the plain 
   onTestFinished(() => { act(() => root.unmount()); container.remove(); setLanguage(before); });
   act(() => root.render(<Message id="settings.notifications.managedBySystem" />));
   // Russian asks for `{systemSettingsIn}`, the prepositional form of the macOS name.
-  expect([...container.querySelectorAll("[data-inline-reference]")].map((chip) => chip.textContent)).toEqual(["macOS", "Системных настройках"]);
+  expect([...container.querySelectorAll("[data-inline-reference]")].map((chip) => chip.textContent)).toEqual([globalParam("osName", "ru"), globalParam("systemSettingsIn", "ru")]);
   expect(container.textContent).toBe(bare(format("ru", "settings.notifications.managedBySystem")));
 });
 
@@ -121,7 +121,7 @@ it("renders each run of the message's own text through `literal` when given, the
   onTestFinished(() => { act(() => root.unmount()); container.remove(); setLanguage(before); });
   const model = <InlineReference monospace>Gemini</InlineReference>;
   act(() => root.render(<Message id="quota.window.fiveHourModel" params={{ model }} literal={(text) => <b>{text}</b>} />));
-  expect([...container.querySelectorAll("b")].map((run) => run.textContent)).toEqual(["5 小时 · ", " 模型"]);
+  expect([...container.querySelectorAll("b")].map((run) => run.textContent)).toEqual(splitPlaceholders(messageText("zh-CN", "quota.window.fiveHourModel")).filter((text, index) => index % 2 === 0 && text !== ""));
   expect(container.querySelector("b [data-inline-reference]")).toBeNull();
   expect(container.textContent).toBe(bare(format("zh-CN", "quota.window.fiveHourModel", { model: "Gemini" })));
 });

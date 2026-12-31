@@ -264,6 +264,16 @@ mod tests {
     use super::*;
     use crate::remote::ConnectedDaemon;
 
+    fn actions(lines: &[FlyoutLine]) -> Vec<&str> {
+        lines
+            .iter()
+            .map(|line| match line {
+                FlyoutLine::Item { id, label, .. } if !label.is_empty() => id.as_str(),
+                _ => panic!("expected a labelled action, got {line:?}"),
+            })
+            .collect()
+    }
+
     fn panel_model(
         tabs: &[Tab],
         menus: &HashMap<String, TrayMenu>,
@@ -321,21 +331,15 @@ mod tests {
             "[heading:Working (1), Fix=tray:daemon-1:session:s1, note:1 more…, -, \
              quota:Codex quota, quota:Grok quota]"
         );
+        assert_eq!(actions(&model.shared), ["tray:main:updates"]);
+        assert_eq!(actions(&model.actions[0]), ["tray:main:open"]);
         assert_eq!(
-            format!("{:?}", model.shared),
-            "[Check for updates=tray:main:updates]"
+            actions(&model.actions[1]),
+            ["tray:daemon-1:open", "tray:daemon-1:disconnect"]
         );
         assert_eq!(
-            format!("{:?}", model.actions[0]),
-            "[Open board=tray:main:open]"
-        );
-        assert_eq!(
-            format!("{:?}", model.actions[1]),
-            "[Open board=tray:daemon-1:open, Disconnect=tray:daemon-1:disconnect]"
-        );
-        assert_eq!(
-            format!("{:?}", model.footer),
-            "[Restart app=tray:main:restart, Quit completely=tray:main:quit]"
+            actions(&model.footer),
+            ["tray:main:restart", "tray:main:quit"]
         );
     }
 
@@ -393,10 +397,7 @@ mod tests {
         assert_eq!(model.panels.len(), 1);
         // The flyout of a single daemon is that daemon's panel, the shared lines, its actions and
         // the footer.
-        assert_eq!(
-            format!("{:?}", model.actions[0]),
-            "[Open board=tray:main:open]"
-        );
+        assert_eq!(actions(&model.actions[0]), ["tray:main:open"]);
         assert!(!model.tabs[0].remote);
     }
 
@@ -412,8 +413,8 @@ mod tests {
         let model = panel_model(&tabs, &menus, 1, 1);
         assert!(model.tabs[1].remote && !model.tabs[1].raised);
         assert_eq!(
-            format!("{:?}", model.actions[1]),
-            "[Open in browser=tray:browser-e:open, Disconnect=tray:browser-e:disconnect]"
+            actions(&model.actions[1]),
+            ["tray:browser-e:open", "tray:browser-e:disconnect"]
         );
     }
 
@@ -439,17 +440,11 @@ mod tests {
         let menus = HashMap::new();
         let model = panel_model(&tabs, &menus, 0, 0);
         assert!(model.panels[0].is_empty());
+        assert_eq!(actions(&model.shared), ["tray:main:updates"]);
+        assert_eq!(actions(&model.actions[0]), ["tray:main:open"]);
         assert_eq!(
-            format!("{:?}", model.shared),
-            "[Check for updates=tray:main:updates]"
-        );
-        assert_eq!(
-            format!("{:?}", model.actions[0]),
-            "[Open board=tray:main:open]"
-        );
-        assert_eq!(
-            format!("{:?}", model.footer),
-            "[Restart app=tray:main:restart, Quit completely=tray:main:quit]"
+            actions(&model.footer),
+            ["tray:main:restart", "tray:main:quit"]
         );
     }
 }

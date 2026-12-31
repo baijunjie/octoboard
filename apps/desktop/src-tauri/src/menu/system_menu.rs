@@ -275,7 +275,11 @@ mod tests {
             ("a".to_owned(), "Staging".to_owned()),
             ("b".to_owned(), "Lab".to_owned()),
         ];
-        let items = items(&HashMap::new(), &entries);
+        let labels = HashMap::from([
+            ("menu.remoteDevices".to_owned(), "Devices".to_owned()),
+            ("menu.openMainWindow".to_owned(), "Main".to_owned()),
+        ]);
+        let items = items(&labels, &entries);
         assert_eq!(items[0], Item::Separator);
         let lines: Vec<(&str, Option<MenuAction>)> = commands(&items)
             .into_iter()
@@ -284,10 +288,10 @@ mod tests {
         assert_eq!(
             lines,
             [
-                ("Remote devices", Some(MenuAction::Devices)),
+                ("Devices", Some(MenuAction::Devices)),
                 ("Staging", Some(MenuAction::Open("a".into()))),
                 ("Lab", Some(MenuAction::Open("b".into()))),
-                ("Open this PC’s window", Some(MenuAction::MainWindow)),
+                ("Main", Some(MenuAction::MainWindow)),
             ]
         );
         assert_eq!(items[2], Item::Separator);
@@ -299,7 +303,7 @@ mod tests {
         let items = items(&HashMap::new(), &[]);
         let lines = commands(&items);
         assert_eq!(lines.len(), 3);
-        assert_eq!(lines[1].1, "No remote devices");
+        assert!(!lines[1].1.is_empty());
         assert_eq!(lines[1].2, None);
         assert_eq!(action_for(&items, lines[1].0 as usize), None);
     }

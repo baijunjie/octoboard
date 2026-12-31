@@ -4281,7 +4281,7 @@ export const pt: Translation<"one" | "many" | "other"> = {
   "scheduledTasks.new": "Nova tarefa agendada",
   "scheduledTasks.listFailedTitle": "Não foi possível ler as tarefas agendadas",
   "scheduledTasks.empty": "Nenhuma tarefa agendada ainda",
-  "scheduledTasks.empty.description": "Crie uma tarefa manualmente ou peça a um agente para criá-la. A tarefa inicia uma sessão no horário agendado e envia seu prompt para ela.",
+  "scheduledTasks.empty.description": "Crie uma tarefa manualmente ou peça a um agente para criá-la.",
   "scheduledTasks.noWorkspaces": "Adicione um espaço de trabalho primeiro. Uma tarefa agendada inicia uma sessão nele.",
   "scheduledTasks.noWorkspaces.description": "Uma tarefa agendada inicia sua sessão em um espaço de trabalho.",
   "scheduledTasks.actionsLabel": "Ações da tarefa agendada {name}",

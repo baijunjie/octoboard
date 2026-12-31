@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { afterEach, expect, it } from "vitest";
 
 import { errorAlerts } from "../../components/alerts/errorAlerts";
@@ -19,14 +20,14 @@ function raised(failure: unknown, hostOs?: string) {
 }
 
 it("titles a file that could not be downloaded, and the downloaded file that could not be opened by the step that failed", () => {
-  expect(raised(new RemoteFileError("storage", "No space left on device (os error 28)")).title).toBe("Could not download the file");
-  expect(raised(new RemoteFileError("incomplete")).title).toBe("Could not download the file");
-  expect(raised(new RemoteFileError("open", "no application")).title).toBe("Could not open the downloaded file");
+  expect(raised(new RemoteFileError("storage", "No space left on device (os error 28)")).title).toBe(messageText("en", "viewer.download.failedTitle"));
+  expect(raised(new RemoteFileError("incomplete")).title).toBe(messageText("en", "viewer.download.failedTitle"));
+  expect(raised(new RemoteFileError("open", "no application")).title).toBe(messageText("en", "viewer.download.openFailedTitle"));
 });
 
 it("says that what this computer would run is not downloaded, and offers no remedy", () => {
   const alert = raised(new RemoteFileError("launchable"));
-  expect(alert.title).toBe("Could not download the file");
+  expect(alert.title).toBe(messageText("en", "viewer.download.failedTitle"));
   expect(alert.message).toBe("report.pdf is something this computer would run, so it is not downloaded.");
   expect(alert.classification).toEqual({ kind: "actionable", recovery: "none" });
   // The file's name is a chip in the body; the message keeps it as text.
@@ -35,7 +36,7 @@ it("says that what this computer would run is not downloaded, and offers no reme
 
 it("says a copy that came up short as a file that changed while it was copied", () => {
   const alert = raised(new RemoteFileError("incomplete"));
-  expect(alert.message).toBe("This file changed while it was being read.");
+  expect(alert.message).toBe(messageText("en", "viewer.error.sourceChanged"));
   expect(alert.classification).toEqual({ kind: "actionable", recovery: "fileChanging" });
 });
 
@@ -45,16 +46,16 @@ it("gives a copy that arrived and that no application opened the default applica
 
 it("says a file that changed while it was copied, with the remedy of trying again once it stops changing, and a connection lost on the way has the connection remedy", () => {
   const changed = raised(new CodedError("x", "source_changed", { path: "a" }));
-  expect(changed.message).toBe("This file changed while it was being read.");
+  expect(changed.message).toBe(messageText("en", "viewer.error.sourceChanged"));
   expect(changed.classification).toEqual({ kind: "actionable", recovery: "fileChanging" });
   const lost = raised(new CodedError("The connection closed", "connection_closed", {}));
   expect(lost.classification).toEqual({ kind: "actionable", recovery: "connection" });
-  expect(lost.title).toBe("Could not download the file");
+  expect(lost.title).toBe(messageText("en", "viewer.download.failedTitle"));
 });
 
 it("keeps the sentence of any other failure the daemon gave, and shows what is unknown as it came", () => {
   const gone = raised(new CodedError("a.txt does not exist", "file_not_found", { path: "a.txt", root: "project" }));
-  expect(gone.title).toBe("Could not download the file");
+  expect(gone.title).toBe(messageText("en", "viewer.download.failedTitle"));
   expect(gone.message).not.toContain("changed");
   // Anything else is unexpected, which offers Report issue.
   expect(raised(new Error("boom")).classification).toEqual({ kind: "unexpected" });

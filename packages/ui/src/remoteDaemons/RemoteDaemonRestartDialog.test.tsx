@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -56,8 +57,8 @@ describe("the question a restart that would interrupt work asks", () => {
   it("names the server and both versions, lists the sessions by title and says the terminals end", async () => {
     mount({ sessions: ["Fix the build", "Write the docs"], shellTerminals: ["make"] });
     expect(shown()).toContain("Restart Octoboard on the remote device");
-    expect(shown()).toContain("Version 2.0.0 is installed on Staging. Octoboard there runs version 1.4.0 until it restarts.");
-    expect(shown()).toContain("interrupts the sessions below and ends programs running in terminals");
+    expect(shown()).toContain(format("en", "remoteDaemons.update.restart.subject", { version: "2.0.0", name: "Staging", appName: "Octoboard", remoteVersion: "1.4.0" }));
+    expect(shown()).toContain(format("en", "app.restart.interrupts.both"));
     expect(rows()).toEqual(["Fix the build", "Write the docs"]);
   });
 
@@ -90,13 +91,13 @@ describe("the question a restart that would interrupt work asks", () => {
 
   it("says the sessions below are interrupted for sessions alone", () => {
     mount({ sessions: ["Fix the build"] });
-    expect(shown()).toContain("Restarting interrupts the sessions below.");
-    expect(shown()).not.toContain("terminals");
+    expect(shown()).toContain(format("en", "app.restart.interrupts.sessions"));
+    expect(shown()).not.toContain(format("en", "app.restart.interrupts.both"));
   });
 
   it("says what is told may be interrupted, not will be, where the daemon could not tell", () => {
     mount({ uncertain: true, sessions: ["Fix the build"] });
-    expect(shown()).toContain("Could not check which sessions keep running through the update. The sessions below may be interrupted.");
+    expect(shown()).toContain(format("en", "app.restart.uncertain.sessions"));
   });
 
   it("ends the list with how many more where there are more than it names, those without a title gathered in", () => {
@@ -114,12 +115,12 @@ describe("the question a restart that would interrupt work asks", () => {
 
   it("says terminals that could not be reached may end too", () => {
     mount({ shellTerminals: ["make"], unreachedShellTerminals: 2, sessions: ["Fix the build"] });
-    expect(shown()).toContain("Terminals that cannot be reached right now may end too.");
+    expect(shown()).toContain(format("en", "app.restart.interrupts.unreached"));
   });
 
   it("says it could not check what the restart interrupts where the daemon listed nothing", () => {
     mount();
-    expect(shown()).toContain("Could not check what restarting interrupts. Sessions and terminals running on the server may be interrupted.");
+    expect(shown()).toContain(format("en", "remoteDaemons.update.restart.unknown"));
   });
 });
 

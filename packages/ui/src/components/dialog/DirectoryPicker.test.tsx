@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { setInteractionModality } from "react-aria";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -47,13 +48,13 @@ it("shows a listing failure in an Alert with its reason and Try again, and opens
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   expect(errorAlerts.getSnapshot()).toEqual([]);
   const alert = document.querySelector(partSelector.alert)!;
-  expect(alert.querySelector(partSelector.alertTitle)?.textContent).toBe("Could not list this directory");
-  expect(alert.textContent).toContain("Something unexpected went wrong.");
+  expect(alert.querySelector(partSelector.alertTitle)?.textContent).toBe(messageText("en", "directoryPicker.failed"));
+  expect(alert.textContent).toContain(messageText("en", "error.unexpected.summary"));
   expect(alert.textContent).not.toContain("Permission denied");
   // The first listing comes with the path field taking focus, so its announcement waits that out.
   expect(document.querySelector('[role="alert"]')).toBeNull();
   await act(async () => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
-  expect(document.querySelector('[role="alert"]')?.textContent).toContain("Something unexpected went wrong.");
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(messageText("en", "error.unexpected.summary"));
   const retry = [...alert.querySelectorAll("button")].find((button) => button.textContent === "Try again")!;
   await act(async () => retry.click());
   expect(request).toHaveBeenCalledTimes(2);
@@ -74,7 +75,7 @@ it("reports a failed Try again in the error alert dialog and leaves the first-li
   await act(async () => retry.click());
   expect(request).toHaveBeenCalledTimes(2);
   expect(report).toHaveBeenCalledOnce();
-  expect(report.mock.calls[0]![0].title).toBe("Could not open the directory");
+  expect(report.mock.calls[0]![0].title).toBe(messageText("en", "directoryPicker.navigationFailedTitle"));
   // The dialog alone speaks the repeat: the Alert is the one from opening, neither replaced nor announced again.
   expect(document.querySelector('[role="alert"]')).toBe(first);
   expect(document.activeElement).toBe(retry);
@@ -90,7 +91,7 @@ it("reports a failed Go before any listing in the error alert dialog, and the fi
   await act(async () => [...document.querySelectorAll("button")].find((button) => button.textContent === "Go")!.click());
   expect(request).toHaveBeenCalledTimes(2);
   expect(report).toHaveBeenCalledOnce();
-  expect(report.mock.calls[0]![0].title).toBe("Could not open the directory");
+  expect(report.mock.calls[0]![0].title).toBe(messageText("en", "directoryPicker.navigationFailedTitle"));
   expect(document.querySelectorAll(partSelector.alert)).toHaveLength(1);
 });
 
@@ -138,11 +139,11 @@ it.each([
   await act(async () => navigate());
   expect(request).toHaveBeenCalledTimes(2);
   expect(report).toHaveBeenCalledOnce();
-  expect(report.mock.calls[0]![0].title).toBe("Could not open the directory");
+  expect(report.mock.calls[0]![0].title).toBe(messageText("en", "directoryPicker.navigationFailedTitle"));
   // The failure is the error alert dialog's to show, not the picker's: no Alert, no mark, no loose text.
   expect(document.querySelector(partSelector.alert)).toBeNull();
   expect(document.querySelector("[data-status-mark]")).toBeNull();
-  expect(document.body.textContent).not.toContain("Could not list this directory");
+  expect(document.body.textContent).not.toContain(messageText("en", "directoryPicker.failed"));
   // The previous listing and its path stay.
   expect(option("code")).toBeDefined();
   expect((document.querySelector('input[aria-label="Directory path"]') as HTMLInputElement).value).toBe("/home/me");
@@ -169,7 +170,7 @@ it("shows an empty listing at the root as the only option, with no parent row", 
   const body = await mountEmptyListing("/");
   const options = [...body.querySelectorAll('[role="option"]')];
   expect(options).toHaveLength(1);
-  expect(options[0]!.textContent).toBe("No subdirectories");
+  expect(options[0]!.textContent).toBe(messageText("en", "directoryPicker.empty"));
   expect(options[0]!.getAttribute("aria-disabled")).toBe("true");
   expect(options[0]!.querySelector(`${partSelector.emptyState} svg`)).not.toBeNull();
 });
@@ -206,7 +207,7 @@ it("takes an earlier listing that answers after a later one failed, which change
   await act(async () => answerFirst({ type: "dir_listing", id: null, path: "/slow", entries: [{ name: "listed-late", path: "/slow/listed-late", is_git_repo: false }] }));
   expect(document.body.textContent).toContain("listed-late");
   expect(field.value).toBe("/denied");
-  expect([...document.querySelectorAll("button")].find((button) => button.textContent === "Select this directory")?.hasAttribute("disabled")).toBe(true);
+  expect([...document.querySelectorAll("button")].find((button) => button.textContent === messageText("en", "directoryPicker.select"))?.hasAttribute("disabled")).toBe(true);
 });
 
 it("keeps the user's navigation when the opening listing's walk up to an ancestor answers first", async () => {

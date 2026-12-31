@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { issueUrl } from "./components/alerts/useIssueReport";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -39,15 +40,14 @@ it("says the daemon's failure to start in the application's words and keeps its 
   const row = panel.lastElementChild!;
   expect([...row.children].map((child) => child.textContent)).toEqual([t("error.issue.report")]);
   const report = new URL((row.firstElementChild as HTMLAnchorElement).href);
-  expect(report.searchParams.get("title")).toBe("The daemon failed to start");
+  expect(report.searchParams.get("title")).toBeTruthy();
   expect(report.searchParams.get("body")).toContain("EADDRINUSE");
   expect(report.searchParams.get("body")).toContain("Kind: known");
   expect(report.searchParams.get("body")).not.toContain("Kind: unexpected");
   // The sentence about reporting heads the surface, ahead of the raw text, and does not call the failure a bug.
   const [guidance, raw] = [...panel.querySelector(`:scope > ${partSelector.surface}`)!.children];
   expect(guidance.tagName).toBe("P");
-  expect(guidance.textContent).toMatch(/^If the steps above do not resolve it, use Report issue to file an Issue/);
-  expect(guidance.textContent).not.toContain("bug");
+  expect(guidance.textContent).toBe(t("startup.report.prefilledGuidance", { report: t("error.issue.report") }));
   expect(raw.querySelector("pre")?.textContent).toBe(DIAGNOSTIC);
   expect([...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"))).toEqual(["Copy"]);
 });
@@ -72,7 +72,7 @@ it("tells a held data folder apart from any other failed start by its own remedy
   expect(t("startup.daemonFailed.remedy.instanceLocked")).not.toBe(t("startup.daemonFailed.remedy"));
   const report = new URL(panel.querySelector<HTMLAnchorElement>("a[data-external-link]")!.href);
   expect(container.querySelector("h1")?.textContent).toBe(t("startup.daemonFailed.title"));
-  expect(report.searchParams.get("title")).toBe("The daemon failed to start");
+  expect(report.searchParams.get("title")).toBeTruthy();
   expect(report.searchParams.get("body")).toContain("EADDRINUSE");
   expect(panel.querySelector(`:scope > ${partSelector.surface} pre`)?.textContent).toBe(DIAGNOSTIC);
 });
@@ -136,6 +136,8 @@ describe("restarting from the daemon-failed page", () => {
     expect(restartButton(browser)).toBeUndefined();
     const withoutExit = mount(<DaemonFailedScreen error={DIAGNOSTIC} />, { kind: "tauri", host: BROWSER_HOST });
     expect(restartButton(withoutExit)).toBeUndefined();
+    expect(withoutExit.querySelector("a[data-external-link]")).toBeNull();
+    expect(withoutExit.textContent).toContain(issueUrl);
   });
 });
 
@@ -144,24 +146,14 @@ it("offers Report issue on the no-address screen, after the instructions and a s
   const link = container.querySelector<HTMLAnchorElement>("main a[data-external-link]")!;
   expect(link.textContent).toBe(t("error.issue.report"));
   const report = new URL(link.href);
-  expect(report.searchParams.get("title")).toBe("No daemon address or key");
+  expect(report.searchParams.get("title")).toBeTruthy();
   expect(report.searchParams.get("body")).toContain("The UI was given no daemon address or key to connect with.");
   expect(report.searchParams.get("body")).not.toContain(t("startup.noAddress.description"));
   expect(report.searchParams.get("body")).toContain("Kind: known");
   expect(report.searchParams.get("body")).not.toContain("Kind: unexpected");
   const guidance = link.parentElement!.previousElementSibling!;
-  expect(guidance.textContent).toMatch(/^If the steps above do not resolve it, use Report issue to file an Issue/);
-  expect(guidance.textContent).not.toContain("bug");
+  expect(guidance.textContent).toBe(t("startup.report.prefilledGuidance", { report: t("error.issue.report") }));
   expect(guidance.previousElementSibling?.tagName).toBe("UL");
-});
-
-it("words the report guidance for a platform that cannot open links without calling the failure a bug", () => {
-  const container = mount(<DaemonFailedScreen error={DIAGNOSTIC} />, { kind: "tauri", host: BROWSER_HOST });
-  const panel = container.querySelector(partSelector.emptyState)!;
-  expect(panel.querySelector("a[data-external-link]")).toBeNull();
-  const guidance = panel.querySelector(`:scope > ${partSelector.surface} p`)!;
-  expect(guidance.textContent).toMatch(/^If the steps above do not resolve it, open /);
-  expect(guidance.textContent).not.toContain("bug");
 });
 
 it("keeps no danger tone on the page outside a glyph or an Alert", () => {

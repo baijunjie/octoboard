@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -144,14 +145,14 @@ it("warns under the folder option only while it is ticked", async () => {
   const alert = () => document.body.querySelector<HTMLElement>(partSelector.alert);
   const note = () => document.getElementById(checkbox()!.getAttribute("aria-describedby")!.split(" ")[0]!)!;
   expect(alert()).toBeNull();
-  expect(note().textContent).toBe("Once checked, the folder is trusted instead of this project alone.");
+  expect(note().textContent).toBe(format("en", "dialog.trust.parentNote.off"));
   const box = checkbox();
   await tick();
   expect(checkbox()).toBe(box);
-  expect(alert()?.textContent).toContain("Projects added there later will be trusted too.");
-  expect(alert()?.textContent).toContain("Trust covers projects at any depth under the folder");
-  expect(alert()?.textContent).toContain("Trust only a folder whose contents you control.");
-  expect(note().textContent).toBe("The folder will be trusted instead of this project alone.");
+  expect(alert()?.textContent).toContain(format("en", "dialog.trust.parentWarning.title"));
+  expect(alert()?.textContent).toContain(format("en", "dialog.trust.parentWarning.description"));
+  expect(alert()?.textContent).toContain(format("en", "dialog.trust.parentWarning.remedy"));
+  expect(note().textContent).toBe(format("en", "dialog.trust.parentNote.on"));
   expect(note().compareDocumentPosition(alert()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await tick();
   expect(alert()).toBeNull();
@@ -173,9 +174,9 @@ it("describes the folder option by its warning while ticked and speaks it once a
   expect(alert.querySelector("[role=alert]")).toBeNull();
   await act(async () => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   const spoken = alert.querySelector("[role=alert]")!;
-  expect(spoken.textContent).toContain("Projects added there later will be trusted too.");
+  expect(spoken.textContent).toContain(format("en", "dialog.trust.parentWarning.title"));
   expect(spoken.textContent).toContain("at any depth");
-  expect(spoken.textContent).not.toContain("Trust only a folder");
+  expect(spoken.textContent).not.toContain(format("en", "dialog.trust.parentWarning.remedy"));
   await tick();
   expect(box.getAttribute("aria-describedby")!.split(" ")).toHaveLength(1);
 });
@@ -194,7 +195,7 @@ it("a go-ahead whose trust entry is not carried over keeps the code's title", as
   const failure = new CodedError("not carried over", "trust_not_carried_over", { session: "s-1" });
   const dialog = mount([prompt], () => Promise.reject(failure));
   await confirm();
-  expect(dialog.alerts()).toEqual([{ error: failure, title: "Trust not carried over", session: "s-1" }]);
+  expect(dialog.alerts()).toEqual([{ error: failure, title: format("en", "daemon.trust_not_carried_over.alertTitle"), session: "s-1" }]);
 });
 
 const body = () => document.body.querySelector("[role=alertdialog]")!;
@@ -223,6 +224,6 @@ it("says only the caution Grok has, with no scope sentence", () => {
 
 it("words the caution of a provider with none of its own generically", () => {
   mount([{ ...prompt, agent: "test_agent" }]);
-  expect(body().textContent).toContain("Trusting lets Test Agent load this project's own configuration.");
+  expect(body().textContent).toContain(format("en", "dialog.trust.caution.generic", { agent: "Test Agent" }));
   expect(body().textContent).not.toContain("records trust for");
 });

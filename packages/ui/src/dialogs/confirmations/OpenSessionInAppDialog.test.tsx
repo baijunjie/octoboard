@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../../i18n/catalog";
 import { act } from "react";
 import { setInteractionModality } from "react-aria";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -85,8 +86,8 @@ it("is titled and confirmed with the app action's wording, names the session, an
   expect(confirmButton().textContent).toBe("Open in Claude app");
   expect(cancelButton().textContent).toBe("Cancel");
   const text = textOf();
-  expect(text).toContain("The session Fix the parser will be archived, then opened in the agent's app.");
-  expect(text).toContain("Its branches and worktrees are kept. Once the app is done with the conversation, reopen the session from the archive to continue it here.");
+  expect(text).toContain(format("en", "dialog.openSessionInApp.subject", { title: "Fix the parser" }));
+  expect(text).toContain(format("en", "dialog.openSessionInApp.message"));
 });
 
 it("lists the trees under a Background processes heading, each a checked box, as the archive does", async () => {
@@ -157,7 +158,7 @@ it("stays open and raises the failure as an alert titled for the app when the da
   expect(onClose).not.toHaveBeenCalled();
   expect(dialog()).not.toBeNull();
   const [alert] = errorAlerts.getSnapshot();
-  expect(alert.title).toBe("Could not open the agent's app");
+  expect(alert.title).toBe(format("en", "sidebar.session.openInAppFailedTitle"));
   expect((alert.error as CodedError).code).toBe("native_app_unavailable");
 });
 

@@ -90,7 +90,7 @@ it("keeps the project's copy group available while resolving its absolute path, 
   const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
   const absolute = item(menu, "Copy absolute path");
   expect(absolute.getAttribute("aria-disabled")).toBe("true");
-  expect(item(menu, "Copy project name").getAttribute("aria-disabled")).not.toBe("true");
+  expect(item(menu, t("sidebar.project.copyName")).getAttribute("aria-disabled")).not.toBe("true");
   const children = [...menu.children];
   const nameIndex = children.indexOf(item(menu, "Copy project name"));
   expect(children[nameIndex - 1].getAttribute("role")).toBe("separator");

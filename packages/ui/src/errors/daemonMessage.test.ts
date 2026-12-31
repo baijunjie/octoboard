@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { EXAMPLE_CONVERSATION_ID } from "../agents/conversationId";
 import { daemonMessage, daemonParams, hasWordedParams, messageCode, richMessageCode } from "./daemonMessage";
-import { CATALOGS } from "../i18n/catalog";
+import { format, messageText, CATALOGS } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import { droppedFilesParams } from "./droppedFileEntries";
 import type { Language } from "../i18n/languages";
@@ -21,7 +21,7 @@ it("words a taken name for a connector, and a refused removal of connector secre
   expect(daemonMessage("en", "extension_name_taken", { name: "atlas", kind: "connector" }, "x", records)).toBe(`A connector named ${isolate("atlas")} already exists. Choose another name.`);
   expect(daemonMessage("en", "extension_name_taken", { name: "atlas" }, "x", records)).toContain("A skill or plugin named");
   expect(daemonMessage("en", "connector_secret_failed", { removing: "true" }, "x", records)).toContain("could not remove the connector’s secrets");
-  expect(daemonMessage("en", "connector_secret_failed", {}, "x", records)).toContain("could not read the connector’s secret");
+  expect(daemonMessage("en", "connector_secret_failed", {}, "x", records)).toContain(format("en", "daemon.connector_secret_failed"));
   expect(daemonMessage("en", "connector_secret_failed", { cause: "missing" }, "x", records)).toContain("no longer kept");
   expect(daemonMessage("en", "connector_secret_file_failed", { path: "/home/u/.octoboard/secrets.json" }, "x", records)).toContain(`secrets file, ${isolate("/home/u/.octoboard/secrets.json")}.`);
 });
@@ -65,7 +65,7 @@ it("words the refusals of an owner change under way without ids, naming the owne
 });
 
 it("words the refusals of binding a session to an owner, naming the owner by its title and keeping an id out of the text", () => {
-  expect(daemonMessage("en", "session_already_bound", { session: "s2" }, "x", records)).toBe("This session already has an owner.");
+  expect(daemonMessage("en", "session_already_bound", { session: "s2" }, "x", records)).toBe(messageText("en", "daemon.session_already_bound"));
   const refusal = daemonMessage("en", "owner_cannot_own", { session: "s2", owner: "s1" }, "x", records);
   expect(refusal).toContain(isolate("Hub"));
   expect(refusal).not.toContain("s1");
@@ -89,7 +89,7 @@ it("names the terminal whose input was lost by its session or shell terminal, an
   );
   expect(daemonMessage("zh-CN", "terminal_input_lost", { shell_terminal: "t9" }, "x", named)).toContain(`终端 ${isolate("t9")} 在接收完全部输入前已断开`);
   expect(daemonMessage("en", "terminal_input_lost", {}, "x", named)).toBe(
-    "The terminal disconnected before it had taken everything typed into it. Check the terminal's input line before continuing.",
+    messageText("en", "daemon.terminal_input_lost"),
   );
   // With a failed write's `detail` the alert is worded by the variant's own summary and recovery, in every catalog.
   for (const params of <Record<string, string>[]>[{ session: "s1", detail: "x" }, { shell_terminal: "t1", detail: "x" }, { detail: "x" }]) {
@@ -188,34 +188,35 @@ it("says what a request refused for a timed-out snapshot cannot do, no longer th
 // The notices a launch that runs without the app's additions leaves on its session: each reads as a sentence of its own
 // in the window's language, the cause picking the sentence where the sentence differs by it.
 it.each([
-  ["shell_environment_unavailable", { cause: "earlier_capture" }, "captured earlier, which may be out of date"],
-  ["shell_environment_unavailable", { cause: "daemon" }, "started on the app's own environment"],
-  ["shell_environment_unavailable", {}, "started on a fallback one"],
-  ["shell_environment_unavailable", { cause: "from_a_newer_daemon" }, "started on a fallback one"],
-  ["items_skipped", { agent: "Codex" }, "Some skills, agents or commands were left out of this session."],
-  ["agent_models_unmatched", { agent: "Codex", agents: "reviewer (opus)" }, "these agents ask for: \u2068reviewer (opus)\u2069. They run on the model of the agent that starts them."],
-  ["session_git_hooks_unavailable", { cause: "git_too_old" }, "git is too old"],
-  ["session_git_hooks_unavailable", { cause: "user_configuration" }, "A git setting of yours"],
-  ["session_git_hooks_unavailable", { cause: "other" }, "could not give this session its git hooks"],
-  ["session_git_hooks_unavailable", {}, "could not give this session its git hooks"],
-  ["session_git_hooks_unavailable", { cause: "from_a_newer_daemon" }, "could not give this session its git hooks"],
-] as const)("words the standing notice %s of cause %j from its cause", (code, params, text) => {
-  expect(daemonMessage("en", code, params, "the daemon's English text", records)).toContain(text);
+  ["shell_environment_unavailable", { cause: "earlier_capture" }, "daemon.shell_environment_unavailable.earlier_capture"],
+  ["shell_environment_unavailable", { cause: "daemon" }, "daemon.shell_environment_unavailable.daemon"],
+  ["shell_environment_unavailable", {}, "daemon.shell_environment_unavailable"],
+  ["shell_environment_unavailable", { cause: "from_a_newer_daemon" }, "daemon.shell_environment_unavailable"],
+  ["items_skipped", { agent: "Codex" }, "daemon.items_skipped"],
+  ["agent_models_unmatched", { agent: "Codex", agents: "reviewer (opus)" }, "daemon.agent_models_unmatched"],
+  ["session_git_hooks_unavailable", { cause: "git_too_old" }, "daemon.session_git_hooks_unavailable.git_too_old"],
+  ["session_git_hooks_unavailable", { cause: "user_configuration" }, "daemon.session_git_hooks_unavailable.user_configuration"],
+  ["session_git_hooks_unavailable", { cause: "other" }, "daemon.session_git_hooks_unavailable"],
+  ["session_git_hooks_unavailable", {}, "daemon.session_git_hooks_unavailable"],
+  ["session_git_hooks_unavailable", { cause: "from_a_newer_daemon" }, "daemon.session_git_hooks_unavailable"],
+] as const)("words the standing notice %s of cause %j from its cause", (code, params, key) => {
+  const values = Object.fromEntries(Object.entries(params).map(([name, value]) => [name, isolate(value)]));
+  expect(daemonMessage("en", code, params, "the daemon's English text", records)).toBe(format("en", key, values));
 });
 
 // The daemon sends the kind all of what was left out is, and how many; an older one sends neither, and a newer one may
 // name a kind this window does not know.
 it.each([
-  [{ kind: "skill", count: "1" }, "1 skill was left out of this session."],
-  [{ kind: "skill", count: "3" }, "3 skills were left out of this session."],
-  [{ kind: "agent", count: "1" }, "1 agent was left out of this session."],
-  [{ kind: "agent", count: "2" }, "2 agents were left out of this session."],
-  [{ kind: "command", count: "1" }, "1 command was left out of this session."],
-  [{ kind: "command", count: "51" }, "51 commands were left out of this session."],
-  [{ kind: "mixed", count: "4" }, "4 skills, agents or commands were left out of this session."],
-  [{ kind: "from_a_newer_daemon", count: "2" }, "Some skills, agents or commands were left out of this session."],
-  [{ kind: "skill" }, "Some skills, agents or commands were left out of this session."],
-  [{ count: "2" }, "Some skills, agents or commands were left out of this session."],
+  [{ kind: "skill", count: "1" }, format("en", "daemon.items_skipped.skill", { count: 1 })],
+  [{ kind: "skill", count: "3" }, format("en", "daemon.items_skipped.skill", { count: 3 })],
+  [{ kind: "agent", count: "1" }, format("en", "daemon.items_skipped.agent", { count: 1 })],
+  [{ kind: "agent", count: "2" }, format("en", "daemon.items_skipped.agent", { count: 2 })],
+  [{ kind: "command", count: "1" }, format("en", "daemon.items_skipped.command", { count: 1 })],
+  [{ kind: "command", count: "51" }, format("en", "daemon.items_skipped.command", { count: 51 })],
+  [{ kind: "mixed", count: "4" }, format("en", "daemon.items_skipped.mixed", { count: 4 })],
+  [{ kind: "from_a_newer_daemon", count: "2" }, messageText("en", "daemon.items_skipped")],
+  [{ kind: "skill" }, messageText("en", "daemon.items_skipped")],
+  [{ count: "2" }, messageText("en", "daemon.items_skipped")],
 ])("words what was left out of a session by its kind and count, %j", (params, text) => {
   const said = daemonMessage("en", "items_skipped", { agent: "Codex", ...params }, "the daemon's English text", records);
   expect(said.replace(/[\u2066-\u2069]/g, "")).toBe(text);
@@ -225,7 +226,7 @@ it("words the standing notices that name an agent or an account, showing the acc
   expect(daemonMessage("en", "hooks_not_received", { agent: "Claude Code" }, "x", records)).toContain(`${isolate("Claude Code")} has not reported to the app`);
   expect(daemonMessage("en", "launch_retried_plain", { agent: "Codex" }, "x", records)).toContain(`${isolate("Codex")} exited right as it started`);
   expect(daemonMessage("en", "conversation_record_not_found", { agent: "Codex" }, "x", records)).toContain("could not find this conversation's record");
-  expect(daemonMessage("en", "conversation_id_unknown", {}, "x", records)).toContain("does not know this session's conversation ID");
+  expect(daemonMessage("en", "conversation_id_unknown", {}, "x", records)).toContain(format("en", "daemon.conversation_id_unknown"));
   expect(daemonMessage("en", "account_sign_in_unconfirmed", { agent: "Claude Code", account: "Work" }, "x", records)).toBe(
     `${isolate("Work")} (${isolate("Claude Code")}) was last read as logged out, so this session may not be logged in. If the agent asks you to log in, log in in the conversation view.`,
   );
@@ -924,7 +925,7 @@ describe("a refused content search pattern or file mask", () => {
     expect(pattern({ cause: "unclosed_group", offset: "7" })).toBe("The regular expression is not valid: the parenthesis at character 8 is never closed.");
     expect(pattern({ cause: "unclosed_group", offset: "7" }, "zh-CN")).toBe("正则表达式有误：第 8 个字符处的括号没有闭合。");
     expect(pattern({ cause: "unopened_group", offset: "0" })).toContain("closing parenthesis at character 1 has no opening one");
-    expect(pattern({ cause: "line_break" })).toBe("The regular expression is not valid: it matches a line break, which a search line by line never finds.");
+    expect(pattern({ cause: "line_break" })).toBe(messageText("en", "daemon.invalid_search_pattern.line_break"));
     expect(pattern({ cause: "other", offset: "3" })).toBe("The regular expression is not valid at character 4.");
     for (const cause of ["unclosed_group", "unopened_group", "unclosed_class", "invalid_repetition", "invalid_escape", "unsupported", "line_break", "other"]) {
       for (const language of Object.keys(CATALOGS) as Language[]) {
@@ -943,8 +944,8 @@ describe("a refused content search pattern or file mask", () => {
 
   it("falls back to the code's own sentence for a cause this client does not know, or a place-naming cause with no offset", () => {
     expect(pattern({ cause: "something_new", offset: "2" })).toBe("The regular expression is not valid at character 3.");
-    expect(pattern({ cause: "unclosed_group" })).toBe("The regular expression is not valid.");
-    expect(pattern({})).toBe("The regular expression is not valid.");
+    expect(pattern({ cause: "unclosed_group" })).toBe(messageText("en", "daemon.invalid_search_pattern"));
+    expect(pattern({})).toBe(messageText("en", "daemon.invalid_search_pattern"));
   });
 
   it("words a glob of the file mask from why it fails, naming the glob", () => {
@@ -963,7 +964,7 @@ it("words a refusal of several dropped files as the lead and a line to a file, a
     { name: "n.txt", code: "dropped_file_images_only", params: { name: "n.txt", limit_mib: "10" }, message: "" },
   ]);
   const lines = daemonMessage("en", "dropped_files_refused", params, "fallback", records).split("\n");
-  expect(lines[0]).toBe("These files were not attached, each for its own reason:");
+  expect(lines[0]).toBe(messageText("en", "daemon.dropped_files_refused"));
   expect(lines[1]).toBe(`${isolate("docs")} is a folder, and only files can be attached.`);
   expect(lines[2]).toContain("10 MiB");
   expect(daemonMessage("en", "dropped_file_images_only", { name: "n.txt", limit_mib: "10" }, "fallback", records)).toContain("up to 10 MiB");
@@ -1030,8 +1031,7 @@ describe("a slash command the agent would not run as written", () => {
     const params = { agent: "OpenCode", command: "/zzz" };
     expect(messageCode("command_not_found", params)).toBe("command_not_found");
     const text = daemonMessage("en", "command_not_found", params, "x", records);
-    expect(text).toBe(`${isolate("OpenCode")} has no command ${isolate("/zzz")}, so the command was not sent. Clear it from the input box if it is still there.`);
-    expect(CATALOGS.en?.["daemon.command_not_found.alertTitle"]).toBe("Command not sent");
+    expect(text).toBe(format("en", "daemon.command_not_found", { agent: isolate("OpenCode"), command: isolate("/zzz") }));
   });
 });
 

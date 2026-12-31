@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // First, as `windowAttention` asks: it recognises the window's own focus events.
+import { format, messageText } from "../i18n/catalog";
 import "../input/focusGuard";
 import { act, createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -290,11 +291,11 @@ describe("the queue line's announcement", () => {
     const held = heldMessage({ id: "l:1", text: "from elsewhere" });
     act(() => applyDaemonEvent(daemon.store, { type: "session_held_messages", session: "s", messages: [held] }));
     wait();
-    expect(spoken()).toBe("A message is waiting for the input box");
+    expect(spoken()).toBe(messageText("en", "queue.wait.announced"));
     act(() => void vi.advanceTimersByTime(READ_TIME_MS));
     act(() => applyDaemonEvent(daemon.store, { type: "session_held_messages", session: "s", messages: [held, { ...held, id: "l:2", wait: { reason: "behind", place: 1 } }] }));
     wait();
-    expect(spoken()).toBe("A message is waiting for the input box");
+    expect(spoken()).toBe(messageText("en", "queue.wait.announced"));
     act(() => void vi.advanceTimersByTime(READ_TIME_MS));
     act(() => applyDaemonEvent(daemon.store, { type: "session_held_messages", session: "s", messages: [{ ...held, id: "l:2" }] }));
     wait();
@@ -315,11 +316,11 @@ describe("the queue line's announcement", () => {
       act(() => void vi.advanceTimersByTime(READ_TIME_MS));
       return said;
     };
-    expect(tell([waiting], [held])).toBe("A message is waiting for the input box");
+    expect(tell([waiting], [held])).toBe(messageText("en", "queue.wait.announced"));
     expect(tell([{ ...two[0]!, state: "sending" }], [])).toBe("");
     expect(tell([waiting], [held])).toBe("");
     expect(tell([two[0]!], [held])).toBe("");
-    expect(tell([waiting], [held])).toBe("A message is waiting for the input box");
+    expect(tell([waiting], [held])).toBe(messageText("en", "queue.wait.announced"));
   });
 
   it("does not say a wait the user dismissed", () => {
@@ -345,7 +346,7 @@ describe("the queue line's announcement", () => {
     act(() => void vi.advanceTimersByTime(READ_TIME_MS));
     queue([{ ...two[0]!, state: "sending", wait: { reason: "text", place: 0, within_ms: 30_000 } }, two[1]!]);
     wait();
-    expect(spoken()).toBe("A message is waiting for the input box");
+    expect(spoken()).toBe(messageText("en", "queue.wait.announced"));
     act(() => void vi.advanceTimersByTime(READ_TIME_MS));
     queue([two[1]!]);
     expect(spoken()).toBe("");
@@ -364,7 +365,7 @@ describe("the queue line's announcement", () => {
     act(() => void vi.advanceTimersByTime(READ_TIME_MS));
     queue([waiting, { ...two[1]!, failure }]);
     wait();
-    expect(spoken()).toBe("A message is waiting for the input box");
+    expect(spoken()).toBe(messageText("en", "queue.wait.announced"));
     act(() => void vi.advanceTimersByTime(READ_TIME_MS));
     queue([waiting, two[1]!]);
     wait();
@@ -394,8 +395,8 @@ describe("the queue line's announcement", () => {
     act(() => tellSendNowRefused("s", { code: "command_not_found", params: { agent: "Claude Code", command: "/nope", queue: "back" }, message: "No such command." }));
     expect(spoken()).toBe("");
     wait();
-    expect(spoken().replace(/[\u2068\u2069]/g, "")).toContain("Claude Code has no command /nope, so the command was not sent.");
-    expect(spoken()).toContain("Clear it from the input box if it is still there.");
+    expect(spoken().replace(/[\u2068\u2069]/g, "")).toContain(format("en", "daemon.command_not_found.summary", { agent: "Claude Code", command: "/nope" }));
+    expect(spoken()).toContain(messageText("en", "daemon.command_not_found.recovery"));
     act(() => vi.advanceTimersByTime(READ_TIME_MS));
     wait();
     expect(spoken()).toBe("");

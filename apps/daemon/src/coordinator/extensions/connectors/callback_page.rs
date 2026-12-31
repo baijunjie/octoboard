@@ -558,9 +558,7 @@ mod tests {
             assert_eq!(window_words(tag) != ("", ""), used == 1, "{tag}");
         }
         let (window, object) = window_words("ko");
-        assert!(
-            html(Some("ko"), Outcome::SignedIn, "S", None).contains(&format!("이 {object} 닫고"))
-        );
+        assert!(html(Some("ko"), Outcome::SignedIn, "S", None).contains(object));
         assert!(object.starts_with(window));
         assert!(html(Some("ja"), Outcome::SignedIn, "S", None).contains(window_words("ja").0));
     }
@@ -631,8 +629,13 @@ mod tests {
     fn the_page_is_in_the_chosen_language() {
         let page = html(Some("zh-CN"), Outcome::SignedIn, "Linear", None);
         assert!(page.contains("lang=\"zh-CN\" dir=\"ltr\""));
-        assert!(page.contains("<h1>已授权 <bdi dir=\"auto\">Linear</bdi></h1>"));
-        assert!(page.contains(&format!("回到 {}。", crate::APP_NAME)));
+        let (_, words) = WORDS.iter().find(|(tag, _)| *tag == "zh-CN").unwrap();
+        let text = Text {
+            name: "Linear",
+            window: window_words("zh-CN"),
+        };
+        assert!(page.contains(&text.html(words.signed_in_title)));
+        assert!(page.contains(&text.html(words.signed_in_line)));
     }
 
     #[test]
@@ -640,10 +643,7 @@ mod tests {
         for language in [None, Some("xx"), Some("zh"), Some("en-GB"), Some("")] {
             let page = html(language, Outcome::SignedIn, "Linear", None);
             assert!(page.contains("lang=\"en\" dir=\"ltr\""), "{language:?}");
-            assert!(
-                page.contains("<h1>Signed in to <bdi dir=\"auto\">Linear</bdi></h1>"),
-                "{language:?}"
-            );
+            assert_eq!(page, html(Some("en"), Outcome::SignedIn, "Linear", None));
         }
     }
 
@@ -677,13 +677,18 @@ mod tests {
     #[test]
     fn a_name_is_isolated_in_the_text_and_the_title() {
         let page = html(None, Outcome::SignedIn, "Linear", None);
-        assert!(page.contains("<title>Signed in to \u{2068}Linear\u{2069}</title>"));
-        assert!(page.contains(&format!(
-            "<p>You can close this window and go back to {}.</p>",
-            crate::APP_NAME
-        )));
+        let title = page
+            .split_once("<title>")
+            .unwrap()
+            .1
+            .split_once("</title>")
+            .unwrap()
+            .0;
+        assert!(title.contains("\u{2068}Linear\u{2069}"));
+        assert!(page.contains("<bdi dir=\"auto\">Linear</bdi>"));
+        assert!(page.contains(crate::APP_NAME));
         let moved = html(None, Outcome::AddressMoved, "Linear", None);
-        assert!(moved.contains("<p>The address of <bdi dir=\"auto\">Linear</bdi> changed"));
+        assert!(moved.contains("<bdi dir=\"auto\">Linear</bdi>"));
     }
 
     #[test]

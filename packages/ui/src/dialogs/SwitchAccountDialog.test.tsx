@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -40,7 +41,7 @@ it("omits redundant scope controls for one session and switches it directly", as
   const { onSwitchAccounts, onClose } = mount([parent]);
   expect(radios()).toHaveLength(0);
   expect(document.querySelector('[role="radiogroup"]')).toBeNull();
-  expect(document.body.textContent).not.toContain("This session and its child sessions");
+  expect(document.body.textContent).not.toContain(format("en", "dialog.switchAccount.scopeSession"));
   expect(confirm().disabled).toBe(false);
   await click(confirm());
   expect(onSwitchAccounts).toHaveBeenCalledExactlyOnceWith([parent.id], target.id, target.name);
@@ -73,9 +74,9 @@ it("shows the descendant scope and count as information when both scopes contain
   const { store, onSwitchAccounts } = mount([parent, child, archived, grandchild, ...ineligible, unrelated]);
   act(() => store.setState({ queuedAccountSwitches: new Set([unrelated.id]) }));
   expect(radios()).toHaveLength(0);
-  expect(document.body.textContent).toContain("This session and its child sessions");
+  expect(document.body.textContent).toContain(format("en", "dialog.switchAccount.scopeSession"));
   expect(document.body.textContent).toContain("3 sessions can switch.");
-  expect(document.body.textContent).toContain("Each session's process restarts under the new account.");
+  expect(document.body.textContent).toContain(format("en", "dialog.switchAccount.messageAllLaunch"));
   await click(confirm());
   expect(onSwitchAccounts).toHaveBeenCalledExactlyOnceWith([parent.id, child.id, grandchild.id], target.id, target.name);
 });
@@ -104,7 +105,7 @@ it("falls back to the session scope when a previously selected workspace scope b
   await click(radios().find((radio) => radio.value === "workspace")!);
   act(() => store.setState({ sessions: sessionsOf([parent, { ...unrelated, account_id: target.id }]) }));
   expect(radios()).toHaveLength(0);
-  expect(document.body.textContent).toContain("Its process restarts under the new account and the conversation continues there.");
+  expect(document.body.textContent).toContain(format("en", "dialog.switchAccount.messageLaunch"));
   await click(confirm());
   expect(onSwitchAccounts).toHaveBeenCalledExactlyOnceWith([parent.id], target.id, target.name);
 });
@@ -130,7 +131,7 @@ it("disables confirmation when the only scope has no eligible sessions left", ()
   const { store, onSwitchAccounts } = mount([parent, child]);
   act(() => store.setState({ queuedAccountSwitches: new Set([parent.id, child.id]) }));
   expect(radios()).toHaveLength(0);
-  expect(document.body.textContent).toContain("This session and its child sessions");
+  expect(document.body.textContent).toContain(format("en", "dialog.switchAccount.scopeSession"));
   expect(document.body.textContent).toContain("0 sessions can switch.");
   expect(confirm().disabled).toBe(true);
   expect(onSwitchAccounts).not.toHaveBeenCalled();
@@ -139,7 +140,7 @@ it("disables confirmation when the only scope has no eligible sessions left", ()
 it("keeps the fresh-conversation explanation when only one unused session can switch", () => {
   mount([{ ...parent, has_conversation: false }], { ...parent, has_conversation: false });
   expect(radios()).toHaveLength(0);
-  expect(document.body.textContent).toContain("with a fresh conversation, as nothing has been typed into it yet.");
+  expect(document.body.textContent).toContain(format("en", "dialog.switchAccount.messageFreshLaunch"));
 });
 
 it("keeps the workspace choice available after the selected session is deleted", async () => {
@@ -160,7 +161,7 @@ it("disables confirmation when deleting the selected session leaves no targets",
   const { store, onSwitchAccounts } = mount([parent]);
   act(() => store.setState({ sessions: new Map() }));
   expect(radios()).toHaveLength(0);
-  expect(document.body.textContent).toContain("This session and its child sessions");
+  expect(document.body.textContent).toContain(format("en", "dialog.switchAccount.scopeSession"));
   expect(document.body.textContent).toContain("0 sessions can switch.");
   expect(confirm().disabled).toBe(true);
   await click(confirm());

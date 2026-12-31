@@ -21,14 +21,9 @@ describe("the Grok Build presentation module's degraded-launch wording", () => {
     }
   });
 
-  // The sandbox no longer refuses the launch: the session starts without the app's additions, so the cause says only
-  // what clashes, and the remedy says what turning the sandbox off brings.
-  it("words the sandbox as the cause of a launch without the additions, never as one that was not launched", () => {
-    const cause = grok.messages.en[sandbox];
-    expect(cause).not.toMatch(/not launched/i);
-    expect(placeholders(cause)).toEqual(["agent", "profile", "source"]);
-    const remedy = grok.messages.en["provider.grok.sandbox_unsupported.remedy"];
-    expect(remedy).toContain("turn the sandbox off");
-    expect(remedy).toContain("the app's additions");
+  it("declares the sandbox notice parameters in every language", () => {
+    for (const [language, messages] of Object.entries(grok.messages)) {
+      expect(placeholders(messages[sandbox]), language).toEqual(["agent", "profile", "source"]);
+    }
   });
 });

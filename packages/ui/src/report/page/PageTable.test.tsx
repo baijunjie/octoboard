@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -141,7 +142,7 @@ describe("filtering the rows", () => {
   it("shows a no-rows-match row when nothing matches, and all the rows again once the filter is cleared", async () => {
     const { host } = await renderTable(PEOPLE);
     type(filterField(host), "zzz");
-    expect(bodyRows(host)).toEqual([["No rows match"]]);
+    expect(bodyRows(host)).toEqual([[messageText("en", "report.table.noMatch")]]);
     expect(host.querySelector("tbody td")?.getAttribute("colspan")).toBe("3");
     expect(countText(host)).toBe("Rows shown: 0 of 4");
     type(filterField(host), "");
@@ -342,5 +343,5 @@ it("draws the Markdown of its labels and cells, and sorts, filters and names by 
   await click(sortButton(host, "Name"));
   expect(column(host, 0)).toEqual(["a", "b", "c"]);
   await type(filterField(host), "*");
-  expect(column(host, 0)).toEqual(["No rows match"]);
+  expect(column(host, 0)).toEqual([messageText("en", "report.table.noMatch")]);
 });

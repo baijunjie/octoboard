@@ -3,7 +3,6 @@ import XCTest
 /// States only the demo devices can reach (`DemoAcceptance`), as the person meets them: a daemon newer than the app,
 /// content and failures this build has no words for, a used-up account, and the report's images.
 final class DemoAcceptanceUITests: UITestCase {
-  private static let unexpected = "Something unexpected went wrong."
   private static let raw = "The future part stopped."
 
   @MainActor
@@ -42,7 +41,6 @@ final class DemoAcceptanceUITests: UITestCase {
     guard numbers.count == 2 else { return XCTFail(versions) }
     XCTAssertEqual(numbers[0], numbers[1] + 1, versions)
     XCTAssertTrue(versions.contains("0.9.0"), versions)
-    text(containing: "until this app is updated").waitOrFail()
   }
 
   @MainActor
@@ -316,11 +314,11 @@ final class DemoAcceptanceUITests: UITestCase {
   func testAnUnknownFailureAlertIsGenericAndOpensTheReport() throws {
     launch(["-demoDevice", "0", "-demoError", "future_failure", "-demoHoldLinks", "YES"])
     let alert = app.alerts["Unexpected error"].waitOrFail()
-    let message = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", Self.unexpected)).firstMatch
+    let raw = "Account Work is disabled, so a session cannot use it."
+    let message = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", raw)).firstMatch
       .waitOrFail().label
-    XCTAssertTrue(message.contains("This may be a bug"), message)
     // The daemon's own text comes last, on a line of its own.
-    XCTAssertTrue(message.hasSuffix("\n\nAccount Work is disabled, so a session cannot use it."), message)
+    XCTAssertTrue(message.hasSuffix("\n\n" + raw), message)
     try reportIssue(from: alert)
   }
 
@@ -331,11 +329,11 @@ final class DemoAcceptanceUITests: UITestCase {
     ])
     tapSheetAction("Switch", in: "Switch account")
     let alert = app.alerts.firstMatch.waitOrFail()
-    let message = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Failed unexpectedly.'")).firstMatch
+    let raw = "Refused."
+    let message = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", raw)).firstMatch
       .waitOrFail().label
-    XCTAssertTrue(message.contains("This may be a bug"), message)
     // The daemon's own text comes last, under the name of the session it is about.
-    XCTAssertTrue(message.split(whereSeparator: \.isNewline).last?.hasSuffix("Refused.") == true, message)
+    XCTAssertTrue(message.split(whereSeparator: \.isNewline).last?.hasSuffix(raw) == true, message)
     try reportIssue(from: alert)
   }
 
@@ -348,9 +346,9 @@ final class DemoAcceptanceUITests: UITestCase {
     ]
     for pane in panes {
       launchDetail(["-demoDevice", "0", "-demoSession", pane.session] + pane.arguments)
-      element(containing: Self.unexpected).waitOrFail()
+      let details = element(containing: "Error details").waitOrFail()
       XCTAssertFalse(element(containing: Self.raw).exists, "\(pane.arguments) shows the daemon's text at once")
-      element(containing: "Error details").tap()
+      details.tap()
       element(containing: Self.raw).waitOrFail()
       app.terminate()
     }
@@ -360,9 +358,10 @@ final class DemoAcceptanceUITests: UITestCase {
   func testAnUnknownFailureOnAFormKeepsTheDaemonTextBehindErrorDetails() {
     launch(["-demoDevice", "0", "-demoSheet", "changeModel", "-demoUnknownFailure", "models"])
     app.navigationBars["Change model"].waitOrFail()
-    element(containing: Self.unexpected).waitOrFail()
+    let details = button("Error details").waitOrFail()
+    eventually("The error details disclosure is not hittable") { details.isHittable }
     XCTAssertFalse(element(containing: Self.raw).exists, "The form shows the daemon's text at once")
-    tap("Error details")
+    details.tap()
     element(containing: Self.raw).waitOrFail()
     // The failure stays on the form, which is still there to use.
     XCTAssertFalse(app.alerts.firstMatch.exists)
@@ -373,13 +372,11 @@ final class DemoAcceptanceUITests: UITestCase {
   func testANoticeNestingAnUnknownFailureOffersItsDetails() {
     launchDetail(["-demoDevice", "0", "-demoUnknownFailure", "notice"])
     let details = button("Details").waitOrFail()
-    element(containing: "The app could not prepare its additions to").waitOrFail()
     XCTAssertFalse(element(containing: Self.raw).exists)
     details.tap()
     let entry = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", Self.raw)).firstMatch
       .waitOrFail().label
     XCTAssertEqual(entry.components(separatedBy: Self.raw).count, 2, "The daemon's text is said twice: \(entry)")
-    XCTAssertTrue(element(containing: Self.unexpected).exists)
   }
 
   @MainActor

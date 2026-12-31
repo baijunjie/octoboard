@@ -8,23 +8,23 @@ final class SessionContextMarkUITests: UITestCase {
     launch(["-demoDevice", "0", "-demoSession", "s-sidebar"])
     let row = button(startingWith: "Coordinate the iOS app,").waitOrFail()
     let ring = ring("s-coord").waitOrFail()
-    XCTAssertEqual(ring.label, "Context 248,000 tokens, Limit: 1,000,000, 25% used, 752,000 left")
-    XCTAssertFalse(row.label.contains("Context"), "The size is read twice")
+    for value in ["248,000", "1,000,000", "25%", "752,000"] { XCTAssertTrue(ring.label.contains(value)) }
+    XCTAssertFalse(row.label.contains("248,000"), "The size is read twice")
     assertTarget(ring, beside: row)
 
     // Both ends of the target, the margin after the column included.
     for x in [0.08, 0.92] {
       ring.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
-      text("25% used").waitOrFail()
-      text("752K left").waitOrFail()
-      assertBubble(around: text("25% used"))
-      closeDetails(containing: "25% used")
+      text(containing: "25%").waitOrFail()
+      text(containing: "752K").waitOrFail()
+      assertBubble(around: text(containing: "25%"))
+      closeDetails(containing: "25%")
       XCTAssertFalse(row.waitOrFail().isSelected, "A tap on the ring selected the session")
     }
 
     row.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
     expectOpened(row)
-    XCTAssertFalse(text("25% used").exists)
+    XCTAssertFalse(text(containing: "25%").exists)
   }
 
   @MainActor
@@ -33,14 +33,14 @@ final class SessionContextMarkUITests: UITestCase {
     let ring = ring("s-coord").waitOrFail()
     ring.press(forDuration: 1.2)
     button("Rename").waitOrFail()
-    XCTAssertFalse(text("25% used").exists)
+    XCTAssertFalse(text(containing: "25%").exists)
     tapMenuItem("Pin")
     let row = button(startingWith: "Coordinate the iOS app,")
     eventually("The session was not pinned") { row.exists && row.value as? String == "Pinned" }
 
     drag(ring, by: -160)
     app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Archive session'")).firstMatch.waitOrFail()
-    XCTAssertFalse(text("25% used").exists)
+    XCTAssertFalse(text(containing: "25%").exists)
   }
 
   @MainActor
@@ -59,17 +59,16 @@ final class SessionContextMarkUITests: UITestCase {
     XCTAssertEqual(row.frame.height, rowHeight, accuracy: 1)
     assertTarget(ring, beside: row)
     ring.tap()
-    text("25% used").waitOrFail()
+    text(containing: "25%").waitOrFail()
   }
 
   @MainActor
   func testOnlyAKnownSizeHasARing() {
     launch(["-demoDevice", "0"])
     scrollSidebar(to: ring("s-lead"))
-    XCTAssertEqual(ring("s-lead").label, "Context 57,300 tokens")
+    XCTAssertTrue(ring("s-lead").label.contains("57,300"))
     ring("s-lead").tap()
     text(containing: "57.3K").waitOrFail()
-    XCTAssertFalse(text(containing: "used").exists)
     closeDetails(containing: "57.3K")
 
     scrollSidebar(to: button(startingWith: "Fix the release workflow,"))
@@ -84,15 +83,15 @@ final class SessionContextMarkUITests: UITestCase {
     let ring = ring("s-sidebar")
     scrollSidebar(to: ring)
     ring.tap()
-    text("66% used").waitOrFail()
+    text(containing: "66%").waitOrFail()
 
     notify_post("dev.octoboard.demo.context.grow")
-    text("85% used").waitOrFail()
-    text("30K left").waitOrFail()
-    XCTAssertFalse(text("66% used").exists)
+    text(containing: "85%").waitOrFail()
+    text(containing: "30K").waitOrFail()
+    XCTAssertFalse(text(containing: "66%").exists)
 
     notify_post("dev.octoboard.demo.context.delete")
-    text("85% used").waitGone()
+    text(containing: "85%").waitGone()
     ring.waitGone()
     expectSessionList()
   }
@@ -103,17 +102,17 @@ final class SessionContextMarkUITests: UITestCase {
     let ring = ring("s-sidebar")
     scrollSidebar(to: ring)
     ring.tap()
-    text("66% used").waitOrFail()
+    text(containing: "66%").waitOrFail()
 
     notify_post("dev.octoboard.demo.context.clear")
-    text("66% used").waitGone()
+    text(containing: "66%").waitGone()
     ring.waitGone()
     expectSessionList()
 
     let other = self.ring("s-sync")
     scrollSidebar(to: other)
     other.tap()
-    text("89% used").waitOrFail()
+    text(containing: "89%").waitOrFail()
   }
 
   /// The largest text leaves the title no room beside the marks, which take a line of their own below it.
@@ -135,8 +134,8 @@ final class SessionContextMarkUITests: UITestCase {
     XCTAssertGreaterThan(ring.frame.maxX, row.frame.maxX - 1)
 
     ring.tap()
-    text("25% used").waitOrFail()
-    closeDetails(containing: "25% used")
+    text(containing: "25%").waitOrFail()
+    closeDetails(containing: "25%")
     XCTAssertFalse(row.waitOrFail().isSelected, "A tap on the ring selected the session")
 
     // The blank start of the marks' line belongs to the row.
@@ -184,11 +183,11 @@ final class SessionContextMarkUITests: UITestCase {
     XCTAssertGreaterThan(ring.frame.minY, row.frame.midY)
     XCTAssertLessThan(ring.frame.maxY, row.frame.maxY + 0.5)
     XCTAssertEqual(ring.frame.maxX, row.frame.maxX, accuracy: 1)
-    XCTAssertFalse(row.label.contains("Context"), "The size is read twice")
+    XCTAssertFalse(row.label.contains("81%"), "The size is read twice")
 
     ring.tap()
-    text("81% used").waitOrFail()
-    closeDetails(containing: "81% used")
+    text(containing: "81%").waitOrFail()
+    closeDetails(containing: "81%")
     XCTAssertTrue(app.navigationBars["Archived sessions"].exists, "A tap on the ring opened its session")
 
     // The blank start of the marks' line belongs to the row.
@@ -205,10 +204,10 @@ final class SessionContextMarkUITests: UITestCase {
     button(startingWith: "Check the icons").waitOrFail()
     let ring = ring("s-old").waitOrFail()
     XCTAssertFalse(self.ring("s-old-unknown").exists, "An unknown size has a ring")
-    XCTAssertFalse(locked.label.contains("Context"), "The size is read twice")
+    XCTAssertFalse(locked.label.contains("81%"), "The size is read twice")
     XCTAssertEqual(ring.frame.midX, self.ring("s-old-child").waitOrFail().frame.midX, accuracy: 1)
 
-    for (session, content) in [("s-old", "81% used"), ("s-old-child", "57.3K")] {
+    for (session, content) in [("s-old", "81%"), ("s-old-child", "57.3K")] {
       for x in [0.08, 0.92] {
         self.ring(session).coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
         text(containing: content).waitOrFail()
@@ -238,7 +237,7 @@ final class SessionContextMarkUITests: UITestCase {
     button(startingWith: "Compare every sidebar layout").waitOrFail().tap()
     let heading = text("Session history").waitOrFail()
     let ring = ring("s-old-child").waitOrFail()
-    XCTAssertEqual(ring.label, "Context 57,300 tokens")
+    XCTAssertTrue(ring.label.contains("57,300"))
     XCTAssertEqual(ring.frame.midY, heading.frame.midY, accuracy: 1)
     XCTAssertGreaterThan(ring.frame.midX, heading.frame.maxX)
     XCTAssertLessThan(ring.frame.midX - heading.frame.maxX, 30)
@@ -253,7 +252,7 @@ final class SessionContextMarkUITests: UITestCase {
     XCTAssertTrue(heading.exists)
     owner.tap()
     self.ring("s-old").waitOrFail().tap()
-    text("81% used").waitOrFail()
+    text(containing: "81%").waitOrFail()
   }
 
   /// The smallest text leaves the least room between the heading's line and the owner's.

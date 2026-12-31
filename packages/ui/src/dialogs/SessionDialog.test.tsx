@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { setInteractionModality } from "react-aria";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -122,7 +123,7 @@ it("says only the owner's loss when both the fixed owner and every agent are una
   expect(errorAlerts.getSnapshot()).toEqual([]);
   const dialog = document.body.querySelector('[role="alertdialog"]');
   expect(dialog?.textContent).toContain("is no longer available");
-  expect(dialog?.textContent).not.toContain("No agent is available");
+  expect(dialog?.textContent).not.toContain(format("en", "dialog.session.noAgent"));
 });
 
 it("keeps the owner select, back on none, when the chosen hub session is archived under it", async () => {
@@ -164,7 +165,7 @@ it("turns into an acknowledgement-only failure modal when no agent is available 
   const { container, root, onClose } = renderDialog([], { agentAvailability: everyAgentUnavailable() });
   expect(onClose).not.toHaveBeenCalled();
   expect(errorAlerts.getSnapshot()).toEqual([]);
-  expect(document.body.querySelector('[role="alertdialog"]')?.textContent).toContain("No agent is available to open a session.");
+  expect(document.body.querySelector('[role="alertdialog"]')?.textContent).toContain(format("en", "dialog.session.noAgent"));
   act(() => root.unmount());
   container.remove();
 });
@@ -312,7 +313,7 @@ it("refuses opening a session when every agent's accounts are turned off", () =>
     view.container.remove();
   });
   act(() => view.daemon.store.setState((state) => ({ settings: { ...state.settings, disabled_default_accounts: BASELINE_AGENTS } })));
-  expect(document.body.querySelector('[role="alertdialog"]')?.textContent).toContain("No agent is available to open a session.");
+  expect(document.body.querySelector('[role="alertdialog"]')?.textContent).toContain(format("en", "dialog.session.noAgent"));
   expect(pickerNamed("Agent")).toBeUndefined();
   expect(view.daemon.request).not.toHaveBeenCalled();
 });
@@ -371,7 +372,7 @@ it("turns into the same failure modal when agents are installed but none is adde
   });
   expect(onClose).not.toHaveBeenCalled();
   expect(errorAlerts.getSnapshot()).toEqual([]);
-  expect(document.body.querySelector('[role="alertdialog"]')?.textContent).toContain("No agent is available to open a session.");
+  expect(document.body.querySelector('[role="alertdialog"]')?.textContent).toContain(format("en", "dialog.session.noAgent"));
   act(() => root.unmount());
   container.remove();
 });
@@ -437,7 +438,7 @@ it("stays on the default agent when its account was last read as logged out, tho
   expect(pickerNamed("Claude Code account")).toBeDefined();
   // It is the user's own open, which the daemon lets onto the account: a warning under the field, not a refusal.
   expect(document.body.textContent).toContain("was last read as logged out");
-  expect(document.body.textContent).toContain("If the agent asks, log in in the conversation view, or choose another account.");
+  expect(document.body.textContent).toContain(format("en", "accountChoice.signedOut.warningRemedy"));
   const open = buttons().find((button) => button.textContent === "Open")!;
   expect(open.disabled).toBe(false);
   await act(async () => open.click());

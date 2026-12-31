@@ -4450,7 +4450,7 @@ export const ko: Translation<"other"> = {
   "scheduledTasks.new": "새 예약 작업",
   "scheduledTasks.listFailedTitle": "예약 작업을 읽을 수 없습니다",
   "scheduledTasks.empty": "예약 작업이 아직 없습니다",
-  "scheduledTasks.empty.description": "작업을 직접 만들거나 에이전트에게 만들어 달라고 요청할 수 있습니다. 작업은 예약된 시간에 세션을 시작하고 해당 세션에 프롬프트를 보냅니다.",
+  "scheduledTasks.empty.description": "작업을 직접 만들거나 에이전트에게 만들어 달라고 요청할 수 있습니다.",
   "scheduledTasks.noWorkspaces": "먼저 워크스페이스를 추가하세요. 예약 작업은 워크스페이스에서 세션을 시작합니다.",
   "scheduledTasks.noWorkspaces.description": "예약 작업은 워크스페이스에서 세션을 시작합니다.",
   "scheduledTasks.actionsLabel": "예약 작업 {name}의 작업",

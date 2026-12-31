@@ -48,21 +48,21 @@ describe("accountOption", () => {
     const option = accountOption(t, TEST_PROVIDERS, entry({ disabled: true, changingSharing: true }), 0, false);
     expect(option.isDisabled).toBe(true);
     expect(option.reason).toEqual({ state: "Disabled" });
-    expect(option.detail).toBe("Unavailable while this account is disabled");
+    expect(option.detail).toBe(format("en", "accountChoice.disabled.detail"));
   });
 
   it("lists an account that is not logged in as unavailable, with why in short and in full, ahead of a running sharing change", () => {
     const option = accountOption(t, TEST_PROVIDERS, entry({ signedOut: true, changingSharing: true }), 0, false);
     expect(option.isDisabled).toBe(true);
     expect(option.reason).toEqual({ state: "Not logged in" });
-    expect(option.detail).toBe("Unavailable until it is logged in");
+    expect(option.detail).toBe(format("en", "accountChoice.signedOut.detail"));
   });
 
   it("offers an account that is not logged in where it may be chosen all the same, still saying so, and keeps a disabled one or one changing its sharing unavailable", () => {
     const option = accountOption(t, TEST_PROVIDERS, entry({ signedOut: true }), 0, false, true);
     expect(option.isDisabled).toBe(false);
     expect(option.reason).toEqual({ state: "Not logged in" });
-    expect(option.detail).toBe("Last read as logged out: a session may ask you to log in");
+    expect(option.detail).toBe(format("en", "accountChoice.signedOut.pickableDetail"));
     expect(accountOption(t, TEST_PROVIDERS, entry({ signedOut: true, changingSharing: true }), 0, false, true).isDisabled).toBe(true);
     expect(accountOption(t, TEST_PROVIDERS, entry({ signedOut: true, disabled: true }), 0, false, true).isDisabled).toBe(true);
   });

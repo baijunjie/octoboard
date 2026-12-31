@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -156,7 +157,7 @@ describe("a queued message's row", () => {
     expect(left.raw).toBeUndefined();
     expect(left.text).not.toContain("It read:");
     expect(left.text).not.toContain("Please review the diff");
-    expect(left.text).toContain("If so, remove it first, then send it again from the queue.");
+    expect(left.text).toContain(messageText("en", "queue.failureRemedy.notTaken"));
   });
 
   it("is marked as the one being edited, and cannot be edited again meanwhile", async () => {
@@ -486,7 +487,7 @@ describe("a message's Transfer to submenu", () => {
   it("says there is nobody to transfer to, in a disabled item", async () => {
     const setup = setUp([first], { sessions: [source] });
     const items = await openTransfer(setup);
-    expect(shown(items)).toEqual(["No sessions to transfer to"]);
+    expect(shown(items)).toEqual([messageText("en", "queue.transferNone")]);
     expect(isDisabled(items[0])).toBe(true);
     expect(items[0]!.querySelector("svg")?.classList.contains("lucide-inbox")).toBe(true);
   });
@@ -535,7 +536,7 @@ describe("messages waiting on the input box", () => {
   it("are busy on their way in, as any message being handed over", () => {
     const { row } = setUp([{ ...waitingFirst, wait: { reason: "sending", place: 0 } }]);
     expect(sendNow(row("m2"))!.getAttribute("aria-busy")).toBe("true");
-    expect(row("m2").textContent).not.toContain("Waiting for the input box");
+    expect(row("m2").textContent).not.toContain(messageText("en", "queue.wait"));
   });
 
   it("hand focus on from the Send now that goes as the wait is told, to the row's own menu, wherever it now stands", async () => {

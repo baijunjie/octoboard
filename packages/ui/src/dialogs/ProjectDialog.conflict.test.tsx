@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it } from "vitest";
 
@@ -90,5 +91,5 @@ it("names a field the user had edited when it is replaced, and says nothing of o
   expect(textarea().value).toBe("Other.");
   await settle(AFTER_FOCUS_MOVE_DELAY_MS + 150);
   const said = Array.from(document.querySelectorAll("[role=status]")).map((region) => region.textContent).filter(Boolean);
-  expect(said).toEqual(["Changed elsewhere: Name. The current value is shown."]);
+  expect(said).toEqual([format("en", "dialog.changedElsewhere", { count: 1, fields: "Name" })]);
 });

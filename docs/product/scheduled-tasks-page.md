@@ -184,7 +184,6 @@ shows it; **Cancel** returns to the task shown before, or to the empty state.
 With no task, the content area shows only the empty state, centred (see "The full panel" in
 `docs/product/empty-states.md`): a clock, the heading **No scheduled tasks yet**, as the page's heading, a description explaining
 that the user can create a task manually or ask an agent to create it, and **New scheduled task** as its action.
-The description also explains that the task starts a session at the scheduled time and sends it the prompt.
 
 With no workspace, the empty state is headed **No workspaces yet**, with a line saying a scheduled task starts its session
 in a workspace, and **New workspace** as its action, which opens the new-workspace dialog (see `docs/product/workspaces.md`).

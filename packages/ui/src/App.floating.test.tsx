@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format, messageText } from "./i18n/catalog";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -205,7 +206,7 @@ it("shows one panel at a time while floating, leaving the stored stack as it is"
   expect(cards()).toEqual(["panel-files"]);
   await pressElement(toggle("Show terminal panel"));
   expect(cards()).toEqual(["panel-terminal"]);
-  expect(toggle("Show files panel")!.getAttribute("aria-expanded")).toBe("false");
+  expect(toggle(messageText("en", "titleBar.files.show"))!.getAttribute("aria-expanded")).toBe("false");
   await pressElement(toggle("Hide terminal panel"));
   expect(cards()).toEqual([]);
   expect(stacks().stacks.project).toBe(stored);
@@ -662,7 +663,7 @@ it("skips empty process and terminal panels on swipes while their topbar toggles
   expect(daemon.request).toHaveBeenCalledWith({ type: "list_processes", project_id: "p-site" });
   await pressElement(toggle("Show processes panel"));
   expect(cards()).toEqual(["panel-processes"]);
-  expect(document.getElementById("panel-processes")?.textContent).toContain("No processes");
+  expect(document.getElementById("panel-processes")?.textContent).toContain(format("en", "processes.empty"));
   await swipe(-120);
   expect(cards()).toEqual(["panel-files"]);
   await pressElement(toggle("Show terminal panel"));
@@ -678,7 +679,7 @@ it("keeps a process panel reachable by swipe while its list is loading or failed
   await swipe(-120);
   await swipe(-120);
   expect(cards()).toEqual(["panel-processes"]);
-  expect(document.getElementById("panel-processes")?.textContent).toContain("Loading processes");
+  expect(document.getElementById("panel-processes")?.textContent).toContain(format("en", "processes.loading"));
 });
 
 it("updates swipe availability with the selected session's filtered processes", async () => {
@@ -700,7 +701,7 @@ it("updates swipe availability with the selected session's filtered processes", 
   await swipe(-120);
   expect(cards()).toEqual(["panel-files"]);
   await pressElement(toggle("Show processes panel"));
-  expect(document.getElementById("panel-processes")?.textContent).toContain("No processes");
+  expect(document.getElementById("panel-processes")?.textContent).toContain(format("en", "processes.empty"));
 });
 
 it("shows all project processes when opened from a project with no session selected", async () => {

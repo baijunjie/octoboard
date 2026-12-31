@@ -8,7 +8,7 @@
 // its windows (`ProviderInfo.quota_windows`), the `quota` as the daemon sends it (null for an account not read yet) and,
 // from the desktop, `expected`: null for an account with no bar at all, else the `main` and `thin` bars (`kind` and the
 // whole percent `remaining`, null for none, both null for an empty track), whether it is drawn as `usedUp`, and the
-// English `words` for assistive technology, null for none.
+// presence of a summary for assistive technology (`hasSummary`).
 //
 // Regenerate with `pnpm --filter @octoboard/ios generate:account-usage-cases` after adding a case.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -50,7 +50,7 @@ export async function regenerate(table) {
     const layers = usageBarLayers(reading?.windows ?? []);
     const bar = (remaining, window) => (remaining == null ? null : { kind: window.kind, remaining });
     const { usedUp } = usage.icon.props;
-    return { name, naming, quota, expected: { main: bar(main, layers?.main), thin: bar(thin, layers?.thin), usedUp, words: usage.detail ?? null } };
+    return { name, naming, quota, expected: { main: bar(main, layers?.main), thin: bar(thin, layers?.thin), usedUp, hasSummary: Boolean(usage.detail) } };
   });
   return { ...table, cases };
 }

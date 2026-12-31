@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished } from "vitest";
@@ -23,7 +24,7 @@ it("keeps category and subcategory headings at successive accessible levels with
     <StickyHeading variant="category" id="category" note="Processes stop with their session.">Session processes</StickyHeading>
     <StickyHeading variant="subcategory" id="session" offset={72}>Fix search</StickyHeading>
   </>);
-  expect(view.querySelector("h3#category")?.textContent).toBe("Session processes");
+  expect(view.querySelector("h3#category")?.textContent).toBe(messageText("en", "processes.sessions"));
   expect(view.querySelector("p")?.textContent).toBe("Processes stop with their session.");
   const session = view.querySelector("h4#session")!;
   expect(session.textContent).toBe("Fix search");

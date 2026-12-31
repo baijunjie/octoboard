@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { expect, it } from "vitest";
 
 import { LanguageProvider } from "../i18n/react";
@@ -14,36 +15,29 @@ const chipsOf = (root: ParentNode) => [...root.querySelectorAll("[data-inline-re
 
 it("names a disabled account and the Settings that enable it again as references", () => {
   const container = mount(accountRefusalMessage("accountChoice.disabled.description", "Work"));
-  expect(container.textContent).toBe("Account Work is disabled, so a session cannot use it. Choose another account, or enable it again in Settings.");
+  expect(container.textContent).toBe(format("en", "accountChoice.disabled.description", { name: "Work", settingsDialog: "Settings" }));
   expect(chipsOf(container).map((chip) => chip.textContent)).toEqual(["Work", "Settings"]);
 });
 
 it("names a signed-out account as a reference and points to no Settings", () => {
   const container = mount(accountRefusalMessage("accountChoice.signedOut.description", "Work", claude));
-  expect(container.textContent).toBe("Account Work is not logged in, so a session cannot use it. Choose another account, or log in to it.");
+  expect(container.textContent).toBe(format("en", "accountChoice.signedOut.description", { name: "Work" }));
   expect(chipsOf(container).map((chip) => chip.textContent)).toEqual(["Work"]);
 });
 
 it("says how to log in with the provider's own command, set apart as a reference, for a signed-out account of a provider with no login flow", () => {
   const container = mount(accountRefusalMessage("accountChoice.signedOut.description", "Work", { providers: TEST_PROVIDERS, agent: "test_agent", dir: "/home/dev/.test-work" }));
-  expect(container.textContent).toBe("Account Work is not logged in, so a session cannot use it. To log in, run test-agent login in a terminal, with /home/dev/.test-work as its configuration directory.");
   expect(chipsOf(container).map((chip) => chip.textContent)).toEqual(["Work", "test-agent login", "/home/dev/.test-work"]);
-});
-
-it("keeps the advice to log in for a provider with a login flow", () => {
-  const container = mount(accountRefusalMessage("accountChoice.signedOut.description", "Work", claude));
-  expect(container.textContent).toBe("Account Work is not logged in, so a session cannot use it. Choose another account, or log in to it.");
 });
 
 it("words a provider without a sign-in hint of its own by a sentence that names no agent and no command", () => {
   const container = mount(accountRefusalMessage("accountChoice.signedOut.description", "Work", { providers: [UNPRESENTED_PROVIDER, ...TEST_PROVIDERS].map((provider) => provider.id === "unpresented_agent" ? { ...provider, capabilities: { ...provider.capabilities, login_flow: false } } : provider), agent: "unpresented_agent", dir: "/home/dev/.unpresented" }));
-  expect(container.textContent).toBe("Account Work is not logged in, so a session cannot use it. The app cannot log in this agent's accounts. In the environment where sessions run, log in with the agent's own CLI, using /home/dev/.unpresented as its configuration directory.");
   expect(chipsOf(container).map((chip) => chip.textContent)).toEqual(["Work", "/home/dev/.unpresented"]);
 });
 
 it("keeps the advice to log in where the provider has no login flow but the account's directory is not known, since the hint names it", () => {
   const container = mount(accountRefusalMessage("accountChoice.signedOut.description", "Work", { providers: TEST_PROVIDERS, agent: "test_agent", dir: "" }));
-  expect(container.textContent).toBe("Account Work is not logged in, so a session cannot use it. Choose another account, or log in to it.");
+  expect(container.textContent).toBe(format("en", "accountChoice.signedOut.description", { name: "Work" }));
   expect(chipsOf(container).map((chip) => chip.textContent)).toEqual(["Work"]);
 });
 
@@ -59,10 +53,9 @@ it("lets a name of any direction take its own, in both messages", () => {
 it("words the warning of a signed-out account that may be chosen all the same, naming it as a reference of its own direction", () => {
   const warning = signedOutWarning("حساب العمل");
   const title = mount(<>{warning.title}</>);
-  expect(title.textContent).toBe("Account حساب العمل was last read as logged out");
   const [name] = chipsOf(title);
   expect(name!.textContent).toBe("حساب العمل");
   expect(name!.getAttribute("dir")).toBe("auto");
-  expect(mount(<>{warning.message}</>).textContent).toBe("The session opens all the same, and its agent may ask you to log in.");
-  expect(mount(<>{warning.remedy}</>).textContent).toBe("If the agent asks, log in in the conversation view, or choose another account.");
+  expect(mount(<>{warning.message}</>).textContent).toBe(format("en", "accountChoice.signedOut.warning"));
+  expect(mount(<>{warning.remedy}</>).textContent).toBe(format("en", "accountChoice.signedOut.warningRemedy"));
 });

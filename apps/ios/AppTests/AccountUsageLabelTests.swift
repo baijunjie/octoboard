@@ -52,7 +52,7 @@ private func usage(
       }
 
       struct Said: Decodable {
-        var words: String?
+        var hasSummary: Bool
       }
 
       var name: String
@@ -67,7 +67,7 @@ private func usage(
   }
 
   /// The case table (`apps/ios/scripts/account-usage-cases.json`) the desktop window's own rules generate.
-  @Test func everyCaseIsSaidAsTheDesktopSaysIt() throws {
+  @Test func everyCaseHasASummaryWhenTheDesktopDoes() throws {
     let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
       .appendingPathComponent("scripts/account-usage-cases.json")
     let table = try JSONDecoder().decode(Table.self, from: Data(contentsOf: file))
@@ -85,13 +85,17 @@ private func usage(
       ).flatMap {
         Localizer(language: "en").usageSummary($0, agent: "claude", providers: [provider], now: table.now)
       }
-      #expect(said == entry.expected?.words, "\(entry.name)")
+      #expect((said?.isEmpty == false) == (entry.expected?.hasSummary ?? false), "\(entry.name)")
     }
   }
 }
 
-private let remainingWords = "Session 82% remaining, Weekly 40% remaining"
-private let limitWords = "Reached session limit · resets in 2h 30m"
+private let l = Localizer(language: "en")
+private let remainingWords = l.shared(
+  "quota.usageSummary", l.quotaHeadline(l.windowLabel(.key("quota.window.session")), percent: 82),
+  l.quotaHeadline(l.windowLabel(.key("quota.window.weekly")), percent: 40))
+private let resets = l.shared("quota.resetsIn", l.shared("quota.duration.hours", "2", "30"))
+private let limitWords = l.shared("quota.usedUpDetailResets", l.shared("quota.windowPhrase.session"), resets)
 
 /// What an account's option in a picker shows under its name, and what VoiceOver says after the name.
 @Suite struct AccountOptionNoteTests {
@@ -158,8 +162,8 @@ private func switchEntry(
     changingSharing: false, signedOut: signedOut, disabled: disabled)
 }
 
-private let turnedOffNote = AccountOptionNote(text: "Disabled", replacesUsage: true)
-private let currentNote = AccountOptionNote(status: "Current")
+private let turnedOffNote = AccountOptionNote(text: l.shared("accountChoice.disabled.reason"), replacesUsage: true)
+private let currentNote = AccountOptionNote(status: l.shared("dialog.sessionRequest.switch.current"))
 
 /// What a switch request's form says of each account beside its usage.
 @Suite struct SwitchRequestNoteTests {
@@ -168,22 +172,28 @@ private let currentNote = AccountOptionNote(status: "Current")
       (switchEntry(), nil, AccountOptionNote()),
       (switchEntry(disabled: true), nil, turnedOffNote),
       (switchEntry(disabled: true, signedOut: true), .signedOut, turnedOffNote),
-      (switchEntry(signedOut: true), .signedOut, AccountOptionNote(text: "Not logged in", replacesUsage: true)),
+      (
+        switchEntry(signedOut: true), .signedOut,
+        AccountOptionNote(text: l.shared("accountChoice.signedOut.reason"), replacesUsage: true)
+      ),
       (
         switchEntry(), .switching,
-        AccountOptionNote(text: "Unavailable while this session is switching its account", replacesUsage: true)
+        AccountOptionNote(text: l.shared("accountChoice.switching.detail"), replacesUsage: true)
       ),
       (
         switchEntry(), .sharingChange,
-        AccountOptionNote(text: "Unavailable while its sharing is being changed", replacesUsage: true)
+        AccountOptionNote(text: l.shared("accountChoice.sharingChange.detail"), replacesUsage: true)
       ),
       (
         switchEntry(usedUp: true), .ownSharingChange,
         AccountOptionNote(
-          text: "Unavailable while this session’s account is having its sharing changed", replacesUsage: true)
+          text: l.shared("accountChoice.ownSharingChange.detail"), replacesUsage: true)
       ),
       // A used-up account can still be chosen: the short note leaves what VoiceOver says of its usage.
-      (switchEntry(usedUp: true), nil, AccountOptionNote(text: "Limit reached · resets in 2h 30m")),
+      (
+        switchEntry(usedUp: true), nil,
+        AccountOptionNote(text: [l.shared("quota.usedUp"), resets].joined(separator: " · "))
+      ),
       // The session's own account is never offered, so nothing is said of it being turned off or used up.
       (switchEntry(current: true), nil, currentNote),
       (switchEntry(current: true, disabled: true), nil, currentNote),

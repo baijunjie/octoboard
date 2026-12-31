@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { expect, it, vi } from "vitest";
 
 import { DEFAULT_GIT_WORKFLOW, FOLLOWING_GIT_WORKFLOW } from "../git/gitWorkflow";
@@ -36,7 +37,7 @@ it.each([
 it("offers the deliveries after Same as global setting, in order, and writes merge_and_push when it is chosen", async () => {
   const { onChange } = mount(FOLLOWING_GIT_WORKFLOW);
   await click(pickerNamed("Delivery"));
-  expect(optionElements().map((option) => option.textContent)).toEqual([expect.stringContaining("Same as global setting"), "Ask each time", "Merge locally", "Merge locally and push", "Open a pull request"]);
+  expect(optionElements().map((option) => option.textContent)).toEqual([expect.stringContaining(format("en", "dialog.project.gitWorkflow.sameAsGlobal")), "Ask each time", "Merge locally", format("en", "settings.gitWorkflow.delivery.mergeAndPush"), "Open a pull request"]);
   await click(optionElements().find((candidate) => candidate.textContent === "Merge locally and push"));
   expect(onChange).toHaveBeenLastCalledWith({ ...FOLLOWING_GIT_WORKFLOW, delivery: "merge_and_push" });
 });
@@ -45,7 +46,7 @@ it("keeps the rows of a project that follows an application-wide development and
   const { container } = mount(FOLLOWING_GIT_WORKFLOW, { ...DEFAULT_GIT_WORKFLOW, development: "from_a_newer_daemon", delivery: "carrier_pigeon" });
   for (const name of ["Where sessions develop", "Delivery"]) {
     const text = pickerNamed(name).textContent;
-    expect(text, name).toContain("Same as global setting");
+    expect(text, name).toContain(format("en", "dialog.project.gitWorkflow.sameAsGlobal"));
     expect(text, name).not.toMatch(/from_a_newer_daemon|carrier_pigeon/);
   }
   // Neither choice is badged with a value: the badge is the known choice's label, and an unknown one has none.

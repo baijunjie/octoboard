@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import type { PlatformAdapter } from "../../platform";
 import type { ClientRequestBody, ExtensionPackage } from "../../protocol";
@@ -93,7 +94,7 @@ it("shows where each OAuth connector's sign-in stands, an unknown state read as 
   expect(beacon).toContain("Sign in again");
   expect(comet).toContain("Not signed in");
   await click(statusButton(container, "Not signed in"));
-  expect([...document.body.querySelectorAll("[data-status-mark-popover]")].map((popover) => popover.textContent).join("")).toContain("Sessions cannot use this connector until it is signed in.");
+  expect([...document.body.querySelectorAll("[data-status-mark-popover]")].map((popover) => popover.textContent).join("")).toContain(messageText("en", "settings.extensions.connector.signIn.signedOutNote"));
   expect(delta).not.toContain("Sign in");
   expect(delta).not.toContain("signed in");
 });
@@ -346,8 +347,8 @@ it("gives a connector whose sign-in expired and whose secret is not set one stat
   expect(statuses(atlas!)).toEqual(["Secret not set. Show details of atlas"]);
   expect(statuses(beacon!)).toEqual(["Secret not set. Show details of beacon"]);
   await click(statusButton(atlas!, "Secret not set"));
-  expect(document.body.textContent).toContain("The sign-in expired. Sign in again for sessions to use this connector.");
-  expect(document.body.textContent).toContain("A secret is not set, so sessions do not get this connector.");
+  expect(document.body.textContent).toContain(messageText("en", "settings.extensions.connector.signIn.expiredNoWhy"));
+  expect(document.body.textContent).toContain(messageText("en", "settings.extensions.connector.secretNotSet"));
   expect(document.body.textContent).toContain("invalid_grant");
 });
 

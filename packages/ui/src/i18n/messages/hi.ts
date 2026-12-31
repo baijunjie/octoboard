@@ -4281,7 +4281,7 @@ export const hi: Translation<"one" | "other"> = {
   "scheduledTasks.new": "नया शेड्यूल किया गया कार्य",
   "scheduledTasks.listFailedTitle": "शेड्यूल किए गए कार्य पढ़े नहीं जा सके",
   "scheduledTasks.empty": "अभी कोई शेड्यूल किया गया कार्य नहीं है",
-  "scheduledTasks.empty.description": "आप खुद कार्य बना सकते हैं या किसी एजेंट से इसे बनाने के लिए कह सकते हैं। कार्य तय समय पर एक सेशन शुरू करता है और उसे आपका प्रॉम्प्ट भेजता है।",
+  "scheduledTasks.empty.description": "आप खुद कार्य बना सकते हैं या किसी एजेंट से इसे बनाने के लिए कह सकते हैं।",
   "scheduledTasks.noWorkspaces": "पहले एक वर्कस्पेस जोड़ें। शेड्यूल किया गया कार्य उसी में सेशन शुरू करता है।",
   "scheduledTasks.noWorkspaces.description": "शेड्यूल किया गया कार्य अपना सेशन किसी वर्कस्पेस में शुरू करता है।",
   "scheduledTasks.actionsLabel": "शेड्यूल किए गए कार्य {name} की कार्रवाइयाँ",

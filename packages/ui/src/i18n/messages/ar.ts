@@ -4282,7 +4282,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "scheduledTasks.new": "مهمة مجدولة جديدة",
   "scheduledTasks.listFailedTitle": "تعذّرت قراءة المهام المجدولة",
   "scheduledTasks.empty": "لا توجد مهام مجدولة بعد",
-  "scheduledTasks.empty.description": "أنشئ مهمة يدويًا أو اطلب من وكيل إنشائها لك. تبدأ المهمة جلسة في الوقت المحدد وترسل إليها موجّهك.",
+  "scheduledTasks.empty.description": "أنشئ مهمة يدويًا أو اطلب من وكيل إنشائها لك.",
   "scheduledTasks.noWorkspaces": "أضف مساحة عمل أولًا. تبدأ المهمة المجدولة جلسة فيها.",
   "scheduledTasks.noWorkspaces.description": "تبدأ المهمة المجدولة جلستها في مساحة عمل.",
   "scheduledTasks.actionsLabel": "إجراءات المهمة المجدولة {name}",

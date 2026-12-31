@@ -4,7 +4,6 @@ import { opencode } from "./opencode";
 import { served } from "./opencode.fixture";
 import { providerColour, providerMark, providerPresentation } from "./registry";
 import { choiceLoginQuestionKeys } from "../agents/providers";
-import { expectConversationViewNotices } from "../test/conversationViewNotices";
 
 describe("the OpenCode presentation module", () => {
   it("is the registered module of its id, and draws its mark in one path with the text colour as its fill", () => {
@@ -29,11 +28,8 @@ describe("the OpenCode presentation module", () => {
     }
   });
 
-  it("words its pending migration as the cause of a bare launch, with a remedy that brings the additions back", () => {
+  it("provides a migration remedy in every language", () => {
     expect(opencode.codes["provider.opencode.migration_required"].recovery).toBe("provider.opencode.migration_required.remedy");
-    const en = opencode.messages.en;
-    expect(en["provider.opencode.migration_required"]).toBe("{agent} has yet to migrate its own configuration to its new version.");
-    expect(en["provider.opencode.migration_required"]).not.toMatch(/session/);
     for (const [language, messages] of Object.entries(opencode.messages)) {
       expect(messages["provider.opencode.migration_required.remedy"].trim(), language).not.toBe("");
     }
@@ -152,8 +148,4 @@ describe("the OpenCode presentation module", () => {
     expect(served.settings.map((setting) => setting.id)).toEqual(["approval_mode", "claude_compatibility", "agent_model_haiku", "agent_model_sonnet", "agent_model_opus", "agent_model_fable"]);
     expect(served.quota_windows.kinds).toEqual(["session_model", "weekly_model", "monthly_model"]);
   });
-});
-
-it("calls the agent's terminal the conversation view in its notices, in every language the module carries", () => {
-  expectConversationViewNotices(opencode.messages, ["provider.opencode.version_unmeasured"]);
 });

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
 
 import { errorAlerts } from "../../components/alerts/errorAlerts";
@@ -61,7 +62,7 @@ it("hands a rejection that is not an Error to the alert as it came, titled for t
   const request = vi.fn(async () => { throw "native refused"; }) as never;
   await openPathTarget({ target: { path: "/tmp/dir", kind: "directory" }, project: undefined, request, viewFile: undefined });
   expect(report).toHaveBeenCalledOnce();
-  expect(report.mock.lastCall![0]).toMatchObject({ error: "native refused", title: "Could not open the path", recovery: undefined });
+  expect(report.mock.lastCall![0]).toMatchObject({ error: "native refused", title: messageText("en", "terminal.openPathFailedTitle"), recovery: undefined });
 });
 
 const folder = { path: "/r/docs", kind: "directory" as const, line: 4, view: { worktree: "w", path: "docs/README.md" } };

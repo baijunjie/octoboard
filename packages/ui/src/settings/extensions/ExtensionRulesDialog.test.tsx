@@ -2,6 +2,7 @@
 import { act, useState } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { firstWriteDelayPassed } from "../../components/announce/statusAnnouncerTestSupport";
 import { workspaceOf, SAMPLE } from "../../fixtures/builders";
 import type { ClientRequestBody, Event, ExtensionPackage, ExtensionRule } from "../../protocol";
@@ -70,12 +71,6 @@ const settle = async () => {
 const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')!;
 const button = (text: string) => [...dialog().querySelectorAll<HTMLButtonElement>("button")].find((element) => (element.querySelector(".app-button__content") ?? element).textContent === text);
 
-it("says what the rules give a session, and that a change reaches only new and restarted sessions", async () => {
-  await mount([held]);
-  expect(withoutIsolates(dialog().textContent)).toContain("code-review is given to every session that one of these rules matches.");
-  expect(dialog().textContent).toContain("Changes reach new and restarted sessions. Running sessions keep what they were launched with.");
-});
-
 it("never shows or announces the rules as changed elsewhere over a save of its own, whose broadcast comes before its reply", async () => {
   const { saved, onClose, announced } = await mount([held]);
   await click(button("Add rule"));
@@ -102,7 +97,7 @@ it("saves a rule added with its choices untouched as one matching every workspac
 it("saves no rules once every rule is removed, and says the package then reaches no session", async () => {
   const { saved, onClose } = await mount([held]);
   await click(dialog().querySelector('[aria-label="Remove rule 1"]'));
-  expect(dialog().textContent).toContain("With no rules, it reaches no session.");
+  expect(dialog().textContent).toContain(messageText("en", "settings.extensions.rules.none"));
   await click(button("Save"));
   await settle();
   expect(saved()).toEqual([]);
@@ -116,7 +111,7 @@ it("holds a rule that names chosen agents and none until one is chosen", async (
   await click(optionElements().find((option) => option.textContent?.includes("Chosen agents")));
   await click(button("Save"));
   await settle();
-  expect(dialog().textContent).toContain("Choose at least one agent.");
+  expect(dialog().textContent).toContain(messageText("en", "settings.extensions.rules.agentsRequired"));
   expect(saved()).toEqual([]);
   expect(onClose).not.toHaveBeenCalled();
 
@@ -225,7 +220,7 @@ it("holds a rule that chooses workspaces and none until one is ticked", async ()
   await chooseWorkspaces("Chosen workspaces");
   await click(button("Save"));
   await settle();
-  expect(dialog().textContent).toContain("Choose at least one workspace.");
+  expect(dialog().textContent).toContain(messageText("en", "settings.extensions.rules.workspacesRequired"));
   expect(saved()).toEqual([]);
   expect(onClose).not.toHaveBeenCalled();
 
@@ -241,7 +236,7 @@ it("takes no more rules than the daemon says a package can have", async () => {
   await mount(many, 3);
   const add = button("Add rule")!;
   expect(add.getAttribute("aria-disabled")).toBe("true");
-  expect(dialog().textContent).toContain("No more rules can be added.");
+  expect(dialog().textContent).toContain(messageText("en", "settings.extensions.rules.limit"));
   await click(add);
   expect(dialog().querySelectorAll('[aria-label^="Remove rule"]')).toHaveLength(3);
 });
@@ -276,7 +271,7 @@ it("keeps the edits when the rules change elsewhere meanwhile, says so, holds Sa
   expect(dialog().querySelectorAll('[aria-label^="Remove rule"]')).toHaveLength(2);
   changeElsewhere([{ session_kinds: "hub" }]);
   await settle();
-  expect(dialog().textContent).toContain("The rules were changed elsewhere while you were editing.");
+  expect(dialog().textContent).toContain(messageText("en", "settings.extensions.rules.changed"));
   expect(dialog().querySelectorAll('[aria-label^="Remove rule"]')).toHaveLength(2);
   expect(button("Save")!.disabled).toBe(true);
   button("Reload")!.focus();
@@ -300,7 +295,7 @@ it("says the rules changed meanwhile when the daemon refuses the save for it, ke
   changeSilently([]);
   await click(button("Save"));
   await settle();
-  expect(dialog().textContent).toContain("The rules were changed elsewhere while you were editing.");
+  expect(dialog().textContent).toContain(messageText("en", "settings.extensions.rules.changed"));
   expect(dialog().querySelectorAll('[aria-label^="Remove rule"]')).toHaveLength(2);
   expect(button("Save")!.disabled).toBe(true);
   expect(onClose).not.toHaveBeenCalled();

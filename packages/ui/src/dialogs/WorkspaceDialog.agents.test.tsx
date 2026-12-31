@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -33,7 +34,7 @@ it("creates with the project session agent that was picked", async () => {
 
 it("opens a workspace stored without a project session agent on Same as and sends nothing for it", async () => {
   const request = render(workspaceOf("c-1", "Main", { default_agent: "codex" }));
-  expect(picker("Project sessions").textContent).toContain("Same as hub sessions");
+  expect(picker("Project sessions").textContent).toContain(format("en", "dialog.workspace.projectAgentSame"));
   type("Name", "Renamed");
   await clickButton("Save");
   expect(sent(request)).toEqual([{ type: "update_workspace", workspace: "c-1", name: "Renamed", base_versions: { name: 1 } }]);
@@ -73,7 +74,7 @@ it("shows one row per agent in the accounts table, each with its own account", a
   expect(picker("Grok Build account").textContent?.replace(/[\u2066-\u2069]/g, "")).toBe("Default");
   // An icon-only button, named by its label.
   expect(buttons().filter((b) => b.getAttribute("aria-label") === "Manage accounts" && b.textContent === "")).toHaveLength(1);
-  expect(document.body.textContent).toContain("Agent default accounts");
+  expect(document.body.textContent).toContain(format("en", "dialog.workspace.accounts"));
   expect(document.body.textContent).not.toContain("Default account:");
 });
 

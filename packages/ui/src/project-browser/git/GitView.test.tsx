@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format, messageText } from "../../i18n/catalog";
 import { act, useState } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -263,7 +264,7 @@ it("marks a part that could not be listed on the heading of its section, with no
   expect(container.querySelector(partSelector.alert)).toBeNull();
   const heading = committedHeading(container);
   const mark = heading.parentElement!.querySelector<HTMLButtonElement>("button[aria-label]:not([data-section-heading])")!;
-  expect(mark.getAttribute("aria-label")).toBe("Could not compare this branch");
+  expect(mark.getAttribute("aria-label")).toBe(messageText("en", "git.changes.compareFailed"));
   press(mark);
   const dialog = document.querySelector('[role="dialog"]')!;
   expect(dialog.textContent).toContain("Unable to read the base");
@@ -352,7 +353,7 @@ it("puts both failed parts into one empty-state failure with one Try again and e
     committed: { state: "compare", branch: "feature", base: "main", baseKind: "remote", comparison: { state: "error", message: "Unable to compare" }, commits: undefined },
   }, onRetry);
   const panel = container.querySelector(partSelector.emptyState)!;
-  expect(panel.querySelector("h2")?.textContent).toBe("Could not list the changes");
+  expect(panel.querySelector("h2")?.textContent).toBe(messageText("en", "git.changes.failed"));
   expect(container.querySelector("[data-section-heading-control]")).toBeNull();
   expect([...panel.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["Try again"]);
   const details = panel.querySelector(`:scope > ${partSelector.surface}`)!;
@@ -423,7 +424,7 @@ it("speaks the title of an uncommitted listing failure once through the status r
   expect(announcement()).toBe("");
   act(() => fail());
   await act(() => vi.advanceTimersByTimeAsync(FIRST_WRITE_DELAY_MS));
-  expect(announcement()).toBe("Could not list the changes in this worktree");
+  expect(announcement()).toBe(messageText("en", "git.error.list"));
 });
 
 /** The text of the mark with `label` on a heading of the view, and whether the mark stands in the heading's own row. */
@@ -461,8 +462,7 @@ it("marks uncommitted changes cut short next to the Worktree label, naming the p
   expectWorktreeWarningBesideLabel(marks[0], "r");
   press(marks[0]);
   expect(document.querySelector('[role="dialog"]')!.textContent).toBe(
-    "This worktree has more uncommitted changes than the list can show, often because generated files are not ignored."
-      + "Add files that should not be tracked to .gitignore, or commit or discard some of the changes, then refresh.",
+    messageText("en", "git.changes.cut.uncommittedReason") + format("en", "git.changes.cut.uncommittedRemedy", { gitignore: ".gitignore" }),
   );
 });
 
@@ -486,7 +486,7 @@ it("marks the committed changes and the commits that were cut short on the Commi
   });
   const { text, heading } = openCutMark(container, "Committed changes are cut short");
   expect(heading).toContain("Committed");
-  expect(text).toContain("Not every change is shown.");
+  expect(text).toContain(messageText("en", "git.partial"));
   expect(text).toContain("Only the 100 newest commits are listed.");
   expect(container.querySelector("p.groove-t")).toBeNull();
 });
@@ -589,7 +589,7 @@ it("puts no mark beside the Branch select for a compared branch that is gone, th
   read([both[0]]);
   expect(container.querySelector(GONE_MARK)).toBeNull();
   expect(selectorsRef.current!.querySelector("[data-status-mark]")).toBeNull();
-  expect(selectorsRef.current!.textContent).toContain("No longer exists");
+  expect(selectorsRef.current!.textContent).toContain(messageText("en", "git.branch.goneStatus"));
 });
 
 it("marks a worktree whose copy of the project's folder is a link next to the Worktree label, saying why and what to do, with no loose text", () => {
@@ -607,8 +607,7 @@ it("marks a worktree whose copy of the project's folder is a link next to the Wo
   expect(container.textContent).not.toContain("symbolic link");
   press(marks[0]);
   expect(document.querySelector('[role="dialog"]')!.textContent).toBe(
-    "The path to the project's folder in this worktree goes through a symbolic link, which is not followed here."
-      + "Replace the link with a real folder, then refresh.",
+    messageText("en", "git.changes.scope.link") + messageText("en", "git.changes.scope.linkRemedy"),
   );
 });
 
@@ -624,10 +623,10 @@ it("says changes cut short and an unreadable folder in one mark on the worktree'
   const line = container.querySelector<HTMLButtonElement>('p button[aria-label="Copy worktree path"]')!.closest("p")!;
   const marks = line.querySelectorAll<HTMLButtonElement>("button[aria-label]:not([aria-label='Copy worktree path'])");
   expect(marks).toHaveLength(1);
-  expect(marks[0].getAttribute("aria-label")).toBe("Not every uncommitted change is listed, and the project's folder is unavailable in this worktree");
+  expect(marks[0].getAttribute("aria-label")).toBe(messageText("en", "git.changes.cutAndScope"));
   press(marks[0]);
   expect(document.querySelectorAll('[role="dialog"] p')).toHaveLength(4);
-  expect(document.querySelector('[role="dialog"]')!.textContent).toContain("The app is not allowed to read the project's folder in this worktree.");
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain(messageText("en", "git.changes.scope.denied"));
 });
 
 it.each(["together", "loading", "failed"] as const)("keeps the commit grouping control with no change rows while %s", (state) => {
@@ -775,15 +774,15 @@ it("alerts with the branch-name title when the clipboard cannot be written to", 
   const { copyButton } = mountBranchCopy("feat/sign-as-owner-auth", LISTED_FEATURE, { writeText: async () => Promise.reject(new Error("denied")) });
   const button = copyButton()!;
   await copied(button);
-  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not copy the branch name" });
-  expect(button.getAttribute("aria-label")).toBe("Copy branch name");
+  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: messageText("en", "git.changes.copyBranchFailed") });
+  expect(button.getAttribute("aria-label")).toBe(messageText("en", "git.changes.copyBranch"));
 });
 
 it("keeps the branch name copyable when the branch is gone from the list", async () => {
   const writeText = vi.fn(async () => {});
   const gone: ChangesViewProps["branches"] = { state: "loaded", branches: [{ name: "main", commit: "c1" }], complete: true, sentAt: 1 };
   const { copyButton, selectorsRef } = mountBranchCopy("feature", gone, { writeText });
-  expect(selectorsRef.current!.textContent).toContain("No longer exists");
+  expect(selectorsRef.current!.textContent).toContain(messageText("en", "git.branch.goneStatus"));
   await copied(copyButton());
   expect(writeText).toHaveBeenCalledExactlyOnceWith("feature");
 });

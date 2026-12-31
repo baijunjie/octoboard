@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { framesAsTimers, settleFrames } from "../../components/dialog/dialogTestSupport";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { CONTROL_TOOLTIP_DELAY_MS, enter, leave, openTooltip, tooltipsCooledDown } from "../../components/hint/tooltipTestSupport";
@@ -210,7 +211,7 @@ it("reads an expired sign-in as the status, in the MCP server's words, with the 
   expect(statusOf(row)).toBe("Sign-in expired");
   expect(text(row)).toContain("Sign in again");
   const details = await detailsOf(row);
-  expect(details).toContain("The sign-in expired. Sign in again for sessions to use this MCP server.");
+  expect(details).toContain(messageText("en", "settings.extensions.pluginServer.signIn.expiredNoWhy"));
   expect(details).toContain("the address changed");
 });
 
@@ -234,7 +235,7 @@ it("puts a value not set before an expired sign-in, and has the details hold the
   const { container, actions } = mount([plugin]);
   expect(statusOf(rows(container)[0]!)).toBe("Variables not set");
   const details = await detailsOf(rows(container)[0]!);
-  expect(details).toContain("The sign-in expired. Sign in again for sessions to use this MCP server.");
+  expect(details).toContain(messageText("en", "settings.extensions.pluginServer.signIn.expiredNoWhy"));
   expect(details).not.toContain("this connector");
   expect(details).toContain("invalid_grant");
   expect(details).toContain("Not set in your login shell’s environment: HOST.");
@@ -254,7 +255,7 @@ it("shows a server that signs in with OAuth as a connector does: where its sign-
   const [signedIn, signedOut, plain] = rows(container);
   expect(statusOf(signedIn!)).toBe("Signed in");
   expect(statusOf(signedOut!)).toBe("Not signed in");
-  expect(await detailsOf(signedOut!)).toContain("Sessions cannot use this MCP server until it is signed in.");
+  expect(await detailsOf(signedOut!)).toContain(messageText("en", "settings.extensions.pluginServer.signIn.signedOutNote"));
   expect(text(signedOut!)).not.toContain("connector");
   expect(text(plain!)).not.toContain("Sign in");
   expect(text(plain!)).not.toContain("signed in");

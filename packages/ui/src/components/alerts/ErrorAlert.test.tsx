@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { Alert } from "@heroui/react";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
@@ -253,7 +254,7 @@ it("shows the remedy under the description, outside the announcement, and gives 
 it("puts the raw message of an error with no catalog message behind Details and says the generic sentence", () => {
   const { container } = mount(<FailureAlert announce={false} title="Could not read" message={new CodedError("database is locked", "internal_error", {})} />);
   const alert = container.querySelector(partSelector.alert)!;
-  expect(alert.querySelector(partSelector.alertDescription)?.textContent).toBe("Something unexpected went wrong.");
+  expect(alert.querySelector(partSelector.alertDescription)?.textContent).toBe(messageText("en", "error.unexpected.summary"));
   expect(alert.textContent).not.toContain("database is locked");
   expect(openDetails(container).textContent).toBe("database is locked");
 });

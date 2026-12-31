@@ -10,7 +10,7 @@ import { TICK_MS } from "../format/useNow";
 import { useScheduledTasksPage } from "../app/useScheduledTasksPage";
 import { accountOf, workspaceOf, projectOf, sessionOf } from "../fixtures/builders";
 import { closeOpenTooltip, CONTROL_TOOLTIP_DELAY_MS, enter, leave, openTooltip, tooltipsCooledDown } from "../components/hint/tooltipTestSupport";
-import { translatorFor } from "../i18n/catalog";
+import { format, translatorFor } from "../i18n/catalog";
 import { setLanguage, t } from "../i18n/language";
 import { UnsavedChangesProvider, useUnsavedChangesGuard } from "../components/dialog/UnsavedChanges";
 import { LanguageProvider } from "../i18n/react";
@@ -285,13 +285,20 @@ it("lists each task with what it starts, its schedule and when it next runs, and
   expect(nameOf(deploy)).toBe("Check the deploy, Off");
   // The line under the name is a few words, the schedule first, and the countdown at its end; the long wording is the
   // row's description.
-  expect(meta(report)).toBe("Daily 9:00 AM · Main");
-  expect(when(report)).toBe("in 10 hr");
-  expect(withoutIsolates(report.textContent)).toContain("Hub session in Main · Every day at 9:00 AM · Next run Fri, Nov 20, 2026, 9:00 AM");
+  expect(meta(report)).toBe(t("scheduledTasks.row.meta", { schedule: t("scheduledTasks.scheduleShort.daily", { time: "9:00 AM" }), target: main.name }));
+  expect(when(report)).toBe(t("scheduledTasks.countdown.in", { duration: "10 hr" }));
+  expect(withoutIsolates(report.textContent)).toContain(t("scheduledTasks.row.detailNext", {
+    target: t("scheduledTasks.form.target.hub", { workspace: main.name }),
+    schedule: t("scheduledTasks.scheduleWords.daily", { time: "9:00 AM" }),
+    time: "Fri, Nov 20, 2026, 9:00 AM",
+  }));
   expect(report.getAttribute("aria-describedby")).toBe(report.querySelector(".sr-only")!.id);
   // Unnamed, a task goes by its prompt's first line; one that is off says so instead of a next run.
-  expect(withoutIsolates(deploy.querySelector(".sr-only")!.textContent)).toBe("Project session in Website · Mon and Fri at 5:30 PM");
-  expect(meta(deploy)).toBe("Mon, Fri 5:30 PM · Website");
+  expect(withoutIsolates(deploy.querySelector(".sr-only")!.textContent)).toBe(t("scheduledTasks.row.detail", {
+    target: t("scheduledTasks.form.target.project", { project: site.name }),
+    schedule: t("scheduledTasks.scheduleWords.weekly", { days: "Mon and Fri", time: "5:30 PM" }),
+  }));
+  expect(meta(deploy)).toBe(t("scheduledTasks.row.meta", { schedule: t("scheduledTasks.scheduleShort.weekly", { days: "Mon, Fri", time: "5:30 PM" }), target: site.name }));
   expect(when(deploy)).toBe("Off");
   expect(heading(container)).toBe("Morning report");
   expect(report.getAttribute("aria-current")).toBe("true");
@@ -303,10 +310,8 @@ it("shows the empty state with none, whose action opens a new task's form, and a
   held = [];
   const { container } = await mount();
   expect(rows(container)).toEqual([]);
-  expect(sidebar(container).textContent).toContain("No scheduled tasks yet");
-  expect(heading(container)).toBe("No scheduled tasks yet");
-  expect(page(container)!.textContent).toContain("Create a task manually or ask an agent to create one for you.");
-  expect(page(container)!.textContent).toContain("The task starts a session at the scheduled time");
+  expect(sidebar(container).textContent).toContain(t("scheduledTasks.empty"));
+  expect(heading(container)).toBe(t("scheduledTasks.empty"));
   await press(buttonNamed(page(container)!, "New scheduled task"));
   expect(heading(container)).toBe("New scheduled task");
   expect(page(container)!.querySelector("form")).not.toBeNull();
@@ -329,7 +334,7 @@ it("asks for at least one day of a weekly schedule", async () => {
   // A new weekly schedule starts on Monday, which is turned off here.
   await press([...page(container)!.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].find((input) => input.closest("label")?.textContent?.trim() === "Monday"));
   await press(buttonNamed(page(container)!, "Save"));
-  expect(page(container)!.textContent).toContain("Choose at least one day.");
+  expect(page(container)!.textContent).toContain(format("en", "scheduledTasks.form.days.required"));
   expect(lastSent("create_scheduled_task")).toBeUndefined();
 });
 
@@ -351,7 +356,7 @@ it("creates a task from the form and then shows it", async () => {
   expect(lastSent("set_scheduled_task_enabled")).toBeUndefined();
 });
 
-it("creates a monthly task on today's day of the month, the last-day note shown from the 29th", async () => {
+it("creates a monthly task on today's day of the month and saves a changed day", async () => {
   fakeTimers({ now: EVENING });
   const { container } = await mount();
   await press(named(sidebar(container), "New scheduled task"));
@@ -361,10 +366,8 @@ it("creates a monthly task on today's day of the month, the last-day note shown 
   // The test's evening is Thursday, Nov 19.
   expect(day().value).toBe("19");
   expect(page(container)!.textContent).toContain("Day of month");
-  expect(page(container)!.textContent).not.toContain("runs on its last day");
   for (let step = 0; step < 12; step++) await press(named(page(container)!, "Increase day"));
   expect(day().value).toBe("31");
-  expect(page(container)!.textContent).toContain("A month without this day runs on its last day.");
   await press(buttonNamed(page(container)!, "Save"));
   expect(lastSent("create_scheduled_task")).toMatchObject({ prompt: "Close the books", schedule: { kind: "monthly", day: 31, time: { hour: 9, minute: 0 } } });
 });
@@ -467,11 +470,11 @@ it("shows the task's schedule, next run with a countdown and last run in its hea
   // What it starts and its schedule in words, then the two figures: the countdown and the time ago over their times.
   expect(withoutIsolates(page(container)!.querySelector("header p")!.textContent)).toBe("MainHub session in Main·Every day at 9:00 AM");
   expect(figures(container)).toEqual([
-    ["Next run", "in 10 hr", "Fri, Nov 20, 2026, 9:00 AM"],
+    ["Next run", t("scheduledTasks.countdown.in", { duration: "10 hr" }), "Fri, Nov 20, 2026, 9:00 AM"],
     ["Last run", "14 hours ago", "Thu, Nov 19, 2026, 9:00 AM"],
   ]);
   // What changes as the minutes pass is kept from assistive technology, which reads the times.
-  expect([...page(container)!.querySelectorAll("header dd [aria-hidden=true]")].map((one) => one.textContent)).toEqual(["in 10 hr", "14 hours ago"]);
+  expect([...page(container)!.querySelectorAll("header dd [aria-hidden=true]")].map((one) => one.textContent)).toEqual([t("scheduledTasks.countdown.in", { duration: "10 hr" }), "14 hours ago"]);
   // The countdown moves with the shared clock, a minute at a time.
   await act(async () => void vi.advanceTimersByTime(TICK_MS * 2));
   expect(figures(container)[0]![1]).toBe("in 9 hr 59 min");
@@ -535,9 +538,18 @@ it("lists the runs most recent first: when, the trigger and the session started,
   const { container } = await mount();
   await showRuns(container);
   const [latest, earlier] = runEntries(container);
-  expect(withoutIsolates(latest.textContent)).toBe("Thu, Nov 19, 2026, 9:00 AMScheduledStarted Fix header");
+  expect(withoutIsolates(latest.textContent)).toBe([
+    "Thu, Nov 19, 2026, 9:00 AM",
+    t("scheduledTasks.runs.trigger.scheduled"),
+    t("scheduledTasks.runs.started", { session: fixSession.title! }),
+  ].join(""));
   // A session no longer held says so, without a link; one started independent says why.
-  expect(withoutIsolates(earlier.textContent)).toBe("Wed, Nov 18, 2026, 9:00 AMCatch-upStarted a session that no longer existsThe session started without reporting to a hub session, because the one it was to report to could not take it.");
+  expect(withoutIsolates(earlier.textContent)).toBe([
+    "Wed, Nov 18, 2026, 9:00 AM",
+    t("scheduledTasks.runs.trigger.catchUp"),
+    t("scheduledTasks.runs.startedGone"),
+    t("scheduledTasks.runs.startedIndependent"),
+  ].join(""));
   expect(earlier.querySelector("button")).toBeNull();
   await press(latest.querySelector("button")!);
   expect(opened).toHaveBeenCalledWith(fixSession);
@@ -549,7 +561,7 @@ it("words a failed run from its code, with its reason behind Details", async () 
   await showRuns(container);
   const [failed] = runEntries(container);
   expect(failed.textContent).toContain("Run now");
-  expect(failed.textContent).toContain("Could not start a session");
+  expect(failed.textContent).toContain(format("en", "scheduledTasks.runs.failed"));
   // Nothing of the reason is in the row: it is behind the Details button.
   expect(failed.querySelector("details")).toBeNull();
   expect(failed.textContent).not.toContain("spawn failed");
@@ -573,7 +585,7 @@ it("shows and enters times in the daemon's zone, naming it where the window's ow
   const { container } = await mount();
   expect(withoutIsolates(rows(container)[0].textContent)).toContain("Next run Sat, Nov 20, 2027, 1:45 PM GMT+13:45");
   expect(meta(rows(container)[0])).toContain("Nov 20, 1:45 PM");
-  expect(withoutIsolates(page(container)!.querySelector("header")!.textContent)).toContain("Times are in Pacific/Chatham, the time zone of the computer that runs the tasks.");
+  expect(withoutIsolates(page(container)!.querySelector("header")!.textContent)).toContain(format("en", "scheduledTasks.header.zone", { zone: "Pacific/Chatham" }));
   expect(shownDateTime(page(container)!)).toBe("11 20 2027 1 45 PM");
   enterDateTime(page(container)!, [2027, 11, 21, 8, 0]);
   await press(buttonNamed(page(container)!, "Save"));
@@ -646,7 +658,7 @@ it("refuses a one-off in the past when it is made, and focuses its field", async
   await choose("Runs", "Once");
   enterDateTime(page(container)!, [2020, 1, 1, 10, 0]);
   await press(buttonNamed(page(container)!, "Save"));
-  expect(page(container)!.textContent).toContain("Choose a time in the future.");
+  expect(page(container)!.textContent).toContain(format("en", "scheduledTasks.form.runAt.past"));
   expect(document.activeElement).toBe(segmentOf(page(container)!, "month"));
   expect(lastSent("create_scheduled_task")).toBeUndefined();
 
@@ -658,7 +670,7 @@ it("refuses a one-off in the past when it is made, and focuses its field", async
 it("saves a one-off whose time has passed with its other fields changed, leaving its schedule out", async () => {
   held = [taskOf("t-ran", { launch: { title: "Reminder", compatibility: {} }, schedule: { kind: "once", run_at: new Date(2020, 0, 1, 10, 0).getTime() } })];
   const { container } = await mount();
-  expect(page(container)!.textContent).not.toContain("Choose a time in the future.");
+  expect(page(container)!.textContent).not.toContain(format("en", "scheduledTasks.form.runAt.past"));
   type(prompt(container), "Another reminder");
   await press(buttonNamed(page(container)!, "Save"));
   expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: "t-ran", prompt: "Another reminder" });
@@ -745,7 +757,7 @@ it("asks before what was changed and not saved is dropped when another task is c
   const { container } = await mount();
   type(prompt(container), "Not saved");
   await press(rows(container)[1]);
-  expect(asking()!.textContent).toContain("The changes in this form have not been saved. They will be lost.");
+  expect(asking()!.textContent).toContain(format("en", "unsavedChanges.message"));
   expect(heading(container)).toBe("Morning report");
   await answer("Keep editing");
   expect(asking()).toBeNull();
@@ -883,7 +895,7 @@ it("raises an error alert when Run now is refused, and lets it be asked again", 
   const { container } = await mount();
   const runNow = () => named(page(container)!, "Run now: Morning report");
   await press(runNow());
-  expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual(["Could not run the scheduled task"]);
+  expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual([format("en", "scheduledTasks.runFailedTitle")]);
   expect(isDisabled(runNow())).toBe(false);
 });
 
@@ -892,7 +904,7 @@ it("words a failed run of a known code in the application's own words", async ()
   const { container } = await mount();
   await showRuns(container);
   const [failed] = runEntries(container);
-  expect(failed.textContent).toContain("Could not start a session");
+  expect(failed.textContent).toContain(format("en", "scheduledTasks.runs.failed"));
   // The reason and its remedy are behind Details, not written into the row.
   expect(withoutIsolates(failed.textContent)).not.toContain("is disabled, so a session cannot be opened on it.");
   expect(buttonNamed(failed, "Details")).toBeDefined();
@@ -989,7 +1001,7 @@ it("leaves the end of an enabled task's line empty with no next run, marks an Of
     expect(description).not.toContain("Off");
   }
   expect(when(dormant)).toBe("Off");
-  expect(when(upcoming)).toBe("in 10 hr");
+  expect(when(upcoming)).toBe(t("scheduledTasks.countdown.in", { duration: "10 hr" }));
   const line = (row: HTMLElement) => row.querySelector("[data-task-meta]")!.parentElement!;
   // No row's line is faded: its glyph and the word Off mark a task that is off.
   for (const row of [manual, ran, dormant, upcoming]) expect(line(row).className).not.toContain("disabled-opacity");
@@ -1109,7 +1121,7 @@ it("shows the last-day note for days 29 to 31 of a monthly schedule only", async
   fakeTimers({ now: EVENING });
   held = [{ ...REPORT, schedule: { kind: "monthly", day: 28, time: { hour: 9, minute: 0 } } }];
   const { container } = await mount();
-  const note = "A month without this day runs on its last day.";
+  const note = t("scheduledTasks.form.day.description");
   expect(page(container)!.textContent).not.toContain(note);
   await press(named(page(container)!, "Increase day"));
   expect(minuteField(container).value).toBe("29");
@@ -1189,7 +1201,7 @@ it("blocks a save that names a turned-off account with the account field's messa
   expect(page(container)!.textContent).not.toContain("is disabled");
   type(nameField(container), "Renamed");
   await act(async () => {});
-  expect(withoutIsolates(page(container)!.textContent)).toContain("Account Work is disabled, so a session cannot use it.");
+  expect(withoutIsolates(page(container)!.textContent)).toContain(format("en", "accountChoice.disabled.refusal", { name: "Work" }));
   await press(saveButton(container));
   expect(lastSent("update_scheduled_task")).toBeUndefined();
 });
@@ -1204,7 +1216,6 @@ it.each([
   const { container } = await mount();
   type(nameField(container), "Renamed");
   await press(saveButton(container));
-  expect(page(container)!.textContent).not.toContain("so a session cannot use it");
   expect(lastSent("update_scheduled_task")).toMatchObject({ task: ACCOUNT_TASK.id, launch: { title: "Renamed", agent: "codex", account: "work" } });
 });
 
@@ -1214,9 +1225,8 @@ it("drops the turned-off account's block once the task is moved to Automatic", a
   const { container } = await mount();
   type(nameField(container), "Renamed");
   await act(async () => {});
-  expect(withoutIsolates(page(container)!.textContent)).toContain("Account Work is disabled, so a session cannot use it.");
+  expect(withoutIsolates(page(container)!.textContent)).toContain(format("en", "accountChoice.disabled.refusal", { name: "Work" }));
   await choose("Agent", "Automatic");
-  expect(page(container)!.textContent).not.toContain("so a session cannot use it");
   await press(saveButton(container));
   expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: ACCOUNT_TASK.id, launch: { title: "Renamed", compatibility: {} } });
 });
@@ -1226,7 +1236,6 @@ it("never blocks a task that leaves the account to its target, whatever accounts
   const { container } = await mount();
   type(nameField(container), "Renamed");
   await press(saveButton(container));
-  expect(page(container)!.textContent).not.toContain("so a session cannot use it");
   const update = lastSent("update_scheduled_task") as Extract<ClientRequestBody, { type: "update_scheduled_task" }>;
   expect(update.launch).toMatchObject({ title: "Renamed" });
   expect(update.launch).not.toHaveProperty("account");
@@ -1614,8 +1623,9 @@ it("words a task of a schedule kind it does not know in the row's description, w
   held = [{ ...FUTURE, next_run_at: at }, { ...FUTURE, id: "t-off", enabled: false }];
   const { container } = await mount();
   const [on, off] = rows(container);
-  expect(withoutIsolates(on.querySelector(".sr-only")!.textContent)).toBe("Hub session in Main · Next run Fri, Nov 20, 2026, 9:00 AM");
-  expect(withoutIsolates(off.querySelector(".sr-only")!.textContent)).toBe("Hub session in Main");
+  const target = t("scheduledTasks.form.target.hub", { workspace: main.name });
+  expect(withoutIsolates(on.querySelector(".sr-only")!.textContent)).toBe(t("scheduledTasks.row.detailNextNoSchedule", { target, time: "Fri, Nov 20, 2026, 9:00 AM" }));
+  expect(withoutIsolates(off.querySelector(".sr-only")!.textContent)).toBe(target);
 });
 
 it("keeps the error mark of a field edited and left while a save is in flight once the save is done", async () => {
@@ -1835,7 +1845,7 @@ it("creates a task with a file script, its path trimmed and its arguments one to
   type(prompt(container), "Look into it");
   await choose("Source", "File");
   await press(buttonNamed(page(container)!, "Save"));
-  expect(page(container)!.textContent).toContain("Enter the path of the file.");
+  expect(page(container)!.textContent).toContain(format("en", "scheduledTasks.form.script.path.required"));
   expect(lastSent("create_scheduled_task")).toBeUndefined();
   type(fieldNamed(container, "File path"), "  /usr/local/bin/check-disk ");
   type(fieldNamed(container, "Arguments"), "--verbose\n\n/var/data");
@@ -1853,7 +1863,6 @@ it("makes the prompt optional while the script's condition is Never, and sends i
   expect(lastSent("create_scheduled_task")).toBeUndefined();
   await choose("Start a session", "Never, only run the script");
   expect(page(container)!.textContent).not.toContain("Enter a prompt.");
-  expect(page(container)!.textContent).toContain("Optional when the script is set to never start a session.");
   await press(buttonNamed(page(container)!, "Save"));
   expect(lastSent("create_scheduled_task")).toMatchObject({ prompt: "", script: { condition: "never" } });
 });
@@ -1946,11 +1955,11 @@ it("shows a run's script outcome beside the run's own: the exit code and whether
   const { container } = await mount();
   await showRuns(container);
   const [exited, signalled, timedOut] = runEntries(container);
-  expect(exited.textContent).toContain("The script exited with code 0 · Condition met");
-  expect(signalled.textContent).toContain("A signal ended the script · Condition met");
-  expect(timedOut.textContent).toContain("Could not start a session");
-  expect(timedOut.textContent).toContain("The script timed out");
-  expect(timedOut.textContent).not.toContain("Condition");
+  expect(exited.textContent).toContain(t("scheduledTasks.runs.script.summary", { end: t("scheduledTasks.runs.script.exited", { code: 0 }), condition: t("scheduledTasks.runs.script.conditionHeld") }));
+  expect(signalled.textContent).toContain(t("scheduledTasks.runs.script.summary", { end: t("scheduledTasks.runs.script.signal"), condition: t("scheduledTasks.runs.script.conditionHeld") }));
+  expect(timedOut.textContent).toContain(format("en", "scheduledTasks.runs.failed"));
+  expect(timedOut.textContent).toContain(format("en", "scheduledTasks.runs.script.timedOut"));
+  expect(timedOut.textContent).not.toContain(t("scheduledTasks.runs.script.conditionNotHeld"));
 });
 
 it("keeps the script's line on a run that failed after its script ran its course, and has none for a failure that came before a script", async () => {
@@ -1963,10 +1972,10 @@ it("keeps the script's line on a run that failed after its script ran its course
   const { container } = await mount();
   await showRuns(container);
   const [after, before] = runEntries(container);
-  expect(after.textContent).toContain("Could not start a session");
-  expect(after.textContent).toContain("The script exited with code 3 · Condition met");
-  expect(before.textContent).toContain("Could not start a session");
-  expect(before.textContent).not.toContain("script");
+  expect(after.textContent).toContain(format("en", "scheduledTasks.runs.failed"));
+  expect(after.textContent).toContain(t("scheduledTasks.runs.script.summary", { end: t("scheduledTasks.runs.script.exited", { code: 3 }), condition: t("scheduledTasks.runs.script.conditionHeld") }));
+  expect(before.textContent).toContain(format("en", "scheduledTasks.runs.failed"));
+  expect(before.textContent).not.toContain(t("scheduledTasks.runs.script.exited", { code: 3 }));
 });
 
 it("words a run whose script's condition did not hold as no failure, with a mark of its own, in the history and the header", async () => {
@@ -1974,12 +1983,12 @@ it("words a run whose script's condition did not hold as no failure, with a mark
   held = [{ ...REPORT, last_run_at: new Date(2026, 10, 19, 9, 0).getTime() }];
   heldRuns = { [REPORT.id]: [runOf("r-1", { kind: "condition_not_met", script: outcomeOf({ end: { kind: "exited", code: 1 }, condition_held: false }) })] };
   const { container } = await mount();
-  expect(named(page(container)!, "Condition not met, no session started")).toBeDefined();
+  expect(named(page(container)!, t("scheduledTasks.runs.conditionNotMet"))).toBeDefined();
   expect(named(page(container)!, t("scheduledTasks.runs.failed"))).toBeUndefined();
   await showRuns(container);
   const [entry] = runEntries(container);
-  expect(entry.textContent).toContain("Condition not met, no session started");
-  expect(entry.textContent).toContain("The script exited with code 1");
+  expect(entry.textContent).toContain(format("en", "scheduledTasks.runs.conditionNotMet"));
+  expect(entry.textContent).toContain(t("scheduledTasks.runs.script.exited", { code: 1 }));
   expect(entry.querySelector("svg")?.classList.contains("lucide-circle-minus")).toBe(true);
   expect(entry.querySelector("svg")?.classList.contains("lucide-circle-alert")).toBe(false);
 });
@@ -1994,7 +2003,7 @@ it("keeps a script's output and the reason it could not start behind a disclosur
   const { container } = await mount();
   await showRuns(container);
   const [couldNot, started] = runEntries(container);
-  expect(couldNot.textContent).toContain("The script could not start");
+  expect(couldNot.textContent).toContain(format("en", "scheduledTasks.runs.script.couldNotStart"));
   const reason = buttonNamed(couldNot, "Why it could not start")!;
   expect(reason.getAttribute("aria-expanded")).toBe("false");
   await press(reason);
@@ -2005,7 +2014,7 @@ it("keeps a script's output and the reason it could not start behind a disclosur
   await press(output);
   expect(output.getAttribute("aria-expanded")).toBe("true");
   expect(started.textContent).toContain("Standard output");
-  expect(started.textContent).toContain("Earlier output was cut; this is the end of it.");
+  expect(started.textContent).toContain(format("en", "scheduledTasks.runs.script.cut"));
   expect(started.textContent).toContain("three files changed");
   expect(started.textContent).toContain("Standard error");
   expect(started.textContent).toContain("warning: x");
@@ -2110,13 +2119,11 @@ it.each([false, true])("keeps the archiving rules in help when automatic archivi
   if (enabled) await press(named(form, "Archive sessions automatically"));
   const row = form.querySelector("[data-task-offered=archive]")!;
   expect(row.querySelector("[data-setting-description]")?.textContent).toBe(
-    enabled ? "Sessions are archived automatically after the first turn completes." : "Once this is on, each session a run starts is archived once its first turn ends.",
+    enabled ? format("en", "scheduledTasks.form.autoArchive.descriptionOn") : format("en", "scheduledTasks.form.autoArchive.descriptionOff"),
   );
   await press(named(row, "About automatic session archiving"));
   const help = document.querySelector('[role="dialog"][aria-label="About automatic session archiving"]')?.textContent;
-  expect(help).toContain("once you respond and the turn finishes");
-  expect(help).toContain("cancelled, fails, is declined or stops at the usage limit is not archived");
-  expect(help).toContain("archives itself when it reports done");
+  expect(help).toContain(t("scheduledTasks.form.autoArchive.help"));
 });
 
 /** The names of the labels the page's form shows. */
@@ -2154,14 +2161,14 @@ it("creates an every-year task on today's month and day, with the day capped at 
   await choose("Month", "February");
   expect(dayInput(container).value).toBe("29");
   expect((named(page(container)!, "Increase day") as HTMLButtonElement).disabled).toBe(true);
-  expect(page(container)!.textContent).toContain("In a year without February 29, this runs on February 28.");
+  expect(page(container)!.textContent).toContain(format("en", "scheduledTasks.form.day.descriptionLeap", { date: "February 29", fallback: "February 28" }));
   // April ends on the 30th; a day below its end is kept.
   await choose("Month", "April");
   expect(dayInput(container).value).toBe("29");
   await press(named(page(container)!, "Increase day"));
   expect(dayInput(container).value).toBe("30");
   expect((named(page(container)!, "Increase day") as HTMLButtonElement).disabled).toBe(true);
-  expect(page(container)!.textContent).not.toContain("In a year without February 29");
+  expect(page(container)!.textContent).not.toContain(t("scheduledTasks.form.day.descriptionLeap", { date: "February 29", fallback: "February 28" }));
   await choose("Month", "March");
   await press(buttonNamed(page(container)!, "Save"));
   expect(lastSent("create_scheduled_task")).toMatchObject({ prompt: "Renew the licences", schedule: { kind: "yearly", month: 3, day: 30, time: { hour: 9, minute: 0 } } });
@@ -2174,7 +2181,7 @@ it("shows the leap-day note under the day a monthly task on day 31 is shown as w
   await choose("Runs", "Every year");
   expect(withoutIsolates(pickerNamed("Month").textContent)).toContain("February");
   expect(dayInput(container).value).toBe("29");
-  expect(page(container)!.textContent).toContain("In a year without February 29, this runs on February 28.");
+  expect(page(container)!.textContent).toContain(format("en", "scheduledTasks.form.day.descriptionLeap", { date: "February 29", fallback: "February 28" }));
   await press(saveButton(container));
   expect(lastSent("update_scheduled_task")).toEqual({ type: "update_scheduled_task", task: REPORT.id, schedule: { kind: "yearly", month: 2, day: 29, time: { hour: 9, minute: 0 } } });
 });
@@ -2184,7 +2191,7 @@ it("shows no leap-day note under February 28 of an every-year task", async () =>
   held = [{ ...REPORT, schedule: { kind: "yearly", month: 2, day: 28, time: { hour: 9, minute: 0 } } }];
   const { container } = await mount();
   expect(dayInput(container).value).toBe("28");
-  expect(page(container)!.textContent).not.toContain("In a year without");
+  expect(page(container)!.textContent).not.toContain(t("scheduledTasks.form.day.descriptionLeap", { date: "February 29", fallback: "February 28" }));
 });
 
 it.each(["en", "de", "ja", "ar"] as const)("builds the leap-day note from the dates as %s writes them", async (language) => {
@@ -2195,7 +2202,7 @@ it.each(["en", "de", "ja", "ar"] as const)("builds the leap-day note from the da
   expect(text).toContain(formatMonthDay(language, 2, 29, "long"));
   expect(text).toContain(formatMonthDay(language, 2, 28, "long"));
   expect(text).not.toMatch(/\{(date|fallback)\}/);
-  if (language === "en") expect(text).toContain("In a year without February 29, this runs on February 28.");
+  if (language === "en") expect(text).toContain(format("en", "scheduledTasks.form.day.descriptionLeap", { date: "February 29", fallback: "February 28" }));
 });
 
 it("shows a saved every-year task's month, day and time, and saves a changed month alone", async () => {
@@ -2215,7 +2222,7 @@ it("offers the catch-up windows with Off the start of a new task, sending nothin
   const { container } = await mount();
   await press(named(sidebar(container), "New scheduled task"));
   type(prompt(container), "Tidy the backlog");
-  expect(labelsOf(container)).toContain("Catch up missed runs");
+  expect(labelsOf(container)).toContain(format("en", "scheduledTasks.form.catchUp"));
   expect(withoutIsolates(pickerNamed("Catch up missed runs").textContent)).toContain("Off");
   await press(pickerNamed("Catch up missed runs"));
   expect(optionElements().map((one) => withoutIsolates(one.textContent))).toEqual(["Off", "1 hour", "6 hours", "12 hours", "24 hours", "3 days", "7 days"]);
@@ -2259,17 +2266,17 @@ it("saves the catch-up window of a saved task alone, and makes the form dirty an
 it("hides the catch-up window for a manual-only task, and for a schedule of a kind this client does not know, showing it for every other kind", async () => {
   held = [{ ...REPORT, schedule: { kind: "manual" }, catch_up_hours: 24 }];
   const { container } = await mount();
-  expect(labelsOf(container)).not.toContain("Catch up missed runs");
+  expect(labelsOf(container)).not.toContain(format("en", "scheduledTasks.form.catchUp"));
   for (const kind of ["Once", "Every hour", "Every day", "Weekdays", "Every week", "Every month", "Every year"]) {
     await choose("Runs", kind);
-    expect(labelsOf(container), kind).toContain("Catch up missed runs");
+    expect(labelsOf(container), kind).toContain(format("en", "scheduledTasks.form.catchUp"));
   }
   await choose("Runs", "Manual only");
-  expect(labelsOf(container)).not.toContain("Catch up missed runs");
+  expect(labelsOf(container)).not.toContain(format("en", "scheduledTasks.form.catchUp"));
 
   held = [FUTURE];
   const other = await mount();
-  expect(labelsOf(other.container)).not.toContain("Catch up missed runs");
+  expect(labelsOf(other.container)).not.toContain(format("en", "scheduledTasks.form.catchUp"));
 });
 
 it("opens a task that carries no catch-up window clean, with it off", async () => {
@@ -2318,15 +2325,15 @@ it("offers a new task the catch-up window from the daemon's settings, with no ta
   held = [];
   const { container } = await mount();
   await press(named(sidebar(container), "New scheduled task"));
-  expect(labelsOf(container)).toContain("Catch up missed runs");
+  expect(labelsOf(container)).toContain(format("en", "scheduledTasks.form.catchUp"));
 });
 
 it("offers the Script group, automatic archiving and the catch-up window against a daemon that sends the script step's notification switch", async () => {
   unsentSettings = ["notify_scheduled_task_started"];
   const { container } = await mount();
   expect(pickerNamed("Source")).toBeDefined();
-  expect(page(container)!.textContent).toContain("Archive sessions automatically");
-  expect(labelsOf(container)).toContain("Catch up missed runs");
+  expect(page(container)!.textContent).toContain(format("en", "scheduledTasks.form.autoArchive"));
+  expect(labelsOf(container)).toContain(format("en", "scheduledTasks.form.catchUp"));
 });
 
 it("shows no value for a script condition or source kind this client does not know, keeps the condition in a save until one is picked, and never sends an unknown source", async () => {

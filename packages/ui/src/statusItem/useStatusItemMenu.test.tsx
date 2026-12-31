@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format, messageText } from "../i18n/catalog";
 import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -9,6 +10,7 @@ import type { PlatformAdapter, StatusItemCapability } from "../platform";
 import type { HostFacts } from "../platform/host";
 import { DEFAULT_SESSION_ORDER } from "../sessions/order";
 import { sessionOrderPreference, type State } from "../store";
+import { joinPhrases } from "../i18n/joinPhrases";
 import { isolate } from "../i18n/isolate";
 import { BROWSER_HOST, MAC_HOST, WINDOWS_HOST } from "../test/hosts";
 import { TestHost } from "../test/TestHost";
@@ -91,12 +93,12 @@ it("updates the native icon on session selection, quota changes and cleared sele
   const last = () => setMenu.mock.lastCall![0];
   await settle();
   expect(last().quota_remaining).toBeUndefined();
-  expect(last().keep_awake_label).toBe("Octoboard is keeping the computer awake");
+  expect(last().keep_awake_label).toBe(format("en", "statusItem.keepAwake"));
   select(codex.id);
   await settle();
   expect(last().quota_remaining).toBe(0);
-  expect(last().quota_label).toContain("5h 0% remaining");
-  expect(last().keep_awake_label).toBe(`${last().quota_label}, Octoboard is keeping the computer awake`);
+  expect(last().quota_label).toContain(format("en", "quota.remaining", { window: messageText("en", "quota.window.fiveHour"), percent: 0 }));
+  expect(last().keep_awake_label).toBe(joinPhrases("en", [last().quota_label!, format("en", "statusItem.keepAwake")]));
   expect(last().quota_weekly_remaining).toBeUndefined();
   act(() => store.setState({
     accountQuotas: [{ ...reading("codex", null, 20), windows: [
@@ -107,7 +109,7 @@ it("updates the native icon on session selection, quota changes and cleared sele
   await settle();
   expect(last().quota_remaining).toBe(80);
   expect(last().quota_weekly_remaining).toBe(30);
-  expect(last().quota_label).toContain("5h 80% remaining, Weekly 30% remaining");
+  expect(last().quota_label).toContain(format("en", "quota.usageSummary", { main: format("en", "quota.remaining", { window: messageText("en", "quota.window.fiveHour"), percent: 80 }), thin: format("en", "quota.remaining", { window: messageText("en", "quota.window.weekly"), percent: 30 }) }));
   act(() => store.setState({ accountQuotas: [reading("codex", null, 100), reading("claude", "work", 35)] }));
   await settle();
   select(claude.id);
@@ -115,7 +117,7 @@ it("updates the native icon on session selection, quota changes and cleared sele
   expect(last().quota_remaining).toBe(65);
   expect(last().quota_weekly_remaining).toBeUndefined();
   expect(last().quota_label).toContain("Work");
-  expect(last().quota_label).toContain("Weekly 65% remaining");
+  expect(last().quota_label).toContain(format("en", "quota.remaining", { window: messageText("en", "quota.window.weekly"), percent: 65 }));
   act(() => store.setState({ accountQuotas: [reading("claude", "work", 50)] }));
   await settle();
   expect(last().quota_remaining).toBe(50);
@@ -158,7 +160,7 @@ it("shows each submenu's current-workspace default account and follows workspace
   await settle();
   expect(rows().map((row) => row.quota_remaining)).toEqual([65, 0]);
   expect(rows().map((row) => row.quota_weekly_remaining)).toEqual([30, 0]);
-  expect(rows()[0]!.quota_label).toContain("Weekly 30% remaining");
+  expect(rows()[0]!.quota_label).toContain(format("en", "quota.remaining", { window: messageText("en", "quota.window.weekly"), percent: 30 }));
   expect(rows()[0]!.quota_label).toContain("Team");
   select(undefined, personal.id);
   await settle();
@@ -202,7 +204,7 @@ it("pushes the menu again when a held window's reset time passes, drawing it ful
   expect(setMenu).toHaveBeenCalledTimes(1);
   await act(async () => void vi.advanceTimersByTime(1));
   expect(setMenu).toHaveBeenCalledTimes(2);
-  expect(JSON.stringify(setMenu.mock.lastCall![0])).toContain("100% remaining");
+  expect(setMenu.mock.lastCall![0].submenus[0].items).toContainEqual(expect.objectContaining({ kind: "window", fraction: 1 }));
 });
 
 it("pushes the menu again at each whole minute of a reading's age, so the age in its header stays current", async () => {
@@ -224,10 +226,10 @@ it("pushes the menu again at each whole minute of a reading's age, so the age in
   const minute = 60_000;
   await act(async () => void vi.advanceTimersByTime(reading.fetched_at + minute - start));
   expect(setMenu).toHaveBeenCalledTimes(2);
-  expect(JSON.stringify(setMenu.mock.lastCall![0])).toContain("updated 1 minute ago");
+  expect(setMenu.mock.lastCall![0].submenus[0].items[0]).toMatchObject({ kind: "header", detail: format("en", "quota.updated", { age: "1 minute ago" }) });
   await act(async () => void vi.advanceTimersByTime(minute));
   expect(setMenu).toHaveBeenCalledTimes(3);
-  expect(JSON.stringify(setMenu.mock.lastCall![0])).toContain("updated 2 minutes ago");
+  expect(setMenu.mock.lastCall![0].submenus[0].items[0]).toMatchObject({ kind: "header", detail: format("en", "quota.updated", { age: "2 minutes ago" }) });
 });
 
 it("draws the pictures in the colour scheme the page sees, not the page's theme, where the shell reports no menu appearance, and pushes the menu again when it changes", async () => {
@@ -284,7 +286,7 @@ it("keeps the tray update entry in sync even after the update notice is dismisse
       <UpdatesProvider firstCheckDelayMs={null}><UpdatedHost /></UpdatesProvider>
     </TestHost>,
   ));
-  expect(setMenu.mock.lastCall![0].updates).toBe(`Check for updates (${isolate("1.0.0")})`);
+  expect(setMenu.mock.lastCall![0].updates).toBe(format("en", "statusItem.updatesCheckVersion", { version: isolate("1.0.0") }));
   await act(async () => updates!.check("manual"));
   expect(setMenu.mock.lastCall![0].updates).toContain("99.0.0");
   const sent = setMenu.mock.calls.length;
@@ -293,17 +295,17 @@ it("keeps the tray update entry in sync even after the update notice is dismisse
   expect(setMenu.mock.lastCall![0].updates).toContain("99.0.0");
   available = false;
   await act(async () => updates!.check("manual"));
-  expect(setMenu.mock.lastCall![0].updates).toBe(`Check for updates (${isolate("1.0.0")})`);
+  expect(setMenu.mock.lastCall![0].updates).toBe(format("en", "statusItem.updatesCheckVersion", { version: isolate("1.0.0") }));
   expect(check).toHaveBeenCalledTimes(2);
   available = true;
   await act(async () => updates!.check("manual"));
   await act(async () => updates!.install());
-  expect(setMenu.mock.lastCall![0].updates).toBe("Updates");
+  expect(setMenu.mock.lastCall![0].updates).toBe(messageText("en", "settings.updates.version.label"));
 });
 
 it.each([
-  ["macOS", MAC_HOST, `Check for Updates (${isolate("1.0.0")})`, `Version ${isolate("99.0.0")} Available`],
-  ["Windows", WINDOWS_HOST, `Check for updates (${isolate("1.0.0")})`, `Version ${isolate("99.0.0")} available`],
+  ["macOS", MAC_HOST, format("en", "statusItem.macos.updatesCheckVersion", { version: isolate("1.0.0") }), format("en", "statusItem.macos.updateAvailable", { version: isolate("99.0.0") })],
+  ["Windows", WINDOWS_HOST, format("en", "statusItem.updatesCheckVersion", { version: isolate("1.0.0") }), format("en", "statusItem.updateAvailable", { version: isolate("99.0.0") })],
 ])("words the tray's update entry in the case of the %s menu", async (_system, host, check, available) => {
   const setMenu = vi.fn<StatusItemCapability["setMenu"]>(() => Promise.resolve());
   const statusItem: StatusItemCapability = { setMenu, setVisible: async () => {}, onSessionChosen: () => () => {}, onOpened: () => () => {} };
@@ -362,8 +364,8 @@ it("names this computer in the words of the system the window runs on", async ()
     await act(async () => {});
     return setMenu.mock.lastCall![0].app;
   };
-  expect(await pushed(MAC_HOST)).toEqual({ this_computer: "This Mac", open_in_browser: "Open in Browser" });
-  expect(await pushed(WINDOWS_HOST)).toMatchObject({ this_computer: "This PC" });
+  expect(await pushed(MAC_HOST)).toEqual({ this_computer: messageText("en", "statusItem.thisMac"), open_in_browser: messageText("en", "statusItem.macos.openInBrowser") });
+  expect(await pushed(WINDOWS_HOST)).toMatchObject({ this_computer: messageText("en", "statusItem.thisPc") });
 });
 
 it("pushes its daemon's menu from the window of another daemon too, whose icon has no switch of its own", async () => {
@@ -371,7 +373,7 @@ it("pushes its daemon's menu from the window of another daemon too, whose icon h
   mount({ setMenu, onSessionChosen: () => () => {}, onOpened: () => () => {} }, vi.fn());
   await act(async () => {});
   expect(setMenu).toHaveBeenCalled();
-  expect(setMenu.mock.lastCall![0]).toMatchObject({ disconnect: "Disconnect", restart: "Restart App", quit: "Quit Completely" });
+  expect(setMenu.mock.lastCall![0]).toMatchObject({ disconnect: messageText("en", "statusItem.macos.disconnect"), restart: messageText("en", "menu.restart"), quit: messageText("en", "statusItem.macos.quit") });
 });
 
 it("leaves the icon's bars and the submenus empty for a session of an agent whose provider declares no plan quota", async () => {

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../../i18n/catalog";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -56,7 +57,7 @@ it("lists the streamed lines with their matches marked by the daemon's ranges, a
   expect(query()).not.toBeNull();
   await search("foo");
   // Before the first result the list's place alone says the search is running: no count, no second spinner.
-  expect(document.body.textContent).toContain("Searching file contents…");
+  expect(document.body.textContent).toContain(messageText("en", "contentSearch.searching"));
   expect(status().textContent).toBe("");
   expect(status().querySelector("[data-content-search-spinner]")).toBeNull();
   const a = contentMatch("src/a.ts", 12, "  return foo(foo);", "foo");
@@ -64,7 +65,7 @@ it("lists the streamed lines with their matches marked by the daemon's ranges, a
   await act(async () => fake.matches([a, contentMatch("lib/b.ts", 3, "foo", "foo")]));
   expect(rows()).toHaveLength(2);
   expect(status().textContent).toBe("3 matches in 2 files");
-  expect(document.body.textContent).not.toContain("Searching file contents…");
+  expect(document.body.textContent).not.toContain(messageText("en", "contentSearch.searching"));
   // The count says the search goes on with a spinner of its own, until the search ends.
   expect(status().querySelector("[data-content-search-spinner]")).not.toBeNull();
   // The marks are the daemon's ranges, with the line's indentation left out.
@@ -101,10 +102,10 @@ it("says a search that ended incomplete with nothing found is incomplete, with i
   await search("nothing");
   await act(async () => fake.end({ matches: 0, files: 0, complete: false, stopped_by: "time" }));
   expect(document.body.textContent).toContain("No matches");
-  expect(document.body.textContent).toContain("Not every file was searched.");
+  expect(document.body.textContent).toContain(messageText("en", "contentSearch.noMatch.incomplete.description"));
   expect(status().querySelector('[aria-label="The search is incomplete"]')).not.toBeNull();
   await act(async () => { vi.runOnlyPendingTimers(); });
-  expect(announced()).toContain("No matches. Not every file was searched.");
+  expect(announced()).toContain(messageText("en", "contentSearch.noMatch.incomplete.sentence"));
 });
 
 it("announces the count once a search ends, saying when it is incomplete", async () => {
@@ -139,7 +140,7 @@ it("shows the daemon's refusal of the query under the query field, as an alert, 
   expect(message.textContent).toBe("The regular expression is not valid: the parenthesis at character 1 is never closed.");
   refusal = daemonError("unknown_project", { project: "p" });
   await search("((");
-  expect(document.body.textContent).toContain("Could not search file contents");
+  expect(document.body.textContent).toContain(messageText("en", "contentSearch.error"));
   const retry = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Try again");
   expect(retry).toBeDefined();
   await act(async () => retry!.click());
@@ -208,8 +209,8 @@ it("starts with the ignored files left out, and each toggle searches at once wit
   fakeTimers();
   const fake = contentSearchDaemon();
   mount(fake.daemon);
-  expect(toggle("Include ignored files").getAttribute("aria-pressed")).toBe("false");
-  expect(["Match case", "Whole word", "Use regular expression"].map((label) => toggle(label).getAttribute("aria-pressed"))).toEqual(["false", "false", "false"]);
+  expect(toggle(messageText("en", "browser.filter.includeIgnored")).getAttribute("aria-pressed")).toBe("false");
+  expect(["Match case", "Whole word", messageText("en", "viewer.find.regex")].map((label) => toggle(label).getAttribute("aria-pressed"))).toEqual(["false", "false", "false"]);
   await search("foo");
   expect(fake.latest()).not.toHaveProperty("include_ignored");
   for (const [label, field] of [["Match case", "match_case"], ["Whole word", "whole_word"], ["Use regular expression", "regex"], ["Include ignored files", "include_ignored"]] as const) {
@@ -317,7 +318,7 @@ it("names the file mask and shows its syntax, with the include-ignored toggle as
   type(mask, "*.ts");
   expect(mask.getAttribute("dir")).toBe("ltr");
   const description = document.getElementById(mask.getAttribute("aria-describedby")!.split(" ")[0]!);
-  expect(description?.textContent).toBe("File name patterns separated by commas. A pattern starting with ! leaves out the files it matches. Left empty, every file is searched.");
+  expect(description?.textContent).toBe(messageText("en", "contentSearch.fileMask.help"));
   const toggle = document.querySelector<HTMLElement>('[role="dialog"] button[aria-label="Include ignored files"]')!;
   expect(toggle.classList).toContain("icon-toggle");
   expect(toggle.classList).not.toContain("toggle-button--ghost");

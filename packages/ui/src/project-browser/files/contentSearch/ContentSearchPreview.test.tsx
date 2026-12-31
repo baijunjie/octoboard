@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../../i18n/catalog";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -158,7 +159,7 @@ it("says why a file could not be read in the preview, and the list stays usable"
   fakeTimers();
   const { fake } = await mount({ read: () => Promise.reject(daemonError("file_not_found", { path: "gone.ts" })) });
   await act(async () => fake.matches([contentMatch("gone.ts", 1, "foo", "foo")]));
-  expect(preview()?.textContent).toContain("Could not open this file");
+  expect(preview()?.textContent).toContain(messageText("en", "viewer.error"));
   expect(preview()?.querySelector("[data-code-surface]")).toBeNull();
   expect(rows()).toHaveLength(1);
 });

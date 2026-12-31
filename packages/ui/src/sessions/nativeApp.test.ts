@@ -28,8 +28,8 @@ describe("openInAppBlock", () => {
   });
 
   it("keeps a starting session, and one an account switch holds, from being opened, with no short reason", () => {
-    expect(openInAppBlock(t, session("starting"))).toEqual({ detail: "The session is still starting, so it cannot be opened yet." });
-    expect(openInAppBlock(t, session("interrupted"), { switching: true })).toEqual({ detail: "Unavailable while this session is switching its account" });
+    expect(openInAppBlock(t, session("starting"))).toEqual({ detail: format("en", "sidebar.session.openInApp.starting") });
+    expect(openInAppBlock(t, session("interrupted"), { switching: true })).toEqual({ detail: format("en", "accountChoice.switching.detail") });
   });
 
   it("names a locked session before one at work", () => {
@@ -57,7 +57,7 @@ describe("openInAppBlock", () => {
   });
 
   it("keeps a locked session that is not archived from being opened, as archiving refuses it", () => {
-    expect(openInAppBlock(t, session("interrupted", { locked: true }))).toEqual({ detail: "The session is locked, so it cannot be archived and opened in the agent's app.", state: "Session locked" });
+    expect(openInAppBlock(t, session("interrupted", { locked: true }))).toEqual({ detail: format("en", "sidebar.session.openInApp.locked"), state: "Session locked" });
     expect(openInAppBlock(t, session("archived", { locked: true }))).toBeUndefined();
   });
 
@@ -80,9 +80,9 @@ describe("openInAppBlock", () => {
     const gone = { has_conversation: false };
     expect(openInAppBlock(t, session("working", { locked: true, ...gone }), { switching: true })?.state).toBe("Session locked");
     expect(openInAppBlock(t, session("working", gone), { switching: true })?.state).toBe("Session busy");
-    expect(openInAppBlock(t, session("starting", gone), { switching: true })?.detail).toBe("Unavailable while this session is switching its account");
-    expect(openInAppBlock(t, session("starting", gone))?.detail).toBe("The session is still starting, so it cannot be opened yet.");
-    expect(openInAppBlock(t, session("interrupted", gone))?.state).toBe("No conversation yet");
+    expect(openInAppBlock(t, session("starting", gone), { switching: true })?.detail).toBe(format("en", "accountChoice.switching.detail"));
+    expect(openInAppBlock(t, session("starting", gone))?.detail).toBe(format("en", "sidebar.session.openInApp.starting"));
+    expect(openInAppBlock(t, session("interrupted", gone))?.state).toBe(format("en", "sidebar.session.openInApp.noConversation.reason"));
   });
 
   it("lets an archived session be opened whatever else its record says, but for a missing conversation", () => {
@@ -91,6 +91,6 @@ describe("openInAppBlock", () => {
 
   it("names a session at work first, over a missing conversation", () => {
     expect(openInAppBlock(t, session("working", { has_conversation: false }))?.state).toBe("Session busy");
-    expect(openInAppBlock(t, session("interrupted", { has_conversation: false }))?.state).toBe("No conversation yet");
+    expect(openInAppBlock(t, session("interrupted", { has_conversation: false }))?.state).toBe(format("en", "sidebar.session.openInApp.noConversation.reason"));
   });
 });

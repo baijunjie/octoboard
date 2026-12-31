@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -93,7 +94,7 @@ it("lists each connector with what importing it comes to, what is left to fill i
   expect(github).toContain("GitHub's tools");
   // One kept as it is takes nothing of the file's, so nothing is left to fill in for it.
   const linear = rowOf("linear").textContent;
-  expect(linear).toContain("Already in the library, kept as it is");
+  expect(linear).toContain(format("en", "configuration.import.connectors.status.existing"));
   expect(linear).not.toContain("secret");
   const mark = rowOf("octoboard").querySelector("button[data-status-mark]")!;
   expect(mark.getAttribute("aria-label")).toBe("⁨octoboard⁩ cannot be created");
@@ -136,8 +137,8 @@ it("reports what came of each connector, with their totals, and that the new one
   expect(rowOf("github").textContent).toContain("Created");
   expect(rowOf("linear").textContent).toContain("Already existed");
   expect(rowOf("octoboard").textContent).toContain("Failed");
-  expect(text()).toContain("Some new connectors have secrets that are not set.");
-  expect(text()).toContain("Some new connectors need signing in.");
+  expect(text()).toContain(format("en", "configuration.import.result.connectors.secretsNote"));
+  expect(text()).toContain(format("en", "configuration.import.result.connectors.signInNote"));
 });
 
 it("lists the connectors in the progress view as the daemon reports them", async () => {

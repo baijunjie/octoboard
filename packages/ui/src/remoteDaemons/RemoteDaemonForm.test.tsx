@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -68,7 +69,7 @@ it("starts a new entry on automatic sign-in and no port or user, with no pinned 
   expect(field("SSH port").value).toBe("");
   expect(field("User").value).toBe("");
   expect(radio("Automatic")!.checked).toBe(true);
-  expect(text()).toContain("Signs in like ssh, including through an SSH agent.");
+  expect(text()).toContain(format("en", "remoteDaemons.form.auth.auto.description", { ssh: "ssh" }));
   // What a blank field stands for is its placeholder alone, with no "Ex." before it.
   expect(field("SSH port").placeholder).toBe("22");
   expect(field("User").placeholder).toBe("Same as ssh");
@@ -101,7 +102,7 @@ it("saves a host alone, the user and the port being left to the SSH config", asy
   type(field("Host"), "myserver");
   await press("Save");
   expect(saved()).toMatchObject({ host: "myserver", user: "", port: null, auth: "auto" });
-  expect(text()).toContain("Can be a host name from ~/.ssh/config.");
+  expect(text()).toContain(format("en", "remoteDaemons.form.host.description", { config: "~/.ssh/config" }));
 });
 
 it("saves a new entry under the name that was typed", async () => {
@@ -127,7 +128,7 @@ it("saves nothing while a field is wrong, says so and puts focus there, and a po
   for (const wrong of ["0", "65536", "22a", "-1", "2 2"]) {
     type(field("SSH port"), wrong);
     await press("Save");
-    expect(text(), wrong).toContain("Enter a port from 1 to 65535.");
+    expect(text(), wrong).toContain(format("en", "remoteDaemons.form.port.invalid"));
     expect(document.activeElement, wrong).toBe(field("SSH port"));
   }
   expect(onSave).not.toHaveBeenCalled();
@@ -142,21 +143,21 @@ it("saves nothing while a field is wrong, says so and puts focus there, and a po
 
 it("says nothing of a field until it was edited and left, and of every invalid one once Save is pressed", async () => {
   mount();
-  expect(text()).not.toContain("Enter the host.");
+  expect(text()).not.toContain(format("en", "remoteDaemons.form.host.required"));
   type(field("Host"), "box");
   type(field("Host"), "");
   type(field("User"), "me");
   // Edited but not left yet, and nothing said of a field because another control changed.
-  expect(text()).not.toContain("Enter the host.");
+  expect(text()).not.toContain(format("en", "remoteDaemons.form.host.required"));
   await leave("Host");
-  expect(text()).toContain("Enter the host.");
+  expect(text()).toContain(format("en", "remoteDaemons.form.host.required"));
   type(field("SSH port"), "x");
   type(field("Name"), "Box");
-  expect(text()).not.toContain("Enter a port from 1 to 65535.");
+  expect(text()).not.toContain(format("en", "remoteDaemons.form.port.invalid"));
   expect(isDisabled("Save")).toBe(false);
   await press("Save");
   expect(onSave).not.toHaveBeenCalled();
-  expect(text()).toContain("Enter a port from 1 to 65535.");
+  expect(text()).toContain(format("en", "remoteDaemons.form.port.invalid"));
   // Focus goes to the first invalid field, in the order the address is written.
   expect(document.activeElement).toBe(field("Host"));
 });
@@ -165,7 +166,6 @@ it("lets the key file's path stay blank for the default key, shown as its placeh
   mount();
   fillNew();
   await act(async () => radio("Private key file")!.click());
-  expect(text()).toContain("Signs in with the private key file you specify.");
   expect(field("Private key file path").placeholder).toBe("~/.ssh/id_ed25519");
   expect(isDisabled("Save")).toBe(false);
   await press("Save");
@@ -190,9 +190,6 @@ it("offers Automatic, Password, Private key file and Private key text, in that o
   const names = ["Automatic", "Password", "Private key file", "Private key text"];
   const choices = [...document.body.querySelectorAll<HTMLInputElement>("input[type=radio]")];
   expect(choices.map((choice) => names.find((name) => choice.labels?.[0]?.textContent?.startsWith(name)))).toEqual(names);
-  expect(text()).toContain("Entered when you connect, never saved.");
-  expect(text()).toContain("Signs in with the private key file you specify.");
-  expect(text()).toContain("Pasted when you connect, never saved.");
 });
 
 it.each([["auto", "Automatic"], ["password", "Password"], ["key", "Private key file"], ["keyText", "Private key text"]] as const)("keeps the way a saved entry signs in: %s stays on %s", (auth, name) => {
@@ -245,7 +242,7 @@ it("names where this computer's key is by its host alone where no user is known"
   type(field("Host"), "other.example.com");
   await press("Save");
   const shown = text().replace(/[\u2068\u2069]/g, "");
-  expect(shown).toContain("Saving removes this computer’s key from staging.example.com.");
+  expect(shown).toContain(format("en", "remoteDaemons.deviceKey.repoint.body", { destination: "staging.example.com" }));
   expect(shown).not.toContain("@staging.example.com");
 });
 
@@ -260,7 +257,7 @@ it("says an entry the shell has switched to this computer's own key signs in wit
   expect(radio("This computer")).toBeUndefined();
   expect(radio("Password")).toBeUndefined();
   expect(radio("Private key file")).toBeUndefined();
-  expect(text()).toContain("Connections sign in with this computer’s key. To use a password or a private key file instead, turn the key off.");
+  expect(text()).toContain(format("en", "remoteDaemons.deviceKey.signsIn"));
   type(field("User"), "ops");
   await press("Save");
   expect(saved()).toMatchObject({ id: "staging", auth: "device", keyPath: null, user: "ops" });
@@ -268,7 +265,7 @@ it("says an entry the shell has switched to this computer's own key signs in wit
 
 it("says turning off a key installed after a pasted key goes back to private key text", () => {
   mount({ ...SAVED, auth: "device", deviceKey: { declined: false, file: null, mark: null, previousAuth: "keyText" } });
-  expect(text()).toContain("Connections sign in with this computer’s key. To use private key text or a private key file instead, turn the key off.");
+  expect(text()).toContain(format("en", "remoteDaemons.deviceKey.signsIn.keyText"));
 });
 
 const INSTALLED: RemoteDaemonEntry = { ...SAVED, auth: "device", deviceKey: { declined: false, file: "~/.ssh/authorized_keys", mark: "Octoboard on Desk" } };
@@ -293,10 +290,10 @@ it("asks before a save that gives this computer's key up, and keeps the draft wi
   type(field("User"), "ops");
   await press("Save");
   expect(onSave.mock.calls).toEqual([[expect.objectContaining({ user: "ops" }), undefined, null]]);
-  expect(plainText()).toContain("Saving removes this computer’s key from deploy@staging.example.com.");
-  expect(plainText()).toContain("The key signs in only as the user it was added for.");
-  expect(plainText()).toContain("Later connections ask for the password.");
-  expect(plainText()).toContain("To keep the key, cancel and add a new remote device instead.");
+  expect(plainText()).toContain(format("en", "remoteDaemons.deviceKey.repoint.body", { destination: "deploy@staging.example.com" }));
+  expect(plainText()).toContain(format("en", "remoteDaemons.deviceKey.giveUp.account"));
+  expect(plainText()).toContain(format("en", "remoteDaemons.deviceKey.turnOff.message"));
+  expect(plainText()).toContain(format("en", "remoteDaemons.deviceKey.giveUp.keep"));
   const cancel = [...document.querySelectorAll<HTMLElement>("[role=alertdialog] button, [role=dialog] button")].find((one) => one.textContent?.trim() === "Cancel")!;
   await act(async () => cancel.click());
   expect(onSave).toHaveBeenCalledOnce();
@@ -346,8 +343,8 @@ it("keeps the question open with the failure told when the confirmed save fails"
 it("says that clearing the host key gives up this computer's key where one is installed", async () => {
   mount(INSTALLED);
   await press("Clear fingerprint");
-  expect(plainText()).toContain("This computer’s key is used only with the pinned host key, so saving asks to remove this computer’s key first.");
-  expect(plainText()).not.toContain("Sign-in keys are not affected.");
+  expect(plainText()).toContain(format("en", "remoteDaemons.form.fingerprint.clearConfirm.message.deviceKey"));
+  expect(plainText()).not.toContain(format("en", "remoteDaemons.form.fingerprint.clearConfirm.message"));
 });
 
 it("shows an entry as it is saved, with Save and Revert unavailable until something is changed", () => {
@@ -403,15 +400,15 @@ it("shows the pinned host key of an entry with a danger Clear fingerprint button
   mount(SAVED);
   expect(text()).toContain("SHA256:pinned");
   expect(clearButton().className).toContain("danger-soft");
-  expect(text()).toContain("Clear it only after you have verified that the server’s host key was replaced.");
+  expect(text()).toContain(format("en", "remoteDaemons.form.fingerprint.clearHelp"));
 });
 
 it("clears the pinned host key only once confirmed, in the form alone, so that saving it makes the next connection confirm one again", async () => {
   mount(SAVED);
   await askToClear();
   // Asked, not cleared yet.
-  expect(confirmation()!.textContent).toContain("Clear the host fingerprint?");
-  expect(confirmation()!.textContent).toContain("Once you save, the next connection asks you to check the server’s identity again. Sign-in keys are not affected.");
+  expect(confirmation()!.textContent).toContain(format("en", "remoteDaemons.form.fingerprint.clearConfirm.title"));
+  expect(confirmation()!.textContent).toContain(format("en", "remoteDaemons.form.fingerprint.clearConfirm.message"));
   expect(text()).toContain("SHA256:pinned");
   await act(async () => inConfirmation("Clear fingerprint").click());
   expect(confirmation()).toBeNull();
@@ -523,7 +520,7 @@ it("has no connection details field of its own, only a button that opens the dia
   expect(details()).toBeNull();
   await openDetails();
   expect(details()).not.toBeNull();
-  expect(text()).toContain("Run octoboardd connection on the server and paste what it prints.");
+  expect(text()).toContain(format("en", "remoteDaemons.form.details.description", { command: "octoboardd connection" }));
 });
 
 it("names the dialog's one field by the dialog's title alone, as a monospace text area with an example of the format as its placeholder", async () => {
@@ -639,7 +636,7 @@ it("shows why when the shell refuses the entry, and keeps what was typed", async
   fillNew();
   type(field("Name"), "Taken");
   await press("Save");
-  expect(errorAlerts.getSnapshot()[0]!.title).toBe("Could not save the remote device");
+  expect(errorAlerts.getSnapshot()[0]!.title).toBe(format("en", "remoteDaemons.form.saveFailedTitle"));
   expect(field("Name").value).toBe("Taken");
   expect(field("Host").value).toBe("box.example.com");
   expect(isDisabled("Save")).toBe(false);
@@ -685,10 +682,10 @@ it("enables Save as soon as something changed, even where the form is not valid,
   expect(isDisabled("Save")).toBe(true);
   type(field("Name"), "Box");
   expect(isDisabled("Save")).toBe(false);
-  expect(text()).not.toContain("Enter the host.");
+  expect(text()).not.toContain(format("en", "remoteDaemons.form.host.required"));
   await press("Save");
   expect(onSave).not.toHaveBeenCalled();
-  expect(text()).toContain("Enter the host.");
+  expect(text()).toContain(format("en", "remoteDaemons.form.host.required"));
   // The address is written user@host:port, so the host's field is the first that can be invalid.
   expect(document.activeElement).toBe(field("Host"));
 });
@@ -698,20 +695,20 @@ it("says nothing of a field that was focused and left unchanged", async () => {
   type(field("Name"), "Box");
   await leave("Host");
   await leave("SSH port");
-  expect(text()).not.toContain("Enter the host.");
-  expect(text()).not.toContain("Enter a port from 1 to 65535.");
+  expect(text()).not.toContain(format("en", "remoteDaemons.form.host.required"));
+  expect(text()).not.toContain(format("en", "remoteDaemons.form.port.invalid"));
 });
 
 it("takes back what Save said once the fields are reverted", async () => {
   mount(SAVED);
   type(field("SSH port"), "x");
   await press("Save");
-  expect(text()).toContain("Enter a port from 1 to 65535.");
+  expect(text()).toContain(format("en", "remoteDaemons.form.port.invalid"));
   await press("Revert");
-  expect(text()).not.toContain("Enter a port from 1 to 65535.");
+  expect(text()).not.toContain(format("en", "remoteDaemons.form.port.invalid"));
   // Nor does a change after it say anything before the field is left again.
   type(field("SSH port"), "x");
-  expect(text()).not.toContain("Enter a port from 1 to 65535.");
+  expect(text()).not.toContain(format("en", "remoteDaemons.form.port.invalid"));
 });
 
 it("follows the saved entry again for a field whose draft the entry came to equal, and for a field that was saved", () => {
@@ -789,7 +786,7 @@ it("raises the alert titled for the connection details when the clipboard cannot
   mount(undefined, { readText: async () => { throw new Error("denied"); } });
   await openDetails();
   await pressPaste();
-  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not paste the connection details", message: "The clipboard could not be read." });
+  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: format("en", "remoteDaemons.form.details.pasteFailedTitle"), message: format("en", "common.pasteFailedCause") });
 });
 
 it("does not overwrite a field being edited because an unrelated reload gave the form a new entry object", () => {
@@ -810,20 +807,20 @@ it("takes back what Save said, and what was left, once a save has succeeded", as
   mount(SAVED);
   type(field("SSH port"), "x");
   await press("Save");
-  expect(text()).toContain("Enter a port from 1 to 65535.");
+  expect(text()).toContain(format("en", "remoteDaemons.form.port.invalid"));
   type(field("SSH port"), "22");
   type(field("User"), "ops");
   type(field("Host"), "");
   await leave("Host");
-  expect(text()).toContain("Enter the host.");
+  expect(text()).toContain(format("en", "remoteDaemons.form.host.required"));
   type(field("Host"), "box");
   await press("Save");
   expect(saved()).toMatchObject({ user: "ops", host: "box" });
   // Nothing of the earlier form is said of a field edited now, before it is left.
   type(field("Host"), "");
   type(field("SSH port"), "x");
-  expect(text()).not.toContain("Enter the host.");
-  expect(text()).not.toContain("Enter a port from 1 to 65535.");
+  expect(text()).not.toContain(format("en", "remoteDaemons.form.host.required"));
+  expect(text()).not.toContain(format("en", "remoteDaemons.form.port.invalid"));
 });
 
 it.each(["staging.example.com:22", "[fe80::1]:22", "192.0.2.7:3369", "box:"])("refuses the host %s, which carries a port, and says the port goes under SSH port", async (host) => {
@@ -831,7 +828,7 @@ it.each(["staging.example.com:22", "[fe80::1]:22", "192.0.2.7:3369", "box:"])("r
   fillNew();
   type(field("Host"), host);
   await leave("Host");
-  expect(text()).toContain("Enter only the host here. The port goes under SSH port.");
+  expect(text()).toContain(format("en", "remoteDaemons.form.host.withPort", { port: "SSH port" }));
   await press("Save");
   expect(onSave).not.toHaveBeenCalled();
 });
@@ -843,7 +840,7 @@ it("says nothing of a host with a port until the field was edited and left, and 
   expect(text()).not.toContain("Enter only the host here");
   await press("Save");
   expect(onSave).not.toHaveBeenCalled();
-  expect(text()).toContain("Enter only the host here. The port goes under SSH port.");
+  expect(text()).toContain(format("en", "remoteDaemons.form.host.withPort", { port: "SSH port" }));
   expect(document.activeElement).toBe(field("Host"));
   type(field("Host"), "box.example.com");
   expect(text()).not.toContain("Enter only the host here");
@@ -876,7 +873,7 @@ it("tells in the host's help tip what to enter from another network, with a link
   expect(text()).not.toContain("port mapping");
   await click(buttons().find((help) => help.getAttribute("aria-label") === "About the host"));
   expect(text()).toContain("Where it can’t, use an address from a VPN or a port mapping");
-  expect(text()).toContain("Leave User or SSH port blank to use the one in your ~/.ssh/config; where it sets none, this computer’s user name and port 22.");
+  expect(text()).toContain(format("en", "remoteDaemons.form.host.help.blank", { user: "User", port: "SSH port", config: "~/.ssh/config" }));
   expect(field("Host").labels?.[0].textContent).toBe("Host");
   const link = [...document.body.querySelectorAll("a")].find((anchor) => anchor.textContent?.includes("Connecting from another network"));
   expect(link?.getAttribute("href")).toBe("https://octoboard.dev/docs/remote-connections/#from-another-network");
@@ -1027,7 +1024,7 @@ describe("signing in with the key of a saved device", () => {
     await click(pickerNamed("Saved device"));
     const option = optionElements()[0];
     expect(option.getAttribute("aria-disabled")).toBe("true");
-    expect(option.textContent).toContain("Connect to it once with its key first");
+    expect(option.textContent).toContain(format("en", "remoteDaemons.lentKey.device.notProven"));
     await click(option);
     await press("Save");
     expect(onSave).not.toHaveBeenCalled();

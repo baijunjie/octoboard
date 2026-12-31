@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format, messageText } from "../i18n/catalog";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -143,7 +144,7 @@ it.each(["error", "conflict", "change"] as const)("does not repeat the header pa
       : { state, change: { old: { state: "present", path, kind: "file" }, new: { state: "absent" }, unavailable: error } };
   show({ key: state, path, content });
   const dialog = document.querySelector("[role=dialog]")!;
-  expect(dialog.textContent).toContain("This file does not exist any more.");
+  expect(dialog.textContent).toContain(messageText("en", "viewer.error.fileNotFound"));
   if (state === "conflict") {
     // The failure alone: the conflict's notice speaks of markers shown below, and there are none.
     expect(markNames(dialog)).toEqual([]);
@@ -174,7 +175,7 @@ it("replaces one subject's content with the next in the same dialog", () => {
   show(binary);
   expect(dialog()).toBe(first);
   expect(dialog()?.textContent).not.toContain("is gone");
-  expect(dialog()?.textContent).toContain("This file cannot be displayed");
+  expect(dialog()?.textContent).toContain(messageText("en", "viewer.binary"));
 });
 
 it("shows only the side inside the project, naming where the other one is", () => {
@@ -190,8 +191,8 @@ it("shows only the side inside the project, naming where the other one is", () =
     },
   });
   expect(markNames(dialog()!)).toEqual([`The previous version is outside this project, at ${isolate("lib/moved.ts")}. Only the version in this project is shown.`]);
-  expect(dialog()?.textContent).toContain("This file cannot be displayed");
-  expect(dialog()?.textContent).not.toContain("No file on this side.");
+  expect(dialog()?.textContent).toContain(messageText("en", "viewer.binary"));
+  expect(dialog()?.textContent).not.toContain(messageText("en", "viewer.change.absent"));
   tap(dialog()!.querySelector("[data-status-mark]")!, "Enter");
   const popover = document.querySelector("[data-status-mark-popover] [role=dialog]");
   expect(popover?.getAttribute("aria-label")).toBe("Warning");
@@ -240,7 +241,7 @@ it("shows an SVG through an image, and as text when it cannot be decoded, never 
   act(() => image[0].dispatchEvent(new Event("error")));
   // Its text is shown by the lazily loaded renderer.
   await settleLazyImport();
-  expect(markNames(dialog()!)).toEqual(["This image cannot be displayed, so its text is shown instead."]);
+  expect(markNames(dialog()!)).toEqual([messageText("en", "viewer.image.asText")]);
   expect(document.querySelector("img")).toBeNull();
   expect(document.querySelector("[data-renderer]")?.textContent).toBe(svg);
   expect(repositoryMarkup()).toBe(0);
@@ -333,17 +334,17 @@ it("shows an empty-state failure that announces itself when a raster image canno
   expect(document.querySelector(partSelector.alert)).toBeNull();
   // The line under the heading says what is wrong and the remedy follows it, with no raw text and so no Details button.
   const [summary, remedy] = panel!.querySelectorAll("p");
-  expect(summary?.textContent).toBe("The image file may be damaged, too large or in a format the viewer does not support.");
-  expect(remedy?.textContent).toBe("Repair or replace the file, or choose another image, then open it again.");
+  expect(summary?.textContent).toBe(messageText("en", "viewer.image.failed.summary"));
+  expect(remedy?.textContent).toBe(messageText("en", "viewer.image.failed.remedy"));
   expect(detailsButton(panel!)).toBeUndefined();
-  expect(panel?.querySelector("[role=alert]")?.textContent).toContain("This image cannot be displayed");
+  expect(panel?.querySelector("[role=alert]")?.textContent).toContain(messageText("en", "viewer.image.failed"));
 });
 
 it("shows a read failure the viewer opened with in the empty-state shape, without an error alert dialog or an announcement", () => {
   show(failed);
   expect(errorAlerts.getSnapshot()).toEqual([]);
   expect(dialog()?.querySelector(partSelector.alert)).toBeNull();
-  expect(dialog()?.querySelector(`${partSelector.emptyState} h2`)?.textContent).toBe("Could not open this file");
+  expect(dialog()?.querySelector(`${partSelector.emptyState} h2`)?.textContent).toBe(messageText("en", "viewer.error"));
   expect(dialog()?.textContent).toContain("src/a.ts is gone.");
   expect(document.querySelectorAll("[role=alert]")).toHaveLength(0);
 });
@@ -359,7 +360,7 @@ it("announces a read failure that arrives as the viewer opens after the dialog's
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   const announcement = document.querySelectorAll("[role=alert]");
   expect(announcement).toHaveLength(1);
-  expect(announcement[0].querySelector("h2")?.textContent).toBe("Could not open this file");
+  expect(announcement[0].querySelector("h2")?.textContent).toBe(messageText("en", "viewer.error"));
   expect(announcement[0].textContent).toContain("src/a.ts is gone.");
   expect(announcement[0].querySelector("button")).toBeNull();
   expect(errorAlerts.getSnapshot()).toEqual([]);
@@ -447,7 +448,7 @@ it("shows the content of a change with no lines to draw", async () => {
   const loadBodies = async () => ({ old: "kept\n", new: "kept\n" });
   const patch = "diff --git a/f b/g\nsimilarity index 100%\nrename from f\nrename to g\n";
   show({ key: "r", path: "g", content: { state: "change", change: { old: side("f"), new: side("g"), patch, loadBodies } } });
-  await vi.waitFor(() => expect(markNames(dialog()!)).toEqual(["Renamed without changes to its content."]));
+  await vi.waitFor(() => expect(markNames(dialog()!)).toEqual([messageText("en", "viewer.change.renamedUnchanged.sentence")]));
   expect(dialog()?.textContent).toContain("kept");
 });
 
@@ -457,7 +458,7 @@ it("shows no content for a change whose bodies differ from what its patch says",
   const side = (path: string): ViewerChangeSide => ({ state: "present", path, kind: "file" });
   const loadBodies = async () => ({ old: "cleaned\n", new: "raw\n" });
   show({ key: "c", path: "f", content: { state: "change", change: { old: side("f"), new: side("f"), patch: "", loadBodies } } });
-  await vi.waitFor(() => expect(dialog()?.textContent).toContain("No differences"));
+  await vi.waitFor(() => expect(dialog()?.textContent).toContain(format("en", "viewer.change.identical")));
   expect(dialog()?.textContent).not.toContain("raw");
 });
 
@@ -466,7 +467,7 @@ it("falls back to saying nothing changed when that content cannot be read", asyn
   const loadBodies = () => Promise.reject(new ChangeBodiesError("failed", "git failed"));
   show({ key: "e", path: "f", content: { state: "change", change: { old: side("f"), new: side("f"), patch: "", loadBodies } } });
   await vi.waitFor(() => expect(markNames(dialog()!)).toEqual([`Could not show this file's content. ${isolate("git failed")}`]));
-  expect(dialog()?.textContent).toContain("No differences");
+  expect(dialog()?.textContent).toContain(format("en", "viewer.change.identical"));
 });
 
 it.each([
@@ -480,11 +481,11 @@ it.each([
   const side = (path: string): ViewerChangeSide => ({ state: "present", path, kind: "file" });
   const loadBodies = () => Promise.reject(failure());
   show({ key: "internal", path: "f", content: { state: "change", change: { old: side("f"), new: side("f"), patch: "", loadBodies } } });
-  await vi.waitFor(() => expect(markNames(dialog()!)).toEqual(["Could not show this file's content."]));
+  await vi.waitFor(() => expect(markNames(dialog()!)).toEqual([messageText("en", "viewer.change.contentNotShown")]));
   tap(dialog()!.querySelector("[data-status-mark]")!, "Enter");
   const popover = document.querySelector("[data-status-mark-popover] [role=dialog]");
   expect(popover?.getAttribute("aria-label")).toBe("Warning");
-  expect(popover?.textContent).toContain("Could not show this file's content.");
+  expect(popover?.textContent).toContain(messageText("en", "viewer.change.contentNotShown"));
   expect(popover?.textContent).not.toContain("Something unexpected");
   expect(popover?.querySelector("pre")?.textContent).toBe("database is locked");
 });
@@ -554,9 +555,9 @@ it.each([
 ])("says a renamed change with unchanged content is just that (%s)", (_, patch) => {
   const file = (path: string): ViewerChangeSide => ({ state: "present", path, kind: "file" });
   show({ key: `renamed-${patch.length}`, path: "g", content: { state: "change", change: { old: file("f"), new: file("g"), patch } } });
-  expect(dialog()?.textContent).toContain("Renamed without changes");
+  expect(dialog()?.textContent).toContain(messageText("en", "viewer.change.renamedUnchanged"));
   expect(dialog()?.textContent).not.toContain("to its content");
-  expect(dialog()?.textContent).not.toContain("No diff to show");
+  expect(dialog()?.textContent).not.toContain(messageText("en", "viewer.change.unreadable"));
   expect(dialog()?.querySelector("[data-renderer]")).toBeNull();
 });
 
@@ -568,8 +569,8 @@ it.each([
 ])("does not call a rename with %s unchanged", (_, patch) => {
   const file = (path: string): ViewerChangeSide => ({ state: "present", path, kind: "file" });
   show({ key: `renamed-other-${patch.length}`, path: "g", content: { state: "change", change: { old: file("f"), new: file("g"), patch } } });
-  expect(dialog()?.textContent).not.toContain("Renamed without changes");
-  expect(dialog()?.textContent).toContain("No diff to show");
+  expect(dialog()?.textContent).not.toContain(messageText("en", "viewer.change.renamedUnchanged"));
+  expect(dialog()?.textContent).toContain(messageText("en", "viewer.change.unreadable"));
 });
 
 // The layout the viewer remembers is for diffs with two sides; one without is drawn unified, with
@@ -587,8 +588,8 @@ it("draws a one-sided diff unified even when split was chosen for another", asyn
   act(() => {
     controlNamed("Show split diff")[0].click();
   });
-  expect(controlNamed("Show split diff")).toHaveLength(0);
-  expect(controlNamed("Show unified diff")).toHaveLength(1);
+  expect(controlNamed(messageText("en", "viewer.layout.split"))).toHaveLength(0);
+  expect(controlNamed(messageText("en", "viewer.layout.unified"))).toHaveLength(1);
   expect(layout()).toBe("split");
   show(change("@@ -0,0 +1 @@\n+a\n", { state: "absent" }));
   expect(layout()).toBe("unified");
@@ -613,7 +614,7 @@ it("offers expansion only to a change that can be expanded, and says why one did
   expect(expandable()).toBe("true");
   const report = (which: string) => act(() => void dialog()!.querySelector<HTMLButtonElement>(`[data-report=${which}]`)!.click());
   report("changed");
-  expect(markNames(dialog()!)).toEqual(["This change has moved on since it was read, so its unmodified lines cannot be shown."]);
+  expect(markNames(dialog()!)).toEqual([messageText("en", "viewer.expand.changed")]);
   report("failed");
   expect(markNames(dialog()!)).toEqual([`Could not read the unmodified lines. ${isolate("No luck.")}`]);
   expect(dialog()?.querySelector("[data-renderer]")?.textContent).toBe(patch);
@@ -637,7 +638,7 @@ it("shows the raw patch when the diff cannot be rendered", async () => {
       content: { state: "change", change: { old: side, new: side, patch: "@@ -1,3 +1,3 @@ unrenderable\n a\n+b\n" } },
     });
     await settleLazyImport();
-    expect(markNames(dialog()!)).toEqual(["Shown as a plain patch because the diff could not be rendered."]);
+    expect(markNames(dialog()!)).toEqual([messageText("en", "viewer.change.patchFailed")]);
     expect(dialog()?.querySelector("pre")?.textContent).toContain("unrenderable");
   } finally {
     error.mockRestore();
@@ -678,9 +679,9 @@ it("announces a conflict's read failure once, as an alert on its pane, with the 
   expect(document.querySelectorAll("[role=alert]")).toHaveLength(0);
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   // The pane has the failure's placeholder and the header no mark; the pane speaks it.
-  expect(dialog()!.querySelector(`${partSelector.emptyState} h2`)?.textContent).toBe("Could not open this file");
+  expect(dialog()!.querySelector(`${partSelector.emptyState} h2`)?.textContent).toBe(messageText("en", "viewer.error"));
   expect(markNames(dialog()!)).toEqual([]);
-  expect(statuses()).not.toContain("Could not open this file");
+  expect(statuses()).not.toContain(messageText("en", "viewer.error"));
   expect(document.querySelectorAll("[role=alert]")).toHaveLength(1);
 });
 
@@ -691,7 +692,7 @@ it("speaks a notice that appears after the first paint once, and empties its reg
   show(image);
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   act(() => void document.querySelector("img")!.dispatchEvent(new Event("error")));
-  expect(markNames(dialog()!)).toEqual(["This image cannot be displayed, so its text is shown instead."]);
+  expect(markNames(dialog()!)).toEqual([messageText("en", "viewer.image.asText")]);
   const sentence = "This image cannot be displayed, so its text is shown instead.";
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   expect(statuses().filter((text) => text === sentence)).toHaveLength(1);
@@ -719,7 +720,7 @@ it("puts each side's image notice beside that side's heading, and a single image
   act(() => void document.querySelectorAll("img")[0].dispatchEvent(new Event("error")));
   await settleLazyImport();
   const sections = dialog()!.querySelectorAll("section");
-  expect(markNames(sections[0])).toEqual(["This image cannot be displayed, so its text is shown instead."]);
+  expect(markNames(sections[0])).toEqual([messageText("en", "viewer.image.asText")]);
   expect(markNames(sections[1])).toEqual([]);
   expect(markNames(dialog()!.querySelector("[data-viewer-description]")!)).toEqual([]);
 });
@@ -743,9 +744,9 @@ it("orders the marks failed, then warned, then notes, whichever came first", asy
   const patch = "@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+b\n";
   show({ key: "marks", path: "f", content: { state: "change", change: { old: side, new: side, patch, loadBodies } } });
   await settleLazyImport();
-  expect(markNames(dialog()!)).toEqual(["The old version has no newline at its end."]);
+  expect(markNames(dialog()!)).toEqual([messageText("en", "viewer.change.noNewlineOld")]);
   act(() => void dialog()!.querySelector<HTMLButtonElement>("[data-report=failed]")!.click());
-  expect(markNames(dialog()!)).toEqual([`Could not read the unmodified lines. ${isolate("No luck.")}`, "The old version has no newline at its end."]);
+  expect(markNames(dialog()!)).toEqual([`Could not read the unmodified lines. ${isolate("No luck.")}`, messageText("en", "viewer.change.noNewlineOld")]);
 });
 
 it("says a lost connection in neutral text, not as a failure", () => {
@@ -753,16 +754,16 @@ it("says a lost connection in neutral text, not as a failure", () => {
   show({ key: "d", path: "src/d.ts", content: { state: "disconnected", what: "file" } });
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   expect(document.querySelector("[role=alert]")).toBeNull();
-  expect(dialog()?.textContent).not.toContain("Could not open this file");
+  expect(dialog()?.textContent).not.toContain(messageText("en", "viewer.error"));
   // The stand-in is hidden from screen readers, so the status region says the whole state, not
   // only the heading the stand-in shows.
   expect(dialog()?.querySelector("div[role=status]:not([aria-hidden])")?.textContent).toBe(
-    "The connection to the daemon was lost. This file is read again when the connection is back.",
+    messageText("en", "viewer.disconnected.file.sentence"),
   );
-  expect(dialog()?.textContent).toContain("Daemon connection lost");
+  expect(dialog()?.textContent).toContain(messageText("en", "viewer.disconnected"));
   // A stand-in left visible would be read a second time beside the region.
-  expect(dialog()?.querySelector('[aria-hidden="true"] h2')?.textContent).toBe("Daemon connection lost");
-  expect(dialog()?.textContent).toContain("This file is read again when the connection is back.");
+  expect(dialog()?.querySelector('[aria-hidden="true"] h2')?.textContent).toBe(messageText("en", "viewer.disconnected"));
+  expect(dialog()?.textContent).toContain(messageText("en", "viewer.disconnected.file.description"));
 });
 
 // A patch with no hunk (an empty file added, a mode change) gives the renderer no line to draw, so
@@ -774,7 +775,7 @@ it("says a change whose patch has no lines has no diff, rather than loading for 
     path: "e",
     content: { state: "change", change: { old: { state: "absent" }, new: { state: "present", path: "e", kind: "file" }, patch } },
   });
-  expect(dialog()?.textContent).toContain("No diff to show");
+  expect(dialog()?.textContent).toContain(messageText("en", "viewer.change.unreadable"));
   expect(dialog()?.querySelector("[data-renderer]")).toBeNull();
   expect(layoutToggles()).toHaveLength(0);
   expect(dialog()?.querySelector("div[role=status]:not([aria-hidden])")?.textContent).toBe("");
@@ -951,7 +952,7 @@ it("copies the project-relative path from the view-control group's button after 
   const copy = button("Copy path");
   const group = dialog()!.querySelector("[data-viewer-last-details]")!.nextElementSibling!;
   const pathItem = dialog()!.querySelector("[data-viewer-file-summary]")!.firstElementChild!;
-  expect([...group.querySelectorAll("button")].slice(0, 2)).toEqual([button("Find in file"), copy]);
+  expect([...group.querySelectorAll("button")].slice(0, 2)).toEqual([button(messageText("en", "viewer.find")), copy]);
   expect(pathItem.querySelector("button")).toBeNull();
   expect(controlNamed("Copy path").length).toBe(1);
   await act(async () => copy.click());
@@ -963,8 +964,8 @@ it("says when the path could not be copied", async () => {
   const notifications = { notice: vi.fn(), error: vi.fn() };
   show(modified(), undefined, { clipboard: { writeText: async () => Promise.reject(new Error("no")) }, notifications });
   await act(async () => button("Copy path").click());
-  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not copy the path", message: "The clipboard could not be written to." });
-  expect(notifications.error).toHaveBeenCalledWith("The clipboard could not be written to.");
+  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: messageText("en", "common.copyFailed"), message: messageText("en", "common.copyFailedCause") });
+  expect(notifications.error).toHaveBeenCalledWith(messageText("en", "common.copyFailedCause"));
   expect(notifications.notice).not.toHaveBeenCalled();
 });
 
@@ -996,8 +997,8 @@ it("opens later diffs in the layout last chosen, and stores it", async () => {
   act(() => {
     controlNamed("Show split diff")[0].click();
   });
-  expect(controlNamed("Show split diff")).toHaveLength(0);
-  expect(controlNamed("Show unified diff")).toHaveLength(1);
+  expect(controlNamed(messageText("en", "viewer.layout.split"))).toHaveLength(0);
+  expect(controlNamed(messageText("en", "viewer.layout.unified"))).toHaveLength(1);
   expect(localStorage.getItem(PREFERENCE_KEYS.diffLayout)).toBe("split");
   show(modified("src/b.ts"));
   expect(layout()).toBe("split");
@@ -1016,8 +1017,8 @@ it("reports a user-triggered external Markdown link failure", async () => {
   }, { timeout: LAZY_IMPORT_TIMEOUT_MS });
   await act(async () => document.querySelector<HTMLAnchorElement>('a[href="https://example.com/docs"]')!.click());
   expect(links.open).toHaveBeenCalledExactlyOnceWith("https://example.com/docs");
-  expect(error).toHaveBeenCalledExactlyOnceWith("The link did not open in a browser. Its address is shown below.");
-  expect(errorAlerts.getSnapshot()).toEqual(expect.arrayContaining([expect.objectContaining({ message: "The link did not open in a browser. Its address is shown below.", error: expect.objectContaining({ cause }), classification: { kind: "actionable", recovery: "openExternal" } })]));
+  expect(error).toHaveBeenCalledExactlyOnceWith(messageText("en", "externalLink.unavailable"));
+  expect(errorAlerts.getSnapshot()).toEqual(expect.arrayContaining([expect.objectContaining({ message: messageText("en", "externalLink.unavailable"), error: expect.objectContaining({ cause }), classification: { kind: "actionable", recovery: "openExternal" } })]));
 });
 
 it("reads the stored layout, and falls back to unified for anything else", async () => {
@@ -1046,7 +1047,7 @@ it("says loading and a lost connection from one status region that stays mounted
 
   show({ key: "d", path: "src/l.ts", content: { state: "disconnected", what: "file" } });
   expect(dialog()!.querySelector("div[role=status]:not([aria-hidden])")).toBe(region);
-  expect(region.textContent).toContain("The connection to the daemon was lost.");
+  expect(region.textContent).toContain(messageText("en", "viewer.expand.disconnected"));
 
   show({ key: "f", path: "src/l.ts", content: { state: "file", body: { kind: "text", text: "a\n", size: 2 } } });
   expect(dialog()!.querySelector("div[role=status]:not([aria-hidden])")).toBe(region);
@@ -1074,7 +1075,7 @@ it("wraps nothing by default, then wraps files and diffs alike once chosen, and 
   act(() => toggle().click());
   expect(wrapped()).toBe("true");
   expect(toggle().getAttribute("aria-pressed")).toBe("true");
-  expect(toggle().getAttribute("aria-label")).toBe("Do not wrap lines");
+  expect(toggle().getAttribute("aria-label")).toBe(messageText("en", "viewer.wrap.off"));
   expect(localStorage.getItem(PREFERENCE_KEYS.wordWrap)).toBe("true");
   show(modified("src/b.ts"));
   await settleLazyImport();
@@ -1094,9 +1095,9 @@ it("keeps Find, then Copy path, then the layout choice, then the wrap choice, wh
   });
   const controls = () => [...dialog()!.querySelector("[data-viewer-description]")!.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
   show(change("one", "@@ -0,0 +1 @@\n+a\n", { state: "absent" }));
-  expect(controls()).toEqual(["Find in file", "Copy path", "Wrap lines"]);
+  expect(controls()).toEqual([messageText("en", "viewer.find"), "Copy path", "Wrap lines"]);
   show(change("two", "@@ -1 +1 @@\n-a\n+b\n", side));
-  expect(controls()).toEqual(["Find in file", "Copy path", "Show split diff", "Wrap lines"]);
+  expect(controls()).toEqual([messageText("en", "viewer.find"), "Copy path", messageText("en", "viewer.layout.split"), "Wrap lines"]);
 });
 
 // An image that cannot be decoded falls back to its text on whichever side it happens to, and the
@@ -1154,7 +1155,7 @@ it("offers File manager and Default application last in the controls, on a subje
   await settleLazyImport();
   const group = dialog()!.querySelector("[data-viewer-last-details]")!.nextElementSibling!;
   const labels = [...group.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
-  expect(labels.slice(-2)).toEqual(["Open in file manager", "Open in default application"]);
+  expect(labels.slice(-2)).toEqual([messageText("en", "viewer.openInFileManager"), messageText("en", "viewer.openInDefaultApplication")]);
   act(() => button("Open in file manager").click());
   act(() => button("Open in default application").click());
   expect(request.mock.calls).toEqual([
@@ -1193,9 +1194,9 @@ it.each([
   expect(inOrder(second)).toEqual([...inOrder(second)].sort((a, b) => a - b));
   // Source brings the find and wrap choices, on the leading side of the choice.
   expect(wrapToggles()).toHaveLength(1);
-  expect(second.indexOf("Find in file")).toBeGreaterThanOrEqual(0);
+  expect(second.indexOf(messageText("en", "viewer.find"))).toBeGreaterThanOrEqual(0);
   expect(second.indexOf("Wrap lines")).toBeLessThan(second.indexOf(toDefault));
-  expect(second.indexOf("Find in file")).toBeLessThan(second.indexOf(toDefault));
+  expect(second.indexOf(messageText("en", "viewer.find"))).toBeLessThan(second.indexOf(toDefault));
   expect(fromEnd(second, toDefault)).toBe(placed);
 
   act(() => button(toDefault).click());
@@ -1226,8 +1227,8 @@ it.each([
   await settleLazyImport();
   // The header's controls are drawn, so the buttons are absent from them and not from a header that never rendered.
   expect(button("Copy path")).not.toBeNull();
-  expect(button("Open in file manager")).toBeNull();
-  expect(button("Open in default application")).toBeNull();
+  expect(button(messageText("en", "viewer.openInFileManager"))).toBeNull();
+  expect(button(messageText("en", "viewer.openInDefaultApplication"))).toBeNull();
   expect(request).not.toHaveBeenCalled();
 });
 
@@ -1355,7 +1356,7 @@ it("shows a copy failure from the content menu as an error with a copy title", a
   await rightClick(region);
   await chooseItem("Copy");
   expect(errorAlerts.getSnapshot()).toHaveLength(1);
-  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not copy the selection", message: "The clipboard could not be written to." });
+  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not copy the selection", message: messageText("en", "common.copyFailedCause") });
   errorAlerts.acknowledge();
 });
 
@@ -1399,7 +1400,7 @@ it("offers an untracked SVG its image or its source, as an SVG read for itself i
   expect(button("Show source")).not.toBeNull();
   // Nothing of an image change: no side headings, no note about a side with no file.
   expect(dialog()!.textContent).not.toContain("Before");
-  expect(dialog()!.textContent).not.toContain("No file on this side.");
+  expect(dialog()!.textContent).not.toContain(messageText("en", "viewer.change.absent"));
 
   act(() => button("Show source").click());
   await settleLazyImport();
@@ -1417,7 +1418,7 @@ it("shows an untracked raster image as an image change with its absent side said
   show({ key: "p", path: "pic.png", status: "untracked", content });
   expect(dialog()!.textContent).toContain("Before");
   expect(dialog()!.textContent).toContain("After");
-  expect(dialog()!.textContent).toContain("No file on this side.");
+  expect(dialog()!.textContent).toContain(messageText("en", "viewer.change.absent"));
   expect(document.querySelectorAll("img")).toHaveLength(1);
 });
 
@@ -1500,7 +1501,7 @@ const BYTES_AS_TEXT = "\u0089PNG\r\n\u001a\n\uFFFD\uFFFD";
 it.each([
   ["a PNG", "renamedUnchanged", { kind: "image", mediaType: "image/png", url: PNG_URL, size: 8 }, () => expect(document.querySelector(`img[src="${PNG_URL}"]`)).not.toBeNull()],
   ["a PNG", "identical", { kind: "image", mediaType: "image/png", url: PNG_URL, size: 8 }, () => expect(document.querySelector(`img[src="${PNG_URL}"]`)).not.toBeNull()],
-  ["a binary file with no image type", "renamedUnchanged", { kind: "binary", size: 4 }, () => expect(dialog()?.textContent).toContain("This file cannot be displayed")],
+  ["a binary file with no image type", "renamedUnchanged", { kind: "binary", size: 4 }, () => expect(dialog()?.textContent).toContain(messageText("en", "viewer.binary"))],
   ["a text file", "identical", { kind: "text", text: "from the whole file\n", size: 20 }, () => expect(document.querySelector("[data-renderer]")?.textContent).toBe("from the whole file\n")],
 ] as const)("shows %s unchanged (%s) as the whole file its loader supplies, not as the text of its sides", async (_, state, whole, shown) => {
   const side = (name: string): ViewerChangeSide => ({ state: "present", path: name, kind: "file" });

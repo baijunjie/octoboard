@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -38,8 +39,8 @@ it("asks for a password in a masked field, saying it is used for this connection
   mount(<RemoteDaemonSecretDialog kind="password" name="Staging" user="dev" onSubmit={onSubmit} onClose={onClose} />);
   expect(text()).toContain("Enter password");
   expect(plain(text())).toContain("Sign in to Staging as dev.");
-  expect(plain(input().placeholder)).toBe("Password on the server");
-  expect(text()).toContain("Used for this connection only, never saved.");
+  expect(plain(input().placeholder)).toBe(format("en", "remoteDaemons.secret.password.placeholder"));
+  expect(text()).toContain(format("en", "remoteDaemons.secret.description"));
   expect(input().type).toBe("password");
   type(input(), "hunter2");
   await press("Connect");
@@ -52,16 +53,16 @@ it("asks for a private key's text in a monospace area that takes no spell check 
   mount(<RemoteDaemonSecretDialog kind="keyText" name="Staging" user="dev" onSubmit={onSubmit} onClose={onClose} />);
   expect(text()).toContain("Paste private key");
   expect(plain(text())).toContain("Sign in to Staging as dev.");
-  expect(text()).toContain("Used for this connection only, never saved.");
+  expect(text()).toContain(format("en", "remoteDaemons.secret.description"));
   expect(document.body.querySelector("input[type=password]")).toBeNull();
   expect(textarea().getAttribute("spellcheck")).toBe("false");
   expect(textarea().getAttribute("autocomplete")).toBe("off");
   expect(textarea().className).toContain("font-mono");
-  expect(text()).toContain("Paste the entire private key, including its original first and last lines.");
+  expect(text()).toContain(format("en", "remoteDaemons.secret.keyText.instructions"));
   expect(textarea().placeholder).toBe("-----BEGIN OPENSSH PRIVATE KEY-----\n*****\n-----END OPENSSH PRIVATE KEY-----");
   expect(textarea().value).toBe("");
   await press("Connect");
-  expect(text()).toContain("Paste the private key.");
+  expect(text()).toContain(format("en", "remoteDaemons.secret.keyText.required"));
   expect(onSubmit).not.toHaveBeenCalled();
   type(textarea(), "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----\n");
   await press("Connect");
@@ -99,11 +100,11 @@ it("keeps a password's own single eye toggle on its one-line field, with no text
 
 it("asks for a key's passphrase in its own words", async () => {
   mount(<RemoteDaemonSecretDialog kind="passphrase" name="Staging" user="dev" onSubmit={onSubmit} onClose={onClose} />);
-  expect(text()).toContain("Enter private key passphrase");
+  expect(text()).toContain(format("en", "remoteDaemons.secret.passphrase.title"));
   // It fits a key file and a pasted key alike.
-  expect(plain(input().placeholder)).toBe("Passphrase of the private key");
+  expect(plain(input().placeholder)).toBe(format("en", "remoteDaemons.secret.passphrase.placeholder"));
   await press("Connect");
-  expect(text()).toContain("Enter the passphrase.");
+  expect(text()).toContain(format("en", "remoteDaemons.secret.passphrase.required"));
   expect(onSubmit).not.toHaveBeenCalled();
   type(input(), "open sesame");
   await press("Connect");
@@ -156,5 +157,5 @@ it("stays open and shows why when the entry could not be saved", async () => {
   type(input(), "/opt/octoboardd");
   await press("Save and connect");
   expect(onClose).not.toHaveBeenCalled();
-  expect(errorAlerts.getSnapshot()[0]!.title).toBe("Could not save the remote device");
+  expect(errorAlerts.getSnapshot()[0]!.title).toBe(format("en", "remoteDaemons.form.saveFailedTitle"));
 });

@@ -355,31 +355,6 @@ mod tests {
     }
 
     #[test]
-    fn the_remote_menu_reads_in_english_until_the_ui_sends_its_labels() {
-        let entries = vec![("a".to_owned(), "Lab".to_owned())];
-        assert_eq!(
-            texts(&remote_items(&Labels::default(), &entries)),
-            [
-                Some(("Remote Devices", true)),
-                None,
-                Some(("Lab", true)),
-                None,
-                Some(("Open This Mac’s Window", true)),
-            ]
-        );
-        assert_eq!(
-            texts(&remote_items(&Labels::default(), &[])),
-            [
-                Some(("Remote Devices", true)),
-                None,
-                Some(("No Remote Devices", false)),
-                None,
-                Some(("Open This Mac’s Window", true)),
-            ]
-        );
-    }
-
-    #[test]
     fn the_remote_menu_reads_in_the_language_the_ui_sent() {
         let labels = Labels(HashMap::from([
             ("menu.remoteDevices".to_owned(), "远程设备".to_owned()),

@@ -19,7 +19,7 @@ const queued = () => errorAlerts.getSnapshot()[0];
 
 it("words the refusal of a launchable file for a button, not for a link, with the path as a chip in the body and its remedy", () => {
   raiseDefaultApplicationFailure(t as never, new CodedError("x", "path_link_refused", { path: "run.sh", cause: "launchable" }), undefined);
-  expect(queued().title).toBe("Could not open in the default application");
+  expect(queued().title).toBe(format("en", "common.openDefaultApplicationFailedTitle"));
   expect(queued().message.replace(/[⁨⁩]/g, "")).toBe("run.sh is something the system would run, so it is not opened in the default application.");
   expect(queued().error).toBeInstanceOf(ActionableError);
   expect(queued().error).toMatchObject({ recovery: "pathLinkLaunchable" });

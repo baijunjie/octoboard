@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { expect, it } from "vitest";
 
 import { t } from "../i18n/language";
@@ -12,5 +13,5 @@ it("gives no reason when nothing blocks the restart", () => {
 });
 
 it("says an agent's update is running while it blocks the restart", () => {
-  expect(restartBlockedReason(t, { ...INSTALLED, restartBlocked: "agentUpdate" })).toBe("An agent is being updated. Restart when the update finishes.");
+  expect(restartBlockedReason(t, { ...INSTALLED, restartBlocked: "agentUpdate" })).toBe(messageText("en", "updates.restartBlocked"));
 });

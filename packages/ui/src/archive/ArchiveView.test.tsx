@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
@@ -423,8 +424,8 @@ it("says why Open in the app does nothing in its tooltip, in place of its name's
   enter(open);
   runOutTimers();
 
-  expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("The session has no conversation yet, so there is nothing to open.");
-  expect(descriptionOf(open)).toBe("The session has no conversation yet, so there is nothing to open.");
+  expect(document.querySelector('[role="tooltip"]')?.textContent).toBe(messageText("en", "sidebar.session.openInApp.noConversation"));
+  expect(descriptionOf(open)).toBe(messageText("en", "sidebar.session.openInApp.noConversation"));
 });
 
 it("keeps Open in the app enabled where the app may not see the conversation, and says so in its tooltip, after its name", () => {

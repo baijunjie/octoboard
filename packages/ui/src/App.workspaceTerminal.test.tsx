@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "./i18n/catalog";
 import { act, useEffect } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -86,9 +87,9 @@ const shownScope = () => document.getElementById("panel-terminal")?.querySelecto
 
 it("offers the Terminal toggle with no session selected, opening the current workspace's terminals", async () => {
   mountApp();
-  expect(toggle("Show report panel")).toBeNull();
-  expect(toggle("Show files panel")).toBeNull();
-  expect(toggle("Show processes panel")).toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.show"))).toBeNull();
+  expect(toggle(messageText("en", "titleBar.files.show"))).toBeNull();
+  expect(toggle(messageText("en", "titleBar.processes.show"))).toBeNull();
   await press(toggle("Show terminal panel"));
   expect(started).toEqual([{ kind: "workspace", workspace: "c-main" }]);
   expect(JSON.parse(shownScope()!)).toEqual({ kind: "workspace", workspace: "c-main" });
@@ -99,7 +100,7 @@ it("offers the Terminal toggle with no session selected, opening the current wor
 it("shows a hub session's Terminal panel with its workspace's terminals", async () => {
   mountApp();
   await press(row("Hub"));
-  expect(toggle("Show terminal panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.terminal.show"))).not.toBeNull();
   await press(toggle("Show terminal panel"));
   expect(JSON.parse(shownScope()!)).toEqual({ kind: "workspace", workspace: "c-main" });
   expect(started).toEqual([{ kind: "workspace", workspace: "c-main" }]);

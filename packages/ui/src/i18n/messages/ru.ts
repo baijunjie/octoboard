@@ -4282,7 +4282,7 @@ export const ru: Translation<"one" | "few" | "many" | "other"> = {
   "scheduledTasks.new": "Новая запланированная задача",
   "scheduledTasks.listFailedTitle": "Не удалось прочитать запланированные задачи",
   "scheduledTasks.empty": "Запланированных задач пока нет",
-  "scheduledTasks.empty.description": "Создайте задачу вручную или попросите об этом агента. В назначенное время задача запустит сеанс и отправит в него ваш промпт.",
+  "scheduledTasks.empty.description": "Создайте задачу вручную или попросите об этом агента.",
   "scheduledTasks.noWorkspaces": "Сначала добавьте рабочую область. Запланированная задача запускает сеанс в ней.",
   "scheduledTasks.noWorkspaces.description": "Запланированная задача запускает свой сеанс в рабочей области.",
   "scheduledTasks.actionsLabel": "Действия для запланированной задачи {name}",

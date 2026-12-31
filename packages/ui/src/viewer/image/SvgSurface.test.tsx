@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act, useLayoutEffect, useRef } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -197,7 +198,7 @@ it("falls back to its source when the image cannot be decoded, with the failure 
   await settleLazyImport();
   expect(view.querySelector("img")).toBeNull();
   expect(code(view)).not.toBeNull();
-  expect(markNames(view)).toEqual(["This image cannot be displayed, so its text is shown instead."]);
+  expect(markNames(view)).toEqual([messageText("en", "viewer.image.asText")]);
   expect(toggle(view)).toBeNull();
   expect(svgView.get()).toBe("image");
 });
@@ -209,7 +210,7 @@ it("falls back to its source at the line it was opened at, with the marks, when 
   act(() => void view.querySelector("img")!.dispatchEvent(new Event("error")));
   await settleLazyImport();
   expect(toggle(view)).toBeNull();
-  expect(markNames(view)).toEqual(["This image cannot be displayed, so its text is shown instead."]);
+  expect(markNames(view)).toEqual([messageText("en", "viewer.image.asText")]);
   expect(askedLine(view)).toBe("2");
   expect(marked()).toEqual(["rect"]);
 });

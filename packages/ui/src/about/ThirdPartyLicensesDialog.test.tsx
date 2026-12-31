@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -63,12 +64,12 @@ it("shows a package's license texts only once it is expanded, and says when it s
   expect(container.textContent).toContain("MIT License text");
   expect(container.textContent).toContain("Apache License text");
   act(() => { gamma.open = true; gamma.dispatchEvent(new Event("toggle")); });
-  expect(container.textContent).toContain("does not ship a license text");
+  expect(container.textContent).toContain(messageText("en", "settings.about.thirdParty.noText"));
 });
 
 it("says so when the build carries no list", () => {
   const container = mount({ texts: [], packages: [] });
-  expect(container.querySelector("h2")?.textContent).toBe("No license list in this build");
+  expect(container.querySelector("h2")?.textContent).toBe(messageText("en", "settings.about.thirdParty.empty"));
   expect(container.querySelector("input")).toBeNull();
 });
 
@@ -86,9 +87,9 @@ it("says so when no package matches, and points aria-controls at the list only w
   await type("zzz");
   expect(container.querySelector("ul")).toBeNull();
   expect(input.hasAttribute("aria-controls")).toBe(false);
-  expect(container.querySelector("h2")?.textContent).toBe("No matching packages");
+  expect(container.querySelector("h2")?.textContent).toBe(messageText("en", "settings.about.thirdParty.none"));
   await act(() => vi.advanceTimersByTimeAsync(FIRST_WRITE_DELAY_MS));
-  expect(container.querySelector("[role=status]")?.textContent).toBe("No package matches the search.");
+  expect(container.querySelector("[role=status]")?.textContent).toBe(messageText("en", "settings.about.thirdParty.none.sentence"));
 });
 
 it("draws one triangle, hidden from assistive technology, ahead of each package's summary text", () => {
@@ -132,14 +133,14 @@ async function mountDialog(load: () => Promise<ThirdPartyLicenses>) {
 
 it("shows loading, then the list or the failure, from the loader it is given", async () => {
   const pending = await mountDialog(() => new Promise(() => {}));
-  expect(pending()).toContain("Loading licenses");
+  expect(pending()).toContain(messageText("en", "settings.about.thirdParty.loading"));
   pending.unmount();
   const loaded = await mountDialog(async () => licenses);
   expect(loaded()).toContain("3 packages");
-  expect(loaded()).not.toContain("Loading licenses");
+  expect(loaded()).not.toContain(messageText("en", "settings.about.thirdParty.loading"));
   loaded.unmount();
   const failed = await mountDialog(async () => { throw new Error("x"); });
-  expect(failed()).toContain("Could not load the licenses");
+  expect(failed()).toContain(messageText("en", "settings.about.thirdParty.failed"));
   expect(document.querySelector("[role=alert]")).not.toBeNull();
 });
 
@@ -149,11 +150,11 @@ it("loads again on Try again, keeping the button where it is while it runs, and 
     .mockRejectedValueOnce(new Error("disk gone"))
     .mockImplementation(() => new Promise((resolve, reject) => (settle = (result) => (result instanceof Error ? reject(result) : resolve(result)))));
   const text = await mountDialog(load);
-  expect(text()).toContain("Could not load the licenses");
+  expect(text()).toContain(messageText("en", "settings.about.thirdParty.failed"));
   const retry = () => Array.from(document.querySelectorAll("button")).find((candidate) => candidate.textContent === "Try again")!;
   await act(async () => retry().click());
   expect(load).toHaveBeenCalledTimes(2);
-  expect(text()).toContain("Could not load the licenses");
+  expect(text()).toContain(messageText("en", "settings.about.thirdParty.failed"));
   expect(retry().getAttribute("aria-disabled")).toBe("true");
   await act(async () => settle(new Error("still gone")));
   expect(retry().getAttribute("aria-disabled")).not.toBe("true");
@@ -169,7 +170,7 @@ it("announces the loading line from a status region that already exists, after t
   expect(document.querySelector("p[role=status]")).toBeNull();
   expect(status()).toBe("");
   await act(() => vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS));
-  expect(status()).toBe("Loading licenses…");
+  expect(status()).toBe(messageText("en", "settings.about.thirdParty.loading"));
 });
 
 it("divides the package rows with the flat hairline, never the groove, and resets it on the last row", () => {

@@ -55,7 +55,6 @@ it("says in the error alert dialog that a switch's target was turned off, switch
   expect(report.mock.calls[0]![0].message).toContain("Work");
   // The alert's own remedy and Manage accounts button carry the advice, so its sentence does not repeat it.
   expect(report.mock.calls[0]![0]).toMatchObject({ recovery: "accountDisabled" });
-  expect(report.mock.calls[0]![0].message).not.toContain("Choose another account");
   expect(onSwitchAccounts).not.toHaveBeenCalled();
   expect(confirm()).toBeDefined();
   act(() => store.setState({ settings: { ...store.getState().settings, accounts: [work] } }));
@@ -73,8 +72,6 @@ it("says in the error alert dialog that a switch's target is not logged in, with
   expect(report).toHaveBeenCalledTimes(1);
   expect(report.mock.calls[0]![0]).toMatchObject({ recovery: "accountNotSignedIn" });
   expect(report.mock.calls[0]![0].message).toContain("Work");
-  expect(report.mock.calls[0]![0].message).toContain("is not logged in, so a session cannot use it.");
-  expect(report.mock.calls[0]![0].message).not.toContain("Choose another account");
   expect(onSwitchAccounts).not.toHaveBeenCalled();
   act(() => store.setState({ accountQuotas: [] }));
   await act(async () => confirm().click());

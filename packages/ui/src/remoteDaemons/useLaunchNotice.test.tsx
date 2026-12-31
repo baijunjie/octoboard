@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -77,8 +78,8 @@ it("waits for the saved devices to be read before naming the devices of the noti
   await render({ entries: [STAGING, LAB], entriesRead: true });
   expect(notify).toHaveBeenCalledOnce();
   expect(notify.mock.calls[0][0]).toEqual({
-    title: "Could not reopen 2 remote windows",
-    body: "The daemons on \u2068Staging\u2069 and \u2068Home lab\u2069 do not match this app’s version.",
+    title: format("en", "remoteDaemons.leftBehind.notification.title", { count: 2 }),
+    body: format("en", "remoteDaemons.leftBehind.notification.body", { count: 2, names: "\u2068Staging\u2069 and \u2068Home lab\u2069" }),
     target: LAUNCH_NOTICE_TARGET,
   });
   // The list changing again does not raise it again.
@@ -89,7 +90,7 @@ it("waits for the saved devices to be read before naming the devices of the noti
 it("uses the singular for one device", async () => {
   await mount();
   await act(async () => announce!(["lab"]));
-  expect(notify.mock.calls[0][0]).toMatchObject({ title: "Could not reopen a remote window", body: "The daemon on \u2068Home lab\u2069 does not match this app’s version." });
+  expect(notify.mock.calls[0][0]).toMatchObject({ title: format("en", "remoteDaemons.leftBehind.notification.title", { count: 1 }), body: format("en", "remoteDaemons.leftBehind.notification.body", { count: 1, names: "\u2068Home lab\u2069" }) });
 });
 
 it("raises nothing where the system does not give the permission", async () => {

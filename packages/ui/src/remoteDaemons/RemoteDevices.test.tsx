@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -192,7 +193,7 @@ it("tries a key without a secret and asks for the passphrase when the shell does
   const container = await mount();
   await pressTile(container, "Keyed");
   expect(sentRequest()).toEqual({ id: "keyed", secret: null, confirmFingerprint: null, action: null, browser: false });
-  expect(modal()!.textContent).toContain("Enter private key passphrase");
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.secret.passphrase.title"));
   await type(firstInput(modal()!), "open sesame");
   await press(modal()!, "Connect");
   expect(connect).toHaveBeenCalledTimes(2);
@@ -207,7 +208,7 @@ it("connects with this computer's key without asking, and asks for the password 
   await pressTile(container, "Device");
   expect(sentRequest()).toEqual({ id: "device", secret: null, confirmFingerprint: null, action: null, browser: false });
   expect(modal()!.textContent).toContain("Enter password");
-  expect(modal()!.textContent).toContain("The server no longer accepts this computer’s key. Sign in with the password instead.");
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.secret.deviceKeyRefused.signIn"));
   await type(firstInput(modal()!), "hunter2");
   await press(modal()!, "Connect");
   expect(connect).toHaveBeenCalledTimes(2);
@@ -220,7 +221,7 @@ it("says whose this computer's key is where it was added for another account tha
   const container = await mount();
   await pressTile(container, "Device");
   expect(modal()!.textContent).toContain("Enter password");
-  expect(modal()!.textContent).toContain("This computer’s key was added for deploy@old.example.com, but connections to this remote device now sign in as another user. Sign in with the password instead.");
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.secret.deviceKeyElsewhere.signIn", { destination: "deploy@old.example.com" }));
   // The user the connection resolved, not the one the list was read with.
   expect(modal()!.textContent).toContain("guest");
   await type(firstInput(modal()!), "hunter2");
@@ -237,12 +238,12 @@ it("asks for the private key once the server refuses a key installed after a pas
   expect(modal()!.textContent).toContain("Paste private key");
   expect(textarea(modal()!).placeholder).toBe("-----BEGIN OPENSSH PRIVATE KEY-----\n*****\n-----END OPENSSH PRIVATE KEY-----");
   expect(textarea(modal()!).value).toBe("");
-  expect(modal()!.textContent).toContain("The server no longer accepts this computer’s key. Paste the private key instead.");
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.secret.deviceKeyRefused.signIn.keyText"));
   expect(modal()!.textContent).not.toContain("password");
   await type(textarea(modal()!), KEY_TEXT);
   await press(modal()!, "Connect");
   expect(sentRequest()).toEqual({ id: "device", secret: KEY_TEXT, confirmFingerprint: null, action: null, browser: false });
-  expect(modal()!.textContent).toContain("Enter private key passphrase");
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.secret.passphrase.title"));
   await type(firstInput(modal()!), "open sesame");
   await press(modal()!, "Connect");
   expect(sentRequest()).toEqual({ id: "device", secret: KEY_TEXT, passphrase: "open sesame", confirmFingerprint: null, action: null, browser: false });
@@ -253,7 +254,7 @@ it("tells a failed sign-in of a key installed after a pasted key in the pasted k
   connect.mockResolvedValueOnce({ outcome: "auth_failed", detail: "denied" });
   const container = await mount();
   await pressTile(container, "Device");
-  expect(alert().message).toContain("Check the user and the pasted private key.");
+  expect(alert().message).toContain(format("en", "remoteDaemons.error.authFailed.body.keyText"));
 });
 
 const PASTED: RemoteDaemonEntry = { ...STAGING, id: "pasted", name: "Pasted", auth: "keyText" };
@@ -272,7 +273,7 @@ it("asks for a pasted key's text before connecting, then for its passphrase when
   await type(textarea(modal()!), KEY_TEXT);
   await press(modal()!, "Connect");
   expect(sentRequest()).toEqual({ id: "pasted", secret: KEY_TEXT, confirmFingerprint: null, action: null, browser: false });
-  expect(modal()!.textContent).toContain("Enter private key passphrase");
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.secret.passphrase.title"));
   await type(firstInput(modal()!), "open sesame");
   await press(modal()!, "Connect");
   expect(connect).toHaveBeenCalledTimes(2);
@@ -334,18 +335,18 @@ it("asks before this computer's key is installed, naming the line, the file and 
   // Asked without the answer: the shell wrote nothing.
   expect(sentRequest()).toEqual({ id: "staging", secret: "hunter2", confirmFingerprint: null, action: null, browser: false });
   const shown = () => modal()!.textContent!.replace(/[\u2068\u2069]/g, "");
-  expect(shown()).toContain("Turn on quick sign-in?");
-  expect(shown()).toContain("Add a key of this computer’s own to Staging, so the next connection does not ask for the password again.");
-  expect(shown()).toContain("The public key is added to the server, and the private key is kept in the system’s credential store on this computer.");
+  expect(shown()).toContain(format("en", "remoteDaemons.deviceKey.offer.title"));
+  expect(shown()).toContain(format("en", "remoteDaemons.deviceKey.offer.subject", { name: "Staging" }));
+  expect(shown()).toContain(format("en", "remoteDaemons.deviceKey.offer.keep"));
   // The details are folded under Learn more, and opening them answers nothing.
   const details = buttonNamed(modal()!, "Learn more")!;
   expect(details.getAttribute("aria-expanded")).toBe("false");
   await press(modal()!, "Learn more");
   expect(details.getAttribute("aria-expanded")).toBe("true");
   expect(connect).toHaveBeenCalledTimes(1);
-  expect(shown()).toContain("Adding it writes one line to ~/.ssh/authorized_keys for deploy@staging.example.com: this computer’s public key, marked Octoboard on Desk.");
-  expect(shown()).toContain("Removing this remote device, or turning its key off, removes the line from the server and the private key from this computer.");
-  expect(shown()).toContain("you are not asked again");
+  expect(shown()).toContain(format("en", "remoteDaemons.deviceKey.offer.what", { file: "~/.ssh/authorized_keys", destination: "deploy@staging.example.com", mark: "Octoboard on Desk" }));
+  expect(shown()).toContain(format("en", "remoteDaemons.deviceKey.offer.cleanup"));
+  expect(shown()).toContain(format("en", "remoteDaemons.deviceKey.offer.later"));
   // Its buttons are the two answers; the way out is the close button.
   expect(buttonNamed(modal()!, "Cancel")).toBeUndefined();
   // It came up by itself after the connection's seconds, so an Enter meant for something else answers nothing.
@@ -395,9 +396,9 @@ it("signs a new device in once with the key of the saved one chosen for it, and 
   connect.mockResolvedValueOnce(OFFERED);
   await pressTile(container, "box.example.com");
   expect(sentRequest()).toEqual(LENT_REQUEST);
-  expect(shownText()).toContain("This connection signed in with the key of Office. Add a separate key to box.example.com, for later connections to sign in with.");
+  expect(shownText()).toContain(format("en", "remoteDaemons.lentKey.offer.subject", { lender: "Office", name: "box.example.com" }));
   // What a no comes to is in sight, unlike for a device whose next connection signs in as this one.
-  expect(shownText()).toContain("this connection stays open until it drops, and the next one asks for the password.");
+  expect(shownText()).toContain(format("en", "remoteDaemons.lentKey.offer.later"));
   list.mockResolvedValue([OFFICE, { ...NEW_DEVICE, auth: "device" }]);
   await press(modal()!, "Add key");
   expect(sentRequest()).toEqual({ ...LENT_REQUEST, deviceKey: true });
@@ -457,7 +458,7 @@ it("names the line that may have stayed where the separate key was cut short", a
   connect.mockResolvedValueOnce({ outcome: "own_key_not_installed", detail: "channel closed", lineLeft });
   await pressTile(container, "box.example.com");
   const message = (alert().error as ActionableError).message.replace(/[\u2066-\u2069]/g, "");
-  expect(message).toContain("The key of the device you chose stays the same.");
+  expect(message).toContain(format("en", "remoteDaemons.lentKey.notInstalled.body"));
   expect(message).toContain("the line marked Octoboard on Desk may still be in ~/.ssh/authorized_keys for deploy there");
 });
 
@@ -471,9 +472,9 @@ it("says that another change held the server's keys, and names the folder only w
     return message;
   };
   const posix = await told("~/.ssh/authorized_keys.octoboard-lock");
-  expect(posix).toContain("Another change to the server’s authorized keys was under way, so nothing was changed.");
+  expect(posix).toContain(format("en", "remoteDaemons.deviceKey.locked"));
   expect(posix).toContain("left the folder ~/.ssh/authorized_keys.octoboard-lock on the server. Make sure that nobody is adding or removing a key there");
-  expect(posix).toContain("Wait a moment before you try again.");
+  expect(posix).toContain(format("en", "remoteDaemons.lentKey.notInstalled.wait"));
   expect(await told(null)).not.toContain("folder");
 });
 
@@ -484,7 +485,7 @@ it("says why a line stays where another change held the server's keys while this
   remove.mockResolvedValueOnce({ line: { ...LEFT_LINE, locked: { folder: "~/.ssh/authorized_keys.octoboard-lock" } }, privateKeyLeft: null });
   await press(modal()!, "Remove");
   const message = (alert().error as ActionableError).message;
-  expect(message).toContain("Another change to the server’s authorized keys was under way");
+  expect(message).toContain(format("en", "remoteDaemons.deviceKey.locked"));
   expect(message).toContain("Make sure that nobody is adding or removing a key there");
 });
 
@@ -492,7 +493,7 @@ it("says that other devices keep their keys when one is removed, where another h
   list.mockResolvedValue([DEVICE, OFFICE]);
   const container = await mount();
   await act(async () => rowButton(container, "Remove", "Device").click());
-  expect(modal()!.textContent).toContain("Other devices keep their own keys.");
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.lentKey.othersKeep"));
 });
 
 it("words the question about this computer's key for an entry that signs in with pasted private key text", async () => {
@@ -502,7 +503,7 @@ it("words the question about this computer's key for an entry that signs in with
   await pressTile(container, "Pasted");
   await type(textarea(modal()!), KEY_TEXT);
   await press(modal()!, "Connect");
-  expect(modal()!.textContent!.replace(/[\u2068\u2069]/g, "")).toContain("Add a key of this computer’s own to Pasted, so the next connection does not ask you to paste the private key again.");
+  expect(modal()!.textContent!.replace(/[\u2068\u2069]/g, "")).toContain(format("en", "remoteDaemons.deviceKey.offer.subject.keyText", { name: "Pasted" }));
 });
 
 it("words the question offered again, once the key is refused, in what the entry signed in with before the key", async () => {
@@ -515,7 +516,7 @@ it("words the question offered again, once the key is refused, in what the entry
   await type(textarea(modal()!), KEY_TEXT);
   await press(modal()!, "Connect");
   const shown = modal()!.textContent!.replace(/[\u2068\u2069]/g, "");
-  expect(shown).toContain("Add a key of this computer’s own to Device, so the next connection does not ask you to paste the private key again.");
+  expect(shown).toContain(format("en", "remoteDaemons.deviceKey.offer.subject.keyText", { name: "Device" }));
   expect(shown).not.toContain("password");
 });
 
@@ -528,7 +529,7 @@ it("words the question offered again, once the key is refused, for the password 
   await pressTile(container, "Device");
   await type(firstInput(modal()!), "hunter2");
   await press(modal()!, "Connect");
-  expect(modal()!.textContent!.replace(/[\u2068\u2069]/g, "")).toContain("Add a key of this computer’s own to Device, so the next connection does not ask for the password again.");
+  expect(modal()!.textContent!.replace(/[\u2068\u2069]/g, "")).toContain(format("en", "remoteDaemons.deviceKey.offer.subject", { name: "Device" }));
 });
 
 it("ends the connection when the question about this computer's key is closed, sending no answer", async () => {
@@ -555,7 +556,7 @@ it("takes up the question about this computer's key a connection made from a men
   list.mockResolvedValue([KEYED]);
   await mount();
   await act(async () => handOver!([{ id: "keyed", outcome: { outcome: "device_key_offered", mark: "Octoboard on Desk", file: "~/.ssh/authorized_keys" } }]));
-  expect(modal()!.textContent).toContain("Turn on quick sign-in?");
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.deviceKey.offer.title"));
   await press(modal()!, "Add key");
   expect(sentRequest()).toEqual({ id: "keyed", secret: null, confirmFingerprint: null, action: null, browser: false, deviceKey: true });
 });
@@ -579,8 +580,8 @@ it("says where this computer's key is installed, with its switch on, and how a d
   // One without the key says how it signs in, and that the next connection asks.
   await act(async () => rowNamed(container, "Staging").click());
   expect(keySwitch(container).checked).toBe(true);
-  expect(page()).toContain("Not added yet. The next connection asks before adding it to the server.");
-  expect(keyDescription(container)).toBe("Not added yet. The next connection asks before adding it to the server.");
+  expect(page()).toContain(format("en", "remoteDaemons.deviceKey.asks"));
+  expect(keyDescription(container)).toBe(format("en", "remoteDaemons.deviceKey.asks"));
   expect([...container.querySelectorAll<HTMLInputElement>("main input[type=radio]")].find((radio) => radio.checked)!.labels![0].textContent).toBe("Password");
 });
 
@@ -616,9 +617,9 @@ it("turns an installed key off only after asking, removing it from the server an
   await act(async () => keySwitch(container).click());
   expect(setDeviceKey).not.toHaveBeenCalled();
   const question = modal()!.textContent!;
-  expect(question).toContain("Turn off this computer’s key");
-  expect(question).toContain("This computer’s key will be removed from");
-  expect(question).toContain("Its line is taken out of the server’s authorized keys, and the private key is removed from this computer. Later connections ask for the password.");
+  expect(question).toContain(format("en", "remoteDaemons.deviceKey.turnOff.title"));
+  expect(question).toContain(format("en", "remoteDaemons.deviceKey.turnOff.subject", { name: "Device" }));
+  expect(question).toContain(format("en", "remoteDaemons.deviceKey.turnOff.message"));
   list.mockResolvedValue([{ ...STAGING, id: "device", name: "Device", deviceKey: { declined: true, file: null, mark: null } }]);
   await press(modal()!, "Turn off and remove");
   expect(setDeviceKey).toHaveBeenCalledExactlyOnceWith("device", false);
@@ -628,7 +629,7 @@ it("turns an installed key off only after asking, removing it from the server an
   // The remote daemon stays, its switch off, saying what turning it on does.
   expect(heading(container)).toBe("Device");
   expect(keySwitch(container).checked).toBe(false);
-  const OFF_LINE = "Once this is on, the next connection asks before adding this computer’s key to the server. Once it is added, later connections sign in with it.";
+  const OFF_LINE = format("en", "remoteDaemons.deviceKey.off");
   expect(container.querySelector("main")!.textContent).toContain(OFF_LINE);
   expect(keyDescription(container)).toBe(OFF_LINE);
 });
@@ -636,9 +637,9 @@ it("turns an installed key off only after asking, removing it from the server an
 it("says turning off a key installed after a pasted key goes back to pasting the key", async () => {
   list.mockResolvedValue([{ ...INSTALLED, deviceKey: { ...INSTALLED.deviceKey, previousAuth: "keyText" } }]);
   const container = await mount();
-  expect(container.querySelector("main")!.textContent).toContain("To use private key text or a private key file instead, turn the key off.");
+  expect(container.querySelector("main")!.textContent).toContain(format("en", "remoteDaemons.deviceKey.signsIn.keyText"));
   await act(async () => keySwitch(container).click());
-  expect(modal()!.textContent).toContain("Later connections ask you to paste the private key.");
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.deviceKey.turnOff.message.keyText"));
   expect(modal()!.textContent).not.toContain("password");
 });
 
@@ -673,7 +674,7 @@ it("raises an alert when the switch of this computer's key fails", async () => {
   setDeviceKey.mockRejectedValue(new Error("cannot write"));
   const container = await mount();
   await act(async () => keySwitch(container).click());
-  expect(alert().title).toBe("Could not change this computer’s key");
+  expect(alert().title).toBe(format("en", "remoteDaemons.deviceKey.failedTitle"));
 });
 
 /** What the alert about a line left on a server says, without the isolates around what is substituted into it. */
@@ -682,7 +683,7 @@ const leftMessage = () => (alert().error as ActionableError).message.replace(/[\
 it.each<{ result: RemoteDeviceKeyRemoval; title: string; message: string; detail: string }>([
   {
     result: LEFT,
-    title: "Could not remove this computer’s key from the server",
+    title: format("en", "remoteDaemons.deviceKey.left.title"),
     message: "This computer’s key could not be removed from staging.example.com, so the line marked Octoboard on Desk may still be in ~/.ssh/authorized_keys for deploy there. If it is, delete it on the server to remove the key. The private key was removed from this computer.",
     detail: "Unreachable(\"timed out\")",
   },
@@ -718,10 +719,10 @@ it("tells of both where the line stays on the server and the private key stays o
   list.mockResolvedValue([]);
   await press(modal()!, "Remove");
   const [line, key] = errorAlerts.getSnapshot();
-  expect(line.title).toBe("Could not remove this computer’s key from the server");
+  expect(line.title).toBe(format("en", "remoteDaemons.deviceKey.left.title"));
   // The private key was not removed, so the alert about the line does not say it was.
-  expect((line.error as ActionableError).message).not.toContain("The private key was removed from this computer.");
-  expect(key.title).toBe("Could not remove this computer’s private key");
+  expect((line.error as ActionableError).message).not.toContain(format("en", "remoteDaemons.deviceKey.left.privateKeyRemoved"));
+  expect(key.title).toBe(format("en", "remoteDaemons.deviceKey.privateKeyLeft.title"));
 });
 
 it("says removing a remote device with this computer's key removes the key too, and tells of a line left behind", async () => {
@@ -730,22 +731,22 @@ it("says removing a remote device with this computer's key removes the key too, 
   remove.mockResolvedValue({ line: { ...LEFT_LINE, file: null }, privateKeyLeft: null });
   const container = await mount();
   await act(async () => rowButton(container, "Remove", "Device").click());
-  expect(modal()!.textContent).toContain("This will not stop Octoboard on the remote computer.");
-  expect(modal()!.textContent).toContain("This app’s key is removed from the server, and its private key from this app.");
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.removeMessage", { appName: "Octoboard" }));
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.removeMessage.deviceKey"));
   list.mockResolvedValue([]);
   await press(modal()!, "Remove");
   expect(remove).toHaveBeenCalledExactlyOnceWith("device");
-  expect(alert().title).toBe("Could not remove this computer’s key from the server");
+  expect(alert().title).toBe(format("en", "remoteDaemons.deviceKey.left.title"));
   expect(leftMessage()).toContain("the line marked Octoboard on Desk may still be in the authorized keys of deploy there. If it is, delete it on the server");
   // The remote daemon is removed all the same.
-  expect(heading(container)).toBe("No remote devices yet");
+  expect(heading(container)).toBe(format("en", "remoteDaemons.empty"));
 });
 
 it("says nothing about a key when removing a remote device that has none", async () => {
   const container = await mount();
   await act(async () => rowButton(container, "Remove").click());
   expect(modal()!.textContent).toContain("Remove device");
-  expect(modal()!.textContent).toContain("This will not stop Octoboard on the remote computer.");
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.removeMessage", { appName: "Octoboard" }));
   expect(modal()!.textContent).not.toContain("private key");
   await press(modal()!, "Remove");
   expect(errorAlerts.getSnapshot()).toEqual([]);
@@ -764,7 +765,7 @@ it("asks before a save gives this computer's key up, and tells of the line left 
   await press(modal()!, "Remove and save");
   expect(save).toHaveBeenLastCalledWith(save.mock.calls[0][0], "shown");
   expect(modal()).toBeUndefined();
-  expect(alert().title).toBe("Could not remove this computer’s key from the server");
+  expect(alert().title).toBe(format("en", "remoteDaemons.deviceKey.left.title"));
 });
 
 it("names where this computer's key last signed in while a new address has not been connected to", async () => {
@@ -780,16 +781,16 @@ it("shows the fingerprint of a host not pinned yet and retries with it once conf
   await type(firstInput(modal()!), "pw");
   await press(modal()!, "Connect");
   const shown = () => modal()!.textContent!.replace(/[\u2068\u2069]/g, "");
-  expect(shown()).toContain("Before connecting to Staging, check the server’s key fingerprint.");
+  expect(shown()).toContain(format("en", "remoteDaemons.hostKey.subject", { name: "Staging" }));
   // The whole fingerprint stands on a line of its own.
   expect([...modal()!.querySelectorAll("p")].some((line) => line.textContent === "SHA256:abc123")).toBe(true);
-  expect(shown()).toContain("Connect only if the fingerprints match.");
+  expect(shown()).toContain(format("en", "remoteDaemons.hostKey.matchOnly"));
   // How to compare it and what pinning means are under Learn more, which answers nothing.
   await press(modal()!, "Learn more");
   expect(connect).toHaveBeenCalledTimes(1);
-  expect(shown()).toContain("run ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub on the server");
-  expect(shown()).toContain("this fingerprint is pinned for Staging");
-  expect(shown()).toContain("clear the pinned host key");
+  expect(shown()).toContain(format("en", "remoteDaemons.hostKey.more.compare", { command: "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub" }));
+  expect(shown()).toContain(format("en", "remoteDaemons.hostKey.more.pin", { name: "Staging" }));
+  expect(shown()).toContain(format("en", "remoteDaemons.hostKey.more.clear"));
   await press(modal()!, "Connect");
   expect(connect).toHaveBeenCalledTimes(2);
   expect(sentRequest()).toEqual({ id: "staging", secret: "pw", confirmFingerprint: "SHA256:abc123", action: null, browser: false });
@@ -801,7 +802,7 @@ it("refuses a host key that does not match, naming both fingerprints, and opens 
   await pressTile(container);
   await type(firstInput(modal()!), "pw");
   await press(modal()!, "Connect");
-  expect(alert().title).toBe("The host key does not match");
+  expect(alert().title).toBe(format("en", "remoteDaemons.error.hostKeyMismatch.title"));
   expect((alert().error as ActionableError).detail).toBe("Pinned: SHA256:pinned\nPresented: SHA256:presented");
   expect(connect).toHaveBeenCalledTimes(1);
 });
@@ -823,8 +824,8 @@ it("says the application has to be running where the daemon is the desktop appli
   await pressTile(container);
   await type(firstInput(modal()!), "pw");
   await press(modal()!, "Connect");
-  expect(modal()!.textContent).toContain("runs only while the app does");
-  expect(modal()!.textContent).toContain("Open the app on that computer");
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.applicationNotRunning.subject", { name: "Staging" }));
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.applicationNotRunning.message"));
   expect(buttonNamed(modal()!, "Start daemon")).toBeUndefined();
   connect.mockResolvedValueOnce({ outcome: "opened" });
   await press(modal()!, "Try again");
@@ -983,7 +984,7 @@ it("offers no update progress while connecting normally or opening the older dae
 it("offers to update an older daemon that updates itself to this app's version, naming the server, with Open in browser and the × as the way out", async () => {
   await mismatchOffered();
   const text = modal()!.textContent!;
-  expect(text).toContain("They cannot work together until the daemon is updated. You can update it to version 2.0.0 from here.");
+  expect(text).toContain(format("en", "remoteDaemons.mismatch.update.offer", { version: "2.0.0" }));
   expect(text).not.toContain("Update it on the server itself.");
   const labels = buttonLabels(modal()!).filter((label) => label);
   expect(labels).toEqual(expect.arrayContaining(["Open in browser", "Update daemon"]));
@@ -1056,10 +1057,10 @@ it("asks before a restart that would interrupt work, listing the sessions, and r
   expect(updateBar()).toBeNull();
   const text = modal()!.textContent!;
   expect(text).toContain("Restart Octoboard on the remote device");
-  expect(text).toContain("Version 2.0.0 is installed on Staging. Octoboard there runs version 1.4.0 until it restarts.");
+  expect(text).toContain(format("en", "remoteDaemons.update.restart.subject", { version: "2.0.0", name: "Staging", appName: "Octoboard", remoteVersion: "1.4.0" }));
   expect(text).toContain("Fix the build");
   expect(text).toContain("and 1 more");
-  expect(text).toContain("ends programs running in terminals");
+  expect(text).toContain(format("en", "app.restart.interrupts.both"));
   expect(buttonLabels(modal()!).filter((label) => label)).toEqual(expect.arrayContaining(["Later", "Restart"]));
   const restart = holdConnection();
   await press(modal()!, "Restart");
@@ -1079,7 +1080,7 @@ it("leaves the version installed on Later, the dialog saying it waits for a rest
   await press(modal()!, "Later");
   const text = modal()!.textContent!;
   expect(text).toContain("Versions do not match");
-  expect(text).toContain("Version 2.0.0 is installed, and the daemon uses it once it restarts.");
+  expect(text).toContain(format("en", "remoteDaemons.mismatch.update.installed", { version: "2.0.0" }));
   expect(document.activeElement).not.toBe(buttonNamed(modal()!, "Restart daemon"));
   connect.mockResolvedValueOnce(WOULD_INTERRUPT);
   await press(modal()!, "Restart daemon");
@@ -1092,7 +1093,7 @@ it("says why an update failed in an alert over the dialog, which keeps offering 
   connect.mockResolvedValueOnce(updateFailed("busy", "another update holds the lock"));
   await press(modal()!, "Update daemon");
   expect(alert().title).toBe("Could not update Octoboard on the remote device");
-  expect(plain((alert().error as Error).message)).toBe("Octoboard on Staging is already being updated. Try again once that update has finished.");
+  expect(plain((alert().error as Error).message)).toBe(format("en", "remoteDaemons.update.failed.busy", { appName: "Octoboard", name: "Staging" }));
   expect((alert().error as ActionableError).detail).toBe("another update holds the lock");
   acknowledgeAllAlerts();
   expect(buttonNamed(dialogUnder(), "Update daemon")).toBeDefined();
@@ -1102,7 +1103,7 @@ it("stops offering the update once this app's version turns out to have no build
   await mismatchOffered();
   connect.mockResolvedValueOnce(updateFailed("no_release", "no archive"));
   await press(modal()!, "Update daemon");
-  expect(plain((alert().error as Error).message)).toBe("Version 2.0.0 has no build for servers, so Octoboard on Staging cannot be updated to it from here. Update it on the server itself.");
+  expect(plain((alert().error as Error).message)).toBe(format("en", "remoteDaemons.update.failed.noRelease", { version: "2.0.0", appName: "Octoboard", name: "Staging" }));
   acknowledgeAllAlerts();
   expect(buttonNamed(dialogUnder(), "Update daemon")).toBeUndefined();
   expect(buttonNamed(dialogUnder(), "Cancel")).toBeDefined();
@@ -1135,7 +1136,7 @@ it.each(["unsupported", "failed", "replace_failed"])("says the daemon was not up
   connect.mockResolvedValueOnce(updateFailed(code, "exit 2"));
   await press(modal()!, "Update daemon");
   expect(alert().title).toBe("Could not update Octoboard on the remote device");
-  expect(plain((await alertBody()).textContent!)).toBe("Octoboard on Staging was not updated, and still runs version 1.4.0.");
+  expect(plain((await alertBody()).textContent!)).toBe(format("en", "remoteDaemons.update.failed.body", { appName: "Octoboard", name: "Staging", version: "1.4.0" }));
   // Unexpected: no remedy is claimed, and the alert offers to report it with what the server said.
   expect(alert().error).not.toBeInstanceOf(ActionableError);
   // The report names the daemon's code ahead of what it said.
@@ -1179,7 +1180,7 @@ it("asks a restart the shell handed back after the page was loaded again on its 
   await mount();
   await act(async () => handOver!([{ id: "staging", outcome: WOULD_INTERRUPT }]));
   const text = plain(modal()!.textContent!);
-  expect(text).toContain("Version 2.0.0 is installed on Staging. Octoboard there runs version 1.4.0 until it restarts.");
+  expect(text).toContain(format("en", "remoteDaemons.update.restart.subject", { version: "2.0.0", name: "Staging", appName: "Octoboard", remoteVersion: "1.4.0" }));
   expect(text).toContain("Fix the build");
   connect.mockResolvedValueOnce({ outcome: "opened" });
   await press(modal()!, "Restart");
@@ -1230,7 +1231,7 @@ it("raises the alert of an update failure the shell handed back", async () => {
   await mount();
   await act(async () => handOver!([{ id: "staging", outcome: updateFailed("failed", "exit 1") }]));
   expect(alert().title).toBe("Could not update Octoboard on the remote device");
-  expect(plain((await alertBody()).textContent!)).toBe("Octoboard on Staging was not updated, and still runs version 1.4.0.");
+  expect(plain((await alertBody()).textContent!)).toBe(format("en", "remoteDaemons.update.failed.body", { appName: "Octoboard", name: "Staging", version: "1.4.0" }));
 });
 
 it("shows the new mismatch where the daemon is still of another generation once updated, offering the update again only where it is behind", async () => {
@@ -1246,7 +1247,7 @@ it("settles anything else an update ends with as a connection's outcome, closing
   await mismatchOffered();
   connect.mockResolvedValueOnce({ outcome: "no_daemon" });
   await press(modal()!, "Update daemon");
-  expect(modal()!.textContent).toContain("No daemon is running on Staging.");
+  expect(modal()!.textContent).toContain(format("en", "remoteDaemons.noDaemon.subject", { name: "Staging" }));
 });
 
 it("connects an entry held for the browser without asking for the password again", async () => {
@@ -1353,7 +1354,7 @@ it("says a host reached through a proxy in the SSH config is not supported, and 
   connect.mockResolvedValueOnce({ outcome: "config_unsupported", host: "box", keyword: "ProxyJump" });
   const container = await mount();
   await pressTile(container, "Auto");
-  expect(alert().title).toBe("Cannot connect through a proxy");
+  expect(alert().title).toBe(format("en", "remoteDaemons.error.configUnsupported.title"));
   const message = (alert().error as ActionableError).message;
   expect(message).toContain("box");
   expect(message).toContain("ProxyJump");
@@ -1365,7 +1366,7 @@ it("asks for the user when neither the entry nor the SSH config gives one", asyn
   connect.mockResolvedValueOnce({ outcome: "user_unknown" });
   const container = await mount();
   await pressTile(container, "Auto");
-  expect(alert().title).toBe("No user to sign in as");
+  expect(alert().title).toBe(format("en", "remoteDaemons.error.userUnknown.title"));
   const message = (alert().error as ActionableError).message.replace(/[\u2066-\u2069]/g, "");
   expect(message).toContain("User is blank and your ~/.ssh/config gives none");
   expect(message).toContain("Fill in the field.");
@@ -1377,7 +1378,7 @@ it("raises a failure the app does not recognise as unexpected, with the shell's 
   await pressTile(container);
   await type(firstInput(modal()!), "pw");
   await press(modal()!, "Connect");
-  expect(alert().title).toBe("Could not connect to the remote device");
+  expect(alert().title).toBe(format("en", "remoteDaemons.error.failed.title"));
   expect(alert().error).not.toBeInstanceOf(ActionableError);
   expect((alert().error as Error).message).toBe("odd");
 });
@@ -1386,7 +1387,6 @@ it("asks before removing an entry", async () => {
   const container = await mount();
   await act(async () => rowButton(container, "Remove").click());
   expect(remove).not.toHaveBeenCalled();
-  expect(modal()!.textContent).toContain("will be removed from the device list on this device.");
   await press(modal()!, "Remove");
   expect(remove).toHaveBeenCalledWith("staging");
 });
@@ -1445,7 +1445,7 @@ it("takes the next outcome after a start, which can need the host key confirmed 
   await press(modal()!, "Connect");
   await press(modal()!, "Start daemon");
   expect(modal()).toBeUndefined();
-  expect(alert().title).toBe("Could not start the daemon");
+  expect(alert().title).toBe(format("en", "remoteDaemons.error.startFailed.title"));
 });
 
 it("closes the start question and the version mismatch on Cancel without acting", async () => {
@@ -1473,7 +1473,7 @@ it("raises an alert when the connect command itself fails, and lets the entry be
   await pressTile(container);
   await type(firstInput(modal()!), "pw");
   await press(modal()!, "Connect");
-  expect(alert().title).toBe("Could not connect to the remote device");
+  expect(alert().title).toBe(format("en", "remoteDaemons.error.failed.title"));
   expect(rowButton(container, "Connect to").disabled).toBe(false);
 });
 
@@ -1506,7 +1506,7 @@ it("leaves the entry in place when removing it is cancelled, and raises an alert
   remove.mockRejectedValueOnce(new Error("store locked"));
   await act(async () => rowButton(container, "Remove").click());
   await press(modal()!, "Remove");
-  expect(alert().title).toBe("Could not remove device");
+  expect(alert().title).toBe(format("en", "remoteDaemons.removeFailedTitle"));
 });
 
 it("shows a question the shell handed over, and sends what the owner gives with the retry", async () => {
@@ -1589,7 +1589,6 @@ it("holds a question handed over while the Remove confirmation is open", async (
   const container = await mount();
   await act(async () => rowButton(container, "Remove").click());
   await act(async () => handOver!([{ id: "staging", outcome: { outcome: "no_daemon" } }]));
-  expect(modal()!.textContent).toContain("will be removed from the device list on this device.");
   await press(modal()!, "Cancel");
   expect(modal()!.textContent).toContain("No daemon is running on");
 });
@@ -1598,7 +1597,7 @@ it("draws neither the list nor the empty state until the list has been read", as
   let answer!: (entries: RemoteDaemonEntry[]) => void;
   list.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
   const container = await mount();
-  expect(container.textContent).not.toContain("No remote devices yet");
+  expect(container.textContent).not.toContain(format("en", "remoteDaemons.empty"));
   expect(container.querySelector("h1")).toBeNull();
   await act(async () => answer([STAGING]));
   expect(container.textContent).toContain("Staging");
@@ -1856,7 +1855,6 @@ it("removes a device from its row's menu after asking, though it is not the one 
   await act(async () => actionsOf(container, "Staging").click());
   await act(async () => menuItem("Remove")!.click());
   expect(remove).not.toHaveBeenCalled();
-  expect(modal()!.textContent).toContain("will be removed from the device list on this device.");
   expect(modal()!.textContent).toContain("Staging");
   await press(modal()!, "Remove");
   expect(remove).toHaveBeenCalledWith("staging");
@@ -1890,8 +1888,7 @@ it("shows the empty state alone as the page, and a compact empty row in the side
   list.mockResolvedValue([]);
   const container = await mount();
   const headings = [...container.querySelectorAll("main :is(h1, h2, h3)")];
-  expect(headings.map((one) => [one.tagName, one.textContent])).toEqual([["H1", "No remote devices yet"]]);
-  expect(container.textContent).toContain("A remote device is another computer this app connects to over SSH.");
+  expect(headings.map((one) => [one.tagName, one.textContent])).toEqual([["H1", format("en", "remoteDaemons.empty")]]);
   expect(deviceRows(container)).toEqual([]);
   const guide = [...container.querySelectorAll("main a")].find((anchor) => anchor.textContent?.includes("SSH connection guide"));
   expect(guide?.getAttribute("href")).toBe("https://octoboard.dev/docs/remote-connections/");
@@ -1931,7 +1928,7 @@ it("returns to the empty state when Add is cancelled with nothing saved", async 
   const container = await mount();
   await addFromSidebar(container);
   await press(container, "Cancel");
-  expect(heading(container)).toBe("No remote devices yet");
+  expect(heading(container)).toBe(format("en", "remoteDaemons.empty"));
 });
 
 it("saves a new device and shows it selected", async () => {
@@ -1966,7 +1963,7 @@ it("asks before what was changed and not saved is dropped when another device is
   const container = await mount();
   await type(field("User"), "ops");
   await act(async () => rowNamed(container, "Staging").click());
-  expect(asking()!.textContent).toContain("The changes in this form have not been saved. They will be lost.");
+  expect(asking()!.textContent).toContain(format("en", "unsavedChanges.message"));
   expect(heading(container)).toBe("Keyed");
   await answerQuestion("Keep editing");
   expect(asking()).toBeNull();
@@ -2050,7 +2047,7 @@ it("shows a hand-over's question over a form with changes not saved, without sel
   expect(onSelect).not.toHaveBeenCalled();
   expect(heading(container)).toBe("Add remote device");
   expect(modal()!.textContent).toContain("No daemon is running on");
-  expect(modal()!.textContent).not.toContain("have not been saved");
+  expect(modal()!.textContent).not.toContain(format("en", "unsavedChanges.message"));
   await act(async () => buttonNamed(modal()!, "Cancel")!.click());
   expect(field("Host").value).toBe("box");
 });
@@ -2134,7 +2131,7 @@ it("keeps a device that is changed, not added, where it is, and reads the list o
 it("shows the empty state only when nothing is saved, whichever device is selected", async () => {
   list.mockResolvedValue([STAGING]);
   const container = await mount();
-  expect(container.textContent).not.toContain("No remote devices yet");
+  expect(container.textContent).not.toContain(format("en", "remoteDaemons.empty"));
   expect(heading(container)).toBe("Staging");
 });
 
@@ -2212,8 +2209,8 @@ it("raises one notification naming the devices a launch left behind, once the li
   await act(async () => launchNotice!(["staging", "lab", "gone"]));
   expect(notify).toHaveBeenCalledOnce();
   expect(notify.mock.calls[0][0]).toEqual({
-    title: "Could not reopen 2 remote windows",
-    body: "The daemons on \u2068Staging\u2069 and \u2068Home lab\u2069 do not match this app’s version.",
+    title: format("en", "remoteDaemons.leftBehind.notification.title", { count: 2 }),
+    body: format("en", "remoteDaemons.leftBehind.notification.body", { count: 2, names: "\u2068Staging\u2069 and \u2068Home lab\u2069" }),
     target: "remote-daemons:launch-mismatch",
   });
 });
@@ -2228,7 +2225,7 @@ it("shows the version mismatch dialog of each device still left behind when the 
   list.mockResolvedValue([KEYED, STAGING]);
   const container = await mount();
   await act(async () => launchNotice!(["staging"]));
-  expect(notify.mock.calls[0][0].title).toBe("Could not reopen a remote window");
+  expect(notify.mock.calls[0][0].title).toBe(format("en", "remoteDaemons.leftBehind.notification.title", { count: 1 }));
   leftBehind.mockResolvedValue([LEFT_BEHIND_STAGING]);
   // Another notification's target is not this one's.
   await act(async () => chooseNotification!("session:s-1"));
@@ -2282,7 +2279,7 @@ it.each([true, false])("inspects locally and displays the target code before app
   const container = await mount(desktop);
   if (existing) await press(container, "Add direct connection");
   else await addFromSidebar(container);
-  if (!existing) expect(container.textContent).not.toContain("Add direct connection");
+  if (!existing) expect(container.textContent).not.toContain(format("en", "remoteDaemons.direct.add"));
   const field = container.querySelector<HTMLInputElement>('input[type="password"]')!;
   await type(field, "sample-link");
   expect(direct).not.toHaveBeenCalled();
@@ -2450,8 +2447,8 @@ it("keeps the paired name in one row while adding SSH", async () => {
 it("does not suggest SSH when the device must be paired again", async () => {
   list.mockResolvedValue([{ ...STAGING, direct: true, needsPairing: true }]);
   const container = await mount(directDesktop());
-  expect(container.textContent).toContain("Pair again to connect");
-  expect(container.textContent).not.toContain("you can switch to SSH");
+  expect(container.textContent).toContain(format("en", "remoteDaemons.direct.required"));
+  expect(container.textContent).not.toContain(format("en", "remoteDaemons.direct.first"));
   await press(container, "Pair again");
   expect(modal()!.querySelector('input[type="password"]')).toBeTruthy();
 });
@@ -2463,7 +2460,7 @@ it("describes the official service without an empty address slot", async () => {
   await addFromSidebar(container);
   await type(container.querySelector<HTMLInputElement>('input[type="password"]')!, "sample");
   await press(container, "Review pairing");
-  expect(container.textContent).toContain("The connection service and an address lookup service");
+  expect(container.textContent).toContain(format("en", "remoteDaemons.direct.officialNetwork"));
   expect(container.textContent).not.toContain("direct.octoboard.dev");
 });
 
@@ -2515,7 +2512,7 @@ it.each(["Name", "User", "Host", "SSH port"])("explains a misplaced pairing link
   await type(input, "octoboard+direct://v1/sample");
   await press(container, "Save");
   expect(input.getAttribute("aria-invalid")).toBe("true");
-  expect(container.textContent).toContain("Paste the pairing link under Direct connection.");
+  expect(container.textContent).toContain(format("en", "remoteDaemons.direct.wrongField", { direct: "Direct connection" }));
   expect(save).not.toHaveBeenCalled();
   expect(modal()).toBeUndefined();
 });

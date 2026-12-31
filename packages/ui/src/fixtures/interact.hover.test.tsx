@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { messageText } from "../i18n/catalog";
 import React, { act } from "react";
 import { useHover } from "react-aria";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -186,7 +187,7 @@ it("hoverStatusMarker puts up the status of the chip it names", async () => {
 it("hoverStatusMarker takes the marker, not the trigger before it", async () => {
   mountWindow();
   await settleInAct(createUi(document, "en").hoverStatusMarker((name) => name.startsWith("Website")));
-  expect(openTooltip()?.textContent).toBe("Awaiting instructions");
+  expect(openTooltip()?.textContent).toBe(messageText("en", "session.status.idle"));
   release(Array.from(document.querySelectorAll('[aria-label^="Website"] [role=presentation]')).at(-1)!);
 });
 

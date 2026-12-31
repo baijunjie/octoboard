@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
@@ -28,7 +29,7 @@ it("formats the measured percent for the current language and labels the bar wit
 it.each([undefined, 0])("uses an indeterminate bar when the total is %s", (total) => {
   const host = mountHost(<LanguageProvider><UpdateStatus progress={{ phase: "downloading", downloaded: 128, total }} /></LanguageProvider>);
   const bar = host.querySelector('[role="progressbar"]')!;
-  expect(labelledName(bar)).toBe("The daemon is downloading an update…");
+  expect(labelledName(bar)).toBe(format("en", "settings.updates.version.remote.downloading"));
   expect(bar.hasAttribute("aria-valuenow")).toBe(false);
   expect(bar.textContent).toBe("");
 });
@@ -41,7 +42,7 @@ it("shows that the update is waiting for the daemon to restart and announces it 
   const bar = host.querySelector('[role="progressbar"]')!;
   const status = host.querySelector('[role="status"]')!;
 
-  expect(labelledName(bar)).toBe("Waiting for the daemon to restart…");
+  expect(labelledName(bar)).toBe(format("en", "remoteDaemons.update.progress.restarting"));
   expect(bar.hasAttribute("aria-valuenow")).toBe(false);
   act(() => vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
   act(() => vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
@@ -53,5 +54,5 @@ it("shows that the update is waiting for the daemon to restart and announces it 
   });
   expect(status.textContent).toBe("");
   act(() => vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
-  expect(status.textContent).toBe("Waiting for the daemon to restart…");
+  expect(status.textContent).toBe(format("en", "remoteDaemons.update.progress.restarting"));
 });

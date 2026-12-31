@@ -2,7 +2,7 @@
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { translatorFor } from "../i18n/catalog";
+import { messageText, translatorFor } from "../i18n/catalog";
 import { fakeTimers, runPendingTimers } from "../test/clock";
 import type { Agent, ClientRequestBody, Event, OrphanedMemory, ProviderInfo } from "../protocol";
 import { served as testAgent } from "../providers/testAgent.fixture";
@@ -59,7 +59,7 @@ it("shows two rows, the switch and then the memory of removed projects, with no 
   expect(order).toEqual(["memory_enabled", "memory.leftBehind"]);
   expect(container.querySelector("h3, [data-settings-search-group]")).toBeNull();
   expect(row(container).textContent).toContain("Memory of removed projects");
-  expect(row(container).textContent).toContain("adding a project at the same folder picks it up again");
+  expect(row(container).textContent).toContain(messageText("en", "settings.memory.leftBehind.description"));
 });
 
 it("counts the folders left behind beside an available Manage button", async () => {
@@ -208,7 +208,7 @@ it("keeps the memory of removed projects whether the switch is on or off", async
   await settle();
   const sw = container.querySelector<HTMLInputElement>('[data-settings-search-id="memory_enabled"] input');
   expect(sw!.checked).toBe(false);
-  expect(container.textContent).toContain("Let sessions share");
+  expect(container.textContent).toContain(messageText("en", "settings.memory.enabled.label"));
   expect(row(container).textContent).toContain("1 folder");
   act(() => daemon.store.setState((state) => ({ settings: { ...state.settings, memory_enabled: true } })));
   expect(row(container).textContent).toContain("1 folder");

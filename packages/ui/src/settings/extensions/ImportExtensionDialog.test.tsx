@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { FIRST_WRITE_DELAY_MS } from "../../components/announce/StatusAnnouncer";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import type { ClientRequestBody, ExtensionPackage, InspectedSkill } from "../../protocol";
@@ -81,7 +82,7 @@ it("inspects the source, then imports a source that is one package as it was typ
 it("asks for a source before sending anything", async () => {
   const { dialog, sent } = mount();
   await submit(dialog);
-  expect(dialog.textContent).toContain("Enter a repository, a folder or a zip archive.");
+  expect(dialog.textContent).toContain(messageText("en", "settings.extensions.import.pathRequired"));
   expect(sent).toEqual([]);
 });
 
@@ -145,7 +146,7 @@ it("notes beside the skills that the repository is also a plugin marketplace", a
   const { dialog, field, onAddMarketplace } = mount({ inspected: { skills: SKILLS, marketplace: true } });
   type(field, "acme/both");
   await submit(dialog);
-  expect(dialog.textContent).toContain("also a plugin marketplace");
+  expect(dialog.textContent).toContain(messageText("en", "settings.extensions.import.marketplaceAlso"));
   await click(button(dialog, "Add marketplace"));
   expect(onAddMarketplace).toHaveBeenCalledExactlyOnceWith("acme/both");
 });
@@ -235,8 +236,8 @@ it("shows both notes for a truncated marketplace, with Add marketplace as the pr
   const { dialog, field, onAddMarketplace } = mount({ inspected: { skills: [], marketplace: true, truncated: true } });
   type(field, "acme/huge-plugins");
   await submit(dialog);
-  expect(dialog.textContent).toContain("This source is a plugin marketplace. Add it as a marketplace");
-  expect(dialog.textContent).not.toContain("no skill or plugin to import");
+  expect(dialog.textContent).toContain(messageText("en", "settings.extensions.import.marketplaceOnlyTruncated"));
+  expect(dialog.textContent).not.toContain(messageText("en", "settings.extensions.import.marketplaceOnly"));
   expect(dialog.textContent).toContain(TRUNCATED_NONE);
   expect(button(dialog, "Choose a folder")).toBeDefined();
   await act(async () => {

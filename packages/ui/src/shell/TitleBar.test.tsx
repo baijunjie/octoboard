@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { Folder } from "lucide-react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -78,7 +79,7 @@ it("has a toggle per panel kind and none of its own for the pane, labelled with 
   const onPress = vi.fn();
   const { container } = mount({ panelToggles: [toggle(true, onPress)] });
   const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>(".title-bar-end button"));
-  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["Hide files panel"]);
+  expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([messageText("en", "titleBar.files.hide")]);
   expect(buttons[0].getAttribute("aria-expanded")).toBe("true");
   act(() => void buttons[0].click());
   expect(onPress).toHaveBeenCalledOnce();
@@ -90,7 +91,7 @@ it("has a toggle per panel kind and none of its own for the pane, labelled with 
 it("says a closed panel's toggle shows it, and has no toggles while nothing owns the pane", () => {
   const closed = mount({ panelToggles: [toggle(false, () => {})] });
   const button = closed.container.querySelector(".title-bar-end button")!;
-  expect(button.getAttribute("aria-label")).toBe("Show files panel");
+  expect(button.getAttribute("aria-label")).toBe(messageText("en", "titleBar.files.show"));
   expect(button.getAttribute("aria-expanded")).toBe("false");
   expect(button.hasAttribute("aria-controls")).toBe(false);
   const none = mount({});
@@ -194,7 +195,7 @@ it("words the note in the interface language, with the mark in the title's own f
   onTestFinished(() => setLanguage(before));
   const { container } = mountWithSession(sessionOf("s", "c", undefined, "Work", "working", { screen_inexact: true }));
   const mark = container.querySelector<HTMLButtonElement>("button[data-status-mark]")!;
-  expect(mark.getAttribute("aria-label")).toBe("تمت استعادة عرض الوحدة الطرفية");
+  expect(mark.getAttribute("aria-label")).toBe(messageText("ar", "terminal.recovered.title"));
   // Placed by order in the flow, not by a physical offset, so it follows the title to the right side.
   expect(mark.className).not.toMatch(/(^|\s)(ml|mr|left|right|pl|pr)-/);
 });

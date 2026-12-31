@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -44,7 +45,7 @@ it("shows an unset picker as its placeholder", async () => {
   expect(pickerNamed("Model").textContent).toContain(PLACEHOLDER);
   expect(pickerNamed("Reasoning effort").textContent).toContain(PLACEHOLDER);
   // The note renders outside a HeroUI field, which its `Description` has to cope with.
-  expect(document.body.textContent).toContain("For project sessions, settings on the project or session take precedence.");
+  expect(document.body.textContent).toContain(format("en", "dialog.workspace.projectLaunchOverridesNote"));
 });
 
 it("sends only what changed when editing", async () => {

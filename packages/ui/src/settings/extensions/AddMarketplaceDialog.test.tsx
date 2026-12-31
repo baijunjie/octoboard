@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { snapshotState } from "../../fixtures/builders";
 import { createFixtureDaemon } from "../../fixtures/fixtureDaemon";
 import { click, optionElements, pickerNamed, type } from "../../test/dom";
@@ -41,7 +42,7 @@ it("asks for a source before adding and sends nothing without one", async () => 
   const { daemon, onAdded } = await mount();
   await click(add());
   await settle();
-  expect(dialog().textContent).toContain("Enter a folder, a git URL or a GitHub repository.");
+  expect(dialog().textContent).toContain(messageText("en", "settings.extensions.marketplace.add.sourceRequired"));
   expect(onAdded).not.toHaveBeenCalled();
   expect((await daemon.request({ type: "list_extension_marketplaces" })).marketplaces).toEqual([]);
 });

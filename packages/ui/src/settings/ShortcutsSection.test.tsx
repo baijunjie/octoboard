@@ -5,7 +5,7 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { tap } from "../components/hint/tooltipTestSupport";
 import { AFTER_FOCUS_MOVE_DELAY_MS, FIRST_WRITE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 
-import { CATALOGS, translatorFor } from "../i18n/catalog";
+import { messageText, CATALOGS, translatorFor } from "../i18n/catalog";
 import { currentLanguage, setLanguage } from "../i18n/language";
 import type { Language } from "../i18n/languages";
 import { LanguageProvider } from "../i18n/react";
@@ -50,7 +50,7 @@ const describedBy = (control: HTMLElement) => (control.getAttribute("aria-descri
 
 it("lists only the commands this client has, and says the fixed ones cannot be changed", () => {
   const browser = mount();
-  expect(text(browser)).toContain("Shortcut changes apply only to this browser.");
+  expect(text(browser)).toContain(messageText("en", "shortcuts.scope.browser"));
   expect(text(browser)).toContain("Enter focus mode");
   for (const retired of ["Lock or unlock the session", "Pin or unpin the session", "Archive the session", "Copy session ID"]) expect(text(browser)).not.toContain(retired);
   expect(text(browser)).toContain("Next region of the window");
@@ -78,7 +78,7 @@ it("edits through the displayed shortcut itself, which gives way to a prompt tha
   expect(button(container, "Change the shortcut for Enter focus mode")).toBeNull();
   const cancel = button(container, "Cancel changing the shortcut for Enter focus mode")!;
   expect(document.activeElement).toBe(cancel);
-  expect(describedBy(cancel)).toBe("Press the new keys…");
+  expect(describedBy(cancel)).toBe(messageText("en", "settings.shortcuts.recording"));
   press({ code: "KeyK", primary: true, shift: true });
   const updated = button(container, "Change the shortcut for Enter focus mode")!;
   expect(updated.querySelector('[aria-label="Ctrl+Shift+K"]')).not.toBeNull();
@@ -117,7 +117,7 @@ it("cancels recording with the separate Cancel button and returns focus to the s
   const restored = button(container, "Change the shortcut for Enter focus mode")!;
   expect(restored.querySelector('[aria-label="Ctrl+Alt+Right"]')).not.toBeNull();
   expect(document.activeElement).toBe(restored);
-  expect(text(container)).not.toContain("Press the new keys…");
+  expect(text(container)).not.toContain(messageText("en", "settings.shortcuts.recording"));
   act(() => restored.click());
   press({ code: "Escape" }, { key: "Escape" });
   expect(document.activeElement).toBe(button(container, "Change the shortcut for Enter focus mode"));
@@ -144,7 +144,7 @@ it.each(["Enter", " "] as const)("starts recording on the shortcut and cancels i
   expect(restored.querySelector('[aria-label="Ctrl+Alt+Right"]')).not.toBeNull();
   expect(document.activeElement).toBe(restored);
   expect(bindingFor("enterFocusMode")).toEqual({ code: "ArrowRight", primary: true, alt: true });
-  expect(text(container)).not.toContain("Press the new keys…");
+  expect(text(container)).not.toContain(messageText("en", "settings.shortcuts.recording"));
 });
 
 it("lists the font size commands in a Conversation view group, between Focus and Application, each rebindable", () => {
@@ -192,7 +192,7 @@ it("lists the Find key as Find, a fixed one, not as Find in file", () => {
 
 it("lists the desktop app's own commands and the native menu's fixed keys there", () => {
   const app = mount(APP);
-  expect(text(app)).toContain("Shortcut changes apply only to this desktop app.");
+  expect(text(app)).toContain(messageText("en", "shortcuts.scope.desktop"));
   expect(text(app)).toContain("Open settings");
   expect(text(app)).toContain("Next hub session");
   expect(text(app)).toContain("Undo");
@@ -217,11 +217,11 @@ it("lists Open settings, which the page handles itself, and the hub-session swit
 it("records the next combination, saves it at once and offers Reset", () => {
   const container = mount();
   act(() => button(container, "Change the shortcut for Enter focus mode")!.click());
-  expect(text(container)).toContain("Press the new keys…");
+  expect(text(container)).toContain(messageText("en", "settings.shortcuts.recording"));
   const event = press({ code: "KeyK", primary: true, shift: true });
   expect(event.defaultPrevented).toBe(true);
   expect(bindingFor("enterFocusMode")).toEqual({ code: "KeyK", primary: true, shift: true });
-  expect(text(container)).not.toContain("Press the new keys…");
+  expect(text(container)).not.toContain(messageText("en", "settings.shortcuts.recording"));
   expect(button(container, "Reset the shortcut for Enter focus mode to its default")).not.toBeNull();
   expect(button(container, "Restore defaults") ?? [...container.querySelectorAll("button")].find((b) => b.textContent === "Restore defaults")).toBeTruthy();
 });
@@ -231,11 +231,11 @@ it("says why a combination cannot be used, keeps recording and saves nothing", (
   act(() => button(container, "Change the shortcut for Enter focus mode")!.click());
   press({ code: "KeyN", primary: true, shift: true });
   expect(text(container)).toContain("Already used for New session with defaults.");
-  expect(text(container)).toContain("Press the new keys…");
+  expect(text(container)).toContain(messageText("en", "settings.shortcuts.recording"));
   press({ code: "KeyK" });
   expect(text(container)).toContain("Hold");
   press({ code: "ShiftLeft", shift: true });
-  expect(text(container)).toContain("Press the new keys…");
+  expect(text(container)).toContain(messageText("en", "settings.shortcuts.recording"));
   expect(bindingFor("enterFocusMode")).toEqual({ code: "ArrowRight", primary: true, alt: true });
 });
 
@@ -248,7 +248,7 @@ it("stops on Escape without anything else seeing the key, and gives the keys bac
   act(() => button(container, "Change the shortcut for Enter focus mode")!.click());
   press({ code: "Escape" }, { key: "Escape" });
   expect(reached).toEqual([]);
-  expect(text(container)).not.toContain("Press the new keys…");
+  expect(text(container)).not.toContain(messageText("en", "settings.shortcuts.recording"));
   press({ code: "KeyK", primary: true, shift: true });
   expect(reached).toEqual(["KeyK"]);
   expect(bindingFor("enterFocusMode")).toEqual({ code: "ArrowRight", primary: true, alt: true });
@@ -275,7 +275,7 @@ it("lets an unmodified Enter or Space through to the focused shortcut button, an
     const event = press({ code: key === " " ? "Space" : "Enter" }, { key });
     expect(event.defaultPrevented).toBe(false);
   }
-  expect(text(container)).toContain("Press the new keys…");
+  expect(text(container)).toContain(messageText("en", "settings.shortcuts.recording"));
   expect(container.querySelector(".text-danger")).toBeNull();
   // With a modifier they are keys to bind, and ⌘Enter is one that edits text.
   press({ code: "Enter", primary: true }, { key: "Enter" });
@@ -288,7 +288,7 @@ it("ends the recording on Tab and on ⌥Tab, which move on as they always do", (
     act(() => button(container, FOCUS_MODE_CHANGE)!.click());
     const event = press({ code: "Tab", alt }, { key: "Tab" });
     expect(event.defaultPrevented).toBe(false);
-    expect(text(container)).not.toContain("Press the new keys…");
+    expect(text(container)).not.toContain(messageText("en", "settings.shortcuts.recording"));
   }
 });
 
@@ -334,7 +334,7 @@ it("sets a refusal that names no command as plain text with no reference in it",
   const container = mount();
   act(() => button(container, FOCUS_MODE_CHANGE)!.click());
   press({ code: "KeyK", other: true });
-  expect(container.querySelector(".text-danger")?.textContent).toBe("The system keeps this combination for itself.");
+  expect(container.querySelector(".text-danger")?.textContent).toBe(messageText("en", "settings.shortcuts.problem.osReserved"));
   expect(container.querySelector(".text-danger [data-inline-reference]")).toBeNull();
 });
 
@@ -397,7 +397,7 @@ it.each(refusals)("says why %s cannot be used, keeps recording and saves nothing
   act(() => button(container, FOCUS_MODE_CHANGE)!.click());
   press(binding, { key: binding.code === "Escape" ? "Escape" : "" });
   expect(container.querySelector(".text-danger")?.textContent).toBe(message);
-  expect(text(container)).toContain("Press the new keys…");
+  expect(text(container)).toContain(messageText("en", "settings.shortcuts.recording"));
   expect(bindingFor("enterFocusMode")).toEqual({ code: "ArrowRight", primary: true, alt: true });
 });
 
@@ -407,5 +407,5 @@ it("says Open settings cannot take Shift with a number or symbol key", () => {
   press({ code: "Digit1", primary: true, shift: true });
   expect(container.querySelector(".text-danger")?.textContent).toBe("Open settings cannot use Shift with a number or symbol key.");
   expect([...container.querySelectorAll(".text-danger [data-inline-reference]")].map((chip) => chip.textContent)).toEqual(["Open settings"]);
-  expect(text(container)).toContain("Press the new keys…");
+  expect(text(container)).toContain(messageText("en", "settings.shortcuts.recording"));
 });

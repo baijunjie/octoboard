@@ -347,8 +347,9 @@ import UIKit
   func anUnexpectedFailuresAlertOffersReportIssue(inADialog: Bool) async throws {
     let error = DaemonError(code: "internal_error", message: "The index is out of step")
     let alert = try await shownAlert(of: error, inADialog: inADialog)
-    #expect(alert.title == (inADialog ? Self.dialogTitle : "Unexpected error"))
-    #expect(alert.actions == ["Report issue", "OK"])
+    let l = Localizer(language: "en")
+    #expect(alert.title == (inADialog ? Self.dialogTitle : l.shared("error.unexpected.title")))
+    #expect(alert.actions == [l.shared("error.issue.report"), l.shared("error.acknowledge")])
     #expect(alert.message.hasSuffix("\n\n\(error.message)"))
   }
 
@@ -356,24 +357,22 @@ import UIKit
   /// place of asking for a report.
   @Test(arguments: [false, true])
   func aFullDiskOrADeniedAccessSaysItsRemedyInTheAlert(inADialog: Bool) async throws {
+    let l = Localizer(language: "en")
     let causes = [
-      (
-        "Could not write the index: No space left on device (os error 28)",
-        "Free space on the disk used by the app and the project, then retry the operation."
-      ),
-      (
-        "Could not write the index: Permission denied (os error 13)",
-        "Check the folder’s file permissions and that its disk is writable."
-      ),
+      ("Could not write the index: No space left on device (os error 28)", "diskSpace"),
+      ("Could not write the index: Permission denied (os error 13)", "access"),
     ]
-    for (raw, remedy) in causes {
-      let alert = try await shownAlert(of: DaemonError(code: "internal_error", message: raw), inADialog: inADialog)
-      #expect(alert.title == (inADialog ? Self.dialogTitle : "Error"))
-      #expect(alert.actions == ["OK"])
+    for (raw, recovery) in causes {
+      let error = DaemonError(code: "internal_error", message: raw)
+      let alert = try await shownAlert(of: error, inADialog: inADialog)
+      #expect(alert.title == (inADialog ? Self.dialogTitle : l.shared("error.title")))
+      #expect(alert.actions == [l.shared("error.acknowledge")])
+      let remedy = try #require(l.recoveryText(recovery, error: error))
       let lines = alert.message.components(separatedBy: "\n\n")
-      #expect(lines.contains { $0.hasPrefix(remedy) }, "\(alert.message)")
+      #expect(lines.contains(remedy), "\(alert.message)")
       #expect(lines.last == raw, "\(alert.message)")
-      #expect(!alert.message.contains("This may be a bug"), "\(alert.message)")
+      let report = try #require(l.reportGuidance(issueURL: "https://example.com/issues/new"))
+      #expect(!lines.contains(report))
     }
   }
 

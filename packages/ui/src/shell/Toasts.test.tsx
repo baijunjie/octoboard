@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { toast } from "@heroui/react";
@@ -70,7 +71,7 @@ it.each(["model_change_did_not_stop", "model_change_did_not_come_up"])("names th
   const error = new CodedError(daemonMessage("en", code, params, "fallback", source.store.getState()), code, params);
   act(() => deliver(errorNotification(error, { title: "Could not change the model", session: "s1" })));
   const alert = document.querySelector('[role="alertdialog"]')!;
-  expect(alert.querySelector("h2")?.textContent).toBe("Could not change the model");
+  expect(alert.querySelector("h2")?.textContent).toBe(messageText("en", "dialog.sessionModel.failedTitle"));
   expect(alert.textContent?.split("Fix login")).toHaveLength(2);
   expect(alert.textContent).toContain(code === "model_change_did_not_stop" ? "The session did not stop in time" : "The session ended as soon as it was relaunched");
   expect(errorAlerts.getSnapshot()[0].error).toBe(error);
@@ -127,7 +128,7 @@ it("renders a coded shell timeout with a separate title and command while plain 
   const error = new CodedError("plain fallback", "shell_environment_timeout", { shell: "/bin/zsh", command: "env -0", timeout: "10s" });
   act(() => deliver({ kind: "error", message: error.message, daemonError: error }));
   const alert = document.querySelector('[role="alertdialog"]');
-  expect(alert?.textContent).toContain("Shell environment timed out");
+  expect(alert?.textContent).toContain(messageText("en", "daemon.shell_environment_timeout.title"));
   expect(alert?.querySelector("code")?.textContent).toBe("/bin/zsh -l -i -c 'env -0'");
   expect(alert?.textContent).toContain("10s");
   expect(alert?.textContent).not.toContain("plain fallback");
@@ -246,7 +247,7 @@ it.each([
   expect([...alert.querySelectorAll("a")].some((link) => link.textContent === "Report issue")).toBe(reported);
   expect(alert.textContent?.includes("This may be a bug")).toBe(reported);
   // The reason line is the generic sentence for what the system said, or for nothing recognised.
-  expect(alert.textContent).toContain(reported ? "Something unexpected went wrong." : "The disk is full.");
+  expect(alert.textContent).toContain(reported ? messageText("en", "error.unexpected.summary") : messageText("en", "error.systemFailure.diskSpace"));
   // A recognised system failure adds its remedy to the sentence's.
   expect(alert.textContent?.includes("Free space on the disk")).toBe(!reported);
   // The raw text is behind "Error details" either way.
@@ -319,7 +320,7 @@ it("shows the error heading above a structured error's details when the alert ha
   const error = new CodedError("fallback", "shell_environment_timeout", { shell: "/bin/zsh", command: "env -0", timeout: "10s" });
   act(() => deliver({ kind: "error", message: error.message, session: "s1", daemonError: error }));
   const alert = document.querySelector('[role="alertdialog"]');
-  expect(alert?.querySelector("h3")?.textContent).toBe("Shell environment timed out");
+  expect(alert?.querySelector("h3")?.textContent).toBe(messageText("en", "daemon.shell_environment_timeout.title"));
   expect(alert?.querySelector("code")?.textContent).toBe("/bin/zsh -l -i -c 'env -0'");
 });
 
@@ -362,12 +363,12 @@ it("titles a failed launch's alert for the failure, never with the session's nam
   const request = { kind: "error" as const, message, daemonError: noticeErrorPresentation("launch_failed", params, message), daemonTitle: new CodedError(message, "launch_failed.title", params) };
   act(() => deliver({ ...request, session: "s1" }));
   const alert = document.querySelector('[role="alertdialog"]');
-  expect(alert?.querySelector("h2")?.textContent).toBe("Could not start the session");
+  expect(alert?.querySelector("h2")?.textContent).toBe(messageText("en", "daemon.launch_failed.alertTitle"));
   expect(alert?.textContent).toContain("Fix login");
   act(() => document.querySelector<HTMLElement>('[role="alertdialog"] button')?.click());
   act(() => deliver({ ...request, session: "gone" }));
   const gone = document.querySelector('[role="alertdialog"]');
-  expect(gone?.querySelector("h2")?.textContent).toBe("Could not start the session");
+  expect(gone?.querySelector("h2")?.textContent).toBe(messageText("en", "daemon.launch_failed.alertTitle"));
   expect(gone?.querySelector("h2")?.textContent).not.toContain("Fix login");
   expect(gone?.textContent).toContain("Session: Fix login");
   expect(gone?.textContent).not.toMatch(/Project:|Workspace:/);

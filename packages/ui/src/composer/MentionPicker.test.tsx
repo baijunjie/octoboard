@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -303,7 +304,7 @@ describe("the composer's @ picker", () => {
     expect(sent.some((body) => body.type === "list_project_dir")).toBe(false);
     await typeText(field, "@nothing-like-it");
     expect(options()).toEqual([]);
-    expect(document.body.textContent).toContain("No matching sessions");
+    expect(document.body.textContent).toContain(messageText("en", "composer.mention.none"));
   });
 
   it("says no files match while sessions still do, in the files' place below the sessions", async () => {
@@ -333,7 +334,7 @@ describe("the composer's @ picker", () => {
   it("says the project's files are being searched while the search is out, below the sessions that already list", async () => {
     const { field } = setUp({ holdSearch: true });
     await typeText(field, "@zz");
-    expect(document.body.textContent).toContain("Searching project files");
+    expect(document.body.textContent).toContain(messageText("en", "browser.filter.searching"));
     await typeText(field, "@near");
     expect(optionTexts()).toEqual(["Near workapp"]);
     expectNoteBelowSessions("Searching project files");
@@ -350,7 +351,7 @@ describe("the composer's @ picker", () => {
       const { field } = setUp({ holdSearch: true });
       await typeText(field, "@zz");
       await afterFirstWrite();
-      expect(status().textContent).toBe("Searching project files");
+      expect(status().textContent).toBe(messageText("en", "browser.filter.searching"));
       const visible = [...document.querySelectorAll<HTMLElement>("[aria-hidden]")].find((element) => element.textContent === "Searching project files");
       expect(visible).toBeDefined();
     });
@@ -361,7 +362,7 @@ describe("the composer's @ picker", () => {
       await afterFirstWrite();
       expect(status().textContent).toBe("");
       await typeText(field, "@near");
-      expect(status().textContent).toBe("No matching files");
+      expect(status().textContent).toBe(messageText("en", "composer.mention.noFiles"));
     });
 
     it("says the files could not be searched as an alert, not from the status", async () => {
@@ -374,14 +375,14 @@ describe("the composer's @ picker", () => {
       await act(async () => {
         vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS);
       });
-      expect(alert()!.textContent).toBe("Could not search project files");
+      expect(alert()!.textContent).toBe(messageText("en", "composer.mention.filesFailed"));
     });
 
     it("says no session matches in a hub session's composer", async () => {
       const { field } = setUp({ session: sessionOf("cs", "c1", undefined, "Workspace", "idle") });
       await typeText(field, "@nothing-like-it");
       await afterFirstWrite();
-      expect(status().textContent).toBe("No matching sessions");
+      expect(status().textContent).toBe(messageText("en", "composer.mention.none"));
     });
   });
 
@@ -453,7 +454,7 @@ describe("the composer's @ picker, further", () => {
   ])("offers no row for the folder itself for %s, once its listing is in", async (_name, query, setUpOptions) => {
     const { field } = setUp(setUpOptions);
     await typeText(field, query);
-    expect(document.body.textContent).toContain("No matching files");
+    expect(document.body.textContent).toContain(messageText("en", "composer.mention.noFiles"));
     expect(optionTexts()).toEqual([]);
   });
 
@@ -512,7 +513,7 @@ describe("the composer's @ picker, further", () => {
   it("says the files could not be searched while the sessions still list", async () => {
     const { field } = setUp({ failSearch: true });
     await typeText(field, "@near");
-    expect(document.body.textContent).toContain("Could not search project files");
+    expect(document.body.textContent).toContain(messageText("en", "composer.mention.filesFailed"));
     expect(optionTexts()).toEqual(["Near workapp"]);
     expectNoteBelowSessions("Could not search project files");
   });
@@ -742,17 +743,17 @@ describe("the composer's skill picker", () => {
     const { field } = skillSetUp();
     await typeText(field, "/zzz");
     expect(options()).toEqual([]);
-    expect(document.body.textContent).toContain("No matching skills");
+    expect(document.body.textContent).toContain(messageText("en", "composer.mention.noSkills"));
   });
 
   it("says the skills could not be listed", async () => {
     const { field } = skillSetUp({ failSkills: true });
     await typeText(field, "/");
-    expect(document.body.textContent).toContain("Could not list skills");
+    expect(document.body.textContent).toContain(messageText("en", "composer.mention.skillsFailed"));
     await act(async () => {
       vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS);
     });
-    expect(listbox()!.parentElement!.querySelector(":scope > [role=alert]")!.textContent).toBe("Could not list skills");
+    expect(listbox()!.parentElement!.querySelector(":scope > [role=alert]")!.textContent).toBe(messageText("en", "composer.mention.skillsFailed"));
   });
 
   it("says the skills are loading while the request is out", async () => {
@@ -795,7 +796,7 @@ describe("the composer's skill picker", () => {
     const { field } = skillSetUp({ skills: [] });
     await typeText(field, "/");
     expect(options()).toEqual([]);
-    expect(document.body.textContent).toContain("No matching skills");
+    expect(document.body.textContent).toContain(messageText("en", "composer.mention.noSkills"));
   });
 
   it("offers an @ mention after a skill prefix to the @ picker, which asks for no skills", async () => {

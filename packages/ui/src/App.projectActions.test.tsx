@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format, messageText } from "./i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import * as reactAria from "react-aria";
@@ -151,7 +152,7 @@ it.each([false, true])("has no toggle for the pane itself, only a panel's, which
   await openProjectMenu(project.name);
   await openPanel("Files");
   expect(document.querySelector('[data-region="topbar"] [aria-label$="project pane"]')).toBeNull();
-  expect(toggle("Hide files panel")!.getAttribute("aria-expanded")).toBe("true");
+  expect(toggle(messageText("en", "titleBar.files.hide"))!.getAttribute("aria-expanded")).toBe("true");
   // Not the fixed float of a hover: docked as a row sibling, or, in a window too narrow to dock it,
   // over the terminal's area with no width handle and with the terminal keeping the whole width.
   expect(asidePane().classList.contains("fixed")).toBe(false);
@@ -159,9 +160,9 @@ it.each([false, true])("has no toggle for the pane itself, only a panel's, which
   expect(document.querySelector("[role=separator][data-pane=aside]") === null).toBe(narrow);
   expect(asidePane().previousElementSibling!.classList.contains("min-w-0")).toBe(narrow);
   await press("Hide files panel");
-  expect(toggle("Show files panel")!.getAttribute("aria-expanded")).toBe("false");
+  expect(toggle(messageText("en", "titleBar.files.show"))!.getAttribute("aria-expanded")).toBe("false");
   await press("Show files panel");
-  expect(toggle("Hide files panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.files.hide"))).not.toBeNull();
 });
 
 it("keeps a closed docked panel hidden on hover and opens it when its toggle is pressed", async () => {
@@ -187,7 +188,7 @@ it("keeps a closed docked panel hidden on hover and opens it when its toggle is 
   await press("Show files panel");
   expect(container.querySelector(`[data-browser="${project.id}"]`)).not.toBeNull();
   expect(asidePane().classList.contains("fixed")).toBe(false);
-  expect(toggle("Hide files panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.files.hide"))).not.toBeNull();
 });
 
 it("hands focus on the pane's width handle to the terminal when the pane goes", async () => {
@@ -222,7 +223,7 @@ it.each([false, true])("opens the project's Terminal panel from Open panel, star
   await openPanel("Terminal");
   const creates = () => vi.mocked(daemon.request).mock.calls.filter(([body]) => body.type === "create_shell_terminal");
   expect(creates()).toEqual([[{ type: "create_shell_terminal", project: project.id }]]);
-  expect(toggle("Hide terminal panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.terminal.hide"))).not.toBeNull();
   expect(daemon.request).not.toHaveBeenCalledWith(expect.objectContaining({ type: "open_project_terminal" }));
 });
 
@@ -240,7 +241,7 @@ it.each([false, true])("opens the project's Processes panel from Open panel, lis
   await act(async () => row!.click());
   await openProjectMenu(project.name);
   await openPanel("Processes");
-  expect(toggle("Hide processes panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.processes.hide"))).not.toBeNull();
   expect(vi.mocked(daemon.request).mock.calls.filter(([body]) => body.type === "list_processes").at(-1)).toEqual([{ type: "list_processes", project_id: project.id }]);
   const panel = document.getElementById("panel-processes")!;
   expect(panel.querySelector('button[aria-label="Filter by session"]')).not.toBeNull();
@@ -255,7 +256,7 @@ it("starts no shell from Open panel when the project already has one", async () 
   await openProjectMenu(project.name);
   await openPanel("Terminal");
   expect(vi.mocked(daemon.request).mock.calls.filter(([body]) => body.type === "create_shell_terminal")).toEqual([]);
-  expect(toggle("Hide terminal panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.terminal.hide"))).not.toBeNull();
 });
 
 it.each([
@@ -284,7 +285,7 @@ it("copies the project name unchanged and reports success", async () => {
   await openProjectMenu(project.name);
   await press("Copy project name");
   expect(clipboard.writeText).toHaveBeenCalledExactlyOnceWith(project.name);
-  expect(daemon.showNotice).toHaveBeenCalledWith("Project name copied");
+  expect(daemon.showNotice).toHaveBeenCalledWith(messageText("en", "sidebar.project.nameCopied"));
 });
 
 it("reports a clipboard failure", async () => {
@@ -292,7 +293,7 @@ it("reports a clipboard failure", async () => {
   const { daemon, project } = mountApp(false, clipboard);
   await openProjectMenu(project.name);
   await press("Copy project name");
-  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ title: "Could not copy the project name", message: "The clipboard could not be written to.", classification: expect.objectContaining({ kind: "actionable", recovery: "clipboardRetry" }) })]);
+  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ title: messageText("en", "sidebar.project.copyNameFailed"), message: messageText("en", "common.copyFailedCause"), classification: expect.objectContaining({ kind: "actionable", recovery: "clipboardRetry" }) })]);
   expect(daemon.showNotice).not.toHaveBeenCalled();
 });
 
@@ -305,7 +306,7 @@ it("copies the session ID unchanged and reports success", async () => {
   expect(document.getElementById(copyItem.getAttribute("aria-describedby")!)?.textContent).toBe("s-archive");
   await press("Copy session ID");
   expect(clipboard.writeText).toHaveBeenCalledExactlyOnceWith("s-archive");
-  expect(daemon.showNotice).toHaveBeenCalledWith("Session ID copied");
+  expect(daemon.showNotice).toHaveBeenCalledWith(messageText("en", "sidebar.session.idCopied"));
 });
 
 it("reports a session ID clipboard failure", async () => {
@@ -313,7 +314,7 @@ it("reports a session ID clipboard failure", async () => {
   const { daemon } = mountApp(false, clipboard, true);
   await press(`Actions for session ${isolate("Fix bug")}`);
   await press("Copy session ID");
-  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ title: "Could not copy the session ID", message: "The clipboard could not be written to.", classification: expect.objectContaining({ kind: "actionable", recovery: "clipboardRetry" }) })]);
+  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ title: messageText("en", "sidebar.session.copyIdFailed"), message: messageText("en", "common.copyFailedCause"), classification: expect.objectContaining({ kind: "actionable", recovery: "clipboardRetry" }) })]);
   expect(daemon.showNotice).not.toHaveBeenCalled();
 });
 
@@ -334,7 +335,7 @@ async function openRestoreConfirmation() {
 
 it("requires confirmation to restore file changes and permits cancelling", async () => {
   const { daemon } = await openRestoreConfirmation();
-  expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain("Staged new files will be deleted");
+  expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(messageText("en", "dialog.restoreProjectChanges.message"));
   expect(daemon.request).not.toHaveBeenCalledWith(expect.objectContaining({ type: "restore_project_changes" }));
   await press("Cancel");
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
@@ -346,7 +347,7 @@ it("restores only the confirmed project and reports success", async () => {
   const dialog = document.querySelector('[role="alertdialog"]')!;
   await act(async () => dialog.querySelector("form")!.requestSubmit());
   expect(daemon.request).toHaveBeenCalledWith({ type: "restore_project_changes", project: project.id, expected_path: project.path });
-  expect(daemon.showNotice).toHaveBeenCalledWith("File changes restored");
+  expect(daemon.showNotice).toHaveBeenCalledWith(messageText("en", "sidebar.project.changesRestored"));
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 });
 
@@ -372,7 +373,7 @@ async function openPullCommand(outcome: unknown) {
 it("reports a manual pull that found nothing to pull", async () => {
   const { daemon, project } = await openPullCommand({ kind: "up_to_date" });
   expect(daemon.request).toHaveBeenCalledWith({ type: "pull_project_branch", project: project.id });
-  expect(daemon.showNotice).toHaveBeenCalledWith("The current branch is already up to date.");
+  expect(daemon.showNotice).toHaveBeenCalledWith(messageText("en", "sidebar.project.pullUpToDate"));
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 });
 
@@ -380,12 +381,12 @@ it("asks before a pull creates a merge commit, and merges only the confirmed pro
   const { daemon, project } = await openPullCommand({ kind: "needs_merge", ahead: 2, behind: 3 });
   const dialog = document.querySelector('[role="alertdialog"]')!;
   expect(dialog.textContent).toContain("has diverged from its upstream: 2 commits ahead and 3 commits behind.");
-  expect(dialog.textContent).toContain("creates a merge commit");
+  expect(dialog.textContent).toContain(messageText("en", "dialog.pullMerge.message"));
   expect(daemon.request).not.toHaveBeenCalledWith({ type: "pull_project_branch", project: project.id, merge: true });
   expect(daemon.showNotice).not.toHaveBeenCalled();
   await act(async () => dialog.querySelector("form")!.requestSubmit());
   expect(daemon.request).toHaveBeenCalledWith({ type: "pull_project_branch", project: project.id, merge: true });
-  expect(daemon.showNotice).toHaveBeenCalledWith("Pulled the current branch.");
+  expect(daemon.showNotice).toHaveBeenCalledWith(messageText("en", "sidebar.project.pulled"));
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 });
 
@@ -402,7 +403,7 @@ it("turns the merge confirmation into a failure modal when the confirmed pull me
   await act(async () => document.querySelector<HTMLFormElement>('[role="alertdialog"] form')!.requestSubmit());
   const dialogs = [...document.querySelectorAll('[role="alertdialog"]')];
   expect(dialogs).toHaveLength(1);
-  expect(dialogs[0].textContent).toContain("the merge was cancelled and nothing changed");
+  expect(dialogs[0].textContent).toContain(messageText("en", "daemon.pull_merge_conflict.summary"));
   expect(dialogs[0].textContent).not.toContain("Pull and merge");
   expect(errorAlerts.getSnapshot()).toEqual([]);
   expect(daemon.showNotice).not.toHaveBeenCalled();
@@ -412,7 +413,7 @@ it("keeps the merge confirmation open under an alert for any other refusal of th
   const { daemon } = await openPullCommand({ kind: "needs_merge", ahead: 2, behind: 3 });
   vi.mocked(daemon.request).mockRejectedValueOnce(new CodedError("Git could not pull this branch: error: Your local changes would be overwritten", "git_pull_failed", { detail: "error: Your local changes would be overwritten" }));
   await act(async () => document.querySelector<HTMLFormElement>('[role="alertdialog"] form')!.requestSubmit());
-  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ title: "Could not pull the branch" })]);
+  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ title: messageText("en", "sidebar.project.pullFailedTitle") })]);
   expect(daemon.showNotice).not.toHaveBeenCalled();
 });
 
@@ -477,7 +478,7 @@ it.each([
   await act(async () => pull.click());
   expect(daemon.request).not.toHaveBeenCalledWith(expect.objectContaining({ type: "pull_project_branch" }));
   // The other Git actions stay on offer.
-  expect(menuItem("Push current branch")?.getAttribute("aria-disabled")).not.toBe("true");
+  expect(menuItem(messageText("en", "sidebar.project.pushBranch"))?.getAttribute("aria-disabled")).not.toBe("true");
 });
 
 it("offers Pull current branch in the project's row menu while the git status names no branch yet", async () => {
@@ -485,7 +486,7 @@ it("offers Pull current branch in the project's row menu while the git status na
   await setGitStatus(daemon, project, { branch: null, upstream: null });
   await openProjectMenu(project.name);
   await press("Git");
-  expect(menuItem("Pull current branch")?.getAttribute("aria-disabled")).not.toBe("true");
+  expect(menuItem(messageText("en", "sidebar.project.pullBranch"))?.getAttribute("aria-disabled")).not.toBe("true");
   expect(daemon.request).not.toHaveBeenCalledWith(expect.objectContaining({ type: "pull_project_branch" }));
 });
 
@@ -603,7 +604,7 @@ it("keeps a native operation rejection string as the error diagnostic", async ()
   vi.mocked(daemon.request).mockRejectedValueOnce("Native file manager rejected");
   await press("Open in");
   await press("File manager");
-  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ message: "Native file manager rejected", title: "Could not open in the file manager", error: "Native file manager rejected" })]);
+  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ message: "Native file manager rejected", title: messageText("en", "common.revealFailedTitle"), error: "Native file manager rejected" })]);
 });
 
 it("keeps the restore confirmation open and displays a refusal", async () => {
@@ -876,7 +877,7 @@ it("opens the project repository through the platform and reports an opening fai
   await openProjectMenu(project.name);
   await press("Open in");
   await press("GitLab");
-  expect(errorAlerts.getSnapshot().some((failure) => failure.message === "The link did not open in a browser. Its address is shown below.")).toBe(true);
+  expect(errorAlerts.getSnapshot().some((failure) => failure.message === messageText("en", "externalLink.unavailable"))).toBe(true);
   expect(document.querySelector('[role="alertdialog"] p[dir=ltr]')?.textContent).toBe("https://gitlab.com/team/app");
 });
 
@@ -920,7 +921,7 @@ it("sends only the edited values when a model is changed, and announces the rest
   ]]);
   expect(said()).toBeUndefined();
   await passTime(AFTER_FOCUS_MOVE_DELAY_MS);
-  expect(said()).toContain("restarted with its new launch settings");
+  expect(said()).toContain(format("en", "dialog.sessionModel.doneLaunch", { session: isolate("Fix bug") }));
   expect(errorAlerts.getSnapshot()).toEqual([]);
 });
 
@@ -938,7 +939,7 @@ it("announces values recorded for the next resume after the focus move", async (
   await passTime(AFTER_FOCUS_MOVE_DELAY_MS - 1);
   expect(said()).toBeUndefined();
   await passTime(1);
-  expect(said()).toContain("will use its new launch settings when it is resumed");
+  expect(said()).toContain(format("en", "dialog.sessionModel.doneRecordedLaunch", { session: isolate("Fix bug") }));
 });
 
 it("names the session by its title at the time of the reply", async () => {
@@ -965,7 +966,7 @@ it("holds an announcement while the window is not attended, then says it after t
   await passTime(AFTER_FOCUS_MOVE_DELAY_MS - 1);
   expect(said()).toBeUndefined();
   await passTime(1);
-  expect(said()).toContain("will use its new launch settings when it is resumed");
+  expect(said()).toContain(format("en", "dialog.sessionModel.doneRecordedLaunch", { session: isolate("Fix bug") }));
 });
 
 it("holds an announcement while a modal is open over the window", async () => {
@@ -976,7 +977,7 @@ it("holds an announcement while a modal is open over the window", async () => {
   expect(said()).toBeUndefined();
   await act(async () => errorAlerts.acknowledge());
   await passTime(AFTER_FOCUS_MOVE_DELAY_MS);
-  expect(said()).toContain("will use its new launch settings when it is resumed");
+  expect(said()).toContain(format("en", "dialog.sessionModel.doneRecordedLaunch", { session: isolate("Fix bug") }));
   expect(errorAlerts.getSnapshot()).toEqual([]);
 });
 
@@ -1015,7 +1016,7 @@ it("points a launch setting the agent does not offer back to Change model", asyn
     if (body.type === "set_session_model") throw error;
     return { type: "ack", id: null };
   });
-  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ error, title: "Could not change the model", session: "s-archive", recovery: "changeModelSetting" })]);
+  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ error, title: messageText("en", "dialog.sessionModel.failedTitle"), session: "s-archive", recovery: "changeModelSetting" })]);
 });
 
 it("opens Change model for the session from the alert of a launch setting the agent does not offer", async () => {
@@ -1037,7 +1038,7 @@ it("reports a refused model change under its own title for the session", async (
     if (body.type === "set_session_model") throw error;
     return { type: "ack", id: null };
   });
-  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ error, title: "Could not change the model", session: "s-archive", recovery: undefined })]);
+  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ error, title: messageText("en", "dialog.sessionModel.failedTitle"), session: "s-archive", recovery: undefined })]);
   expect(document.querySelector('[role="status"]:not(:empty)')).toBeNull();
 });
 
@@ -1066,5 +1067,5 @@ it("keeps a reply unheard and unexpired while a FileViewer covers the status reg
   await passTime(AFTER_FOCUS_MOVE_DELAY_MS - 1);
   expect(status.textContent).toBe("");
   await passTime(1);
-  expect(status.textContent).toContain("will use its new launch settings when it is resumed");
+  expect(status.textContent).toContain(format("en", "dialog.sessionModel.doneRecordedLaunch", { session: isolate("Fix bug") }));
 });

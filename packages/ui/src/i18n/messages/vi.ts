@@ -4281,7 +4281,7 @@ export const vi: Translation<"other"> = {
   "scheduledTasks.new": "Tác vụ đã lên lịch mới",
   "scheduledTasks.listFailedTitle": "Không đọc được các tác vụ đã lên lịch",
   "scheduledTasks.empty": "Chưa có tác vụ đã lên lịch",
-  "scheduledTasks.empty.description": "Bạn có thể tự tạo tác vụ hoặc nhờ tác tử tạo giúp. Đến giờ đã đặt, tác vụ sẽ bắt đầu một phiên và gửi prompt của bạn vào phiên đó.",
+  "scheduledTasks.empty.description": "Bạn có thể tự tạo tác vụ hoặc nhờ tác tử tạo giúp.",
   "scheduledTasks.noWorkspaces": "Hãy thêm một không gian làm việc trước. Tác vụ đã lên lịch khởi động phiên trong đó.",
   "scheduledTasks.noWorkspaces.description": "Tác vụ đã lên lịch khởi động phiên trong một không gian làm việc.",
   "scheduledTasks.actionsLabel": "Thao tác cho tác vụ đã lên lịch {name}",

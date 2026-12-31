@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "./i18n/catalog";
 import { act } from "react";
 import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
@@ -106,15 +107,15 @@ it("offers a project session's Report panel only while that session has pages, l
   const { request, push } = mountApp();
   await pressElement(row("First work"));
   expect(request).toHaveBeenCalledWith({ type: "list_pages", session: "s-one" });
-  expect(toggle("Hide report panel")).toBeNull();
-  expect(toggle("Show report panel")).toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))).toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.show"))).toBeNull();
   expect(reportCard()).toBeNull();
   // Files is the project's, there with the session selected.
   expect(filesCard()).not.toBeNull();
 
   // A page arrives: the panel opens beside Files, like a hub session's does by default.
   await push("s-one", "page-1");
-  expect(toggle("Hide report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))).not.toBeNull();
   expect(reportSession()).toBe("s-one");
   expect(filesCard()).not.toBeNull();
 });
@@ -129,8 +130,8 @@ it("shows the selected session's own pages, and no Report panel for one with non
   expect(reportSession()).toBe("s-two");
   await pressElement(row("No pages"));
   expect(reportCard()).toBeNull();
-  expect(toggle("Hide report panel")).toBeNull();
-  expect(toggle("Show report panel")).toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))).toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.show"))).toBeNull();
   // The project's panels are still there.
   expect(filesCard()).not.toBeNull();
 });
@@ -145,7 +146,7 @@ it("keeps Files and Terminal shared across a project's sessions and the Report p
   // Closing the Report panel of one session leaves the other's, and does not touch Files.
   await pressElement(toggle("Hide report panel"));
   expect(reportCard()).toBeNull();
-  expect(toggle("Show report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.show"))).not.toBeNull();
   expect(filesCard()).not.toBeNull();
   await pressElement(row("Second work"));
   expect(reportSession()).toBe("s-two");
@@ -207,11 +208,11 @@ it("counts only unseen pages, keeping focus, and leaves the pages not yet shown 
   await pressElement(row("First work"));
   await push("s-one", "first");
   // The panel is on screen showing it, so it is seen at once.
-  expect(toggle("Hide report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))).not.toBeNull();
   await pressElement(toggle("Hide report panel"));
   await receive({ type: "page_list", id: null, session_id: "s-one", pages: [pageOf("older", "s-one", markdownContent("Old"), 1)] });
   await receive({ type: "page_submission", session_id: "s-one", page: "older", submission: { note: "x" }, submission_revision: 1 });
-  expect(toggle("Show report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.show"))).not.toBeNull();
   await pressElement(row("Second work"));
   const focused = row("Second work")!;
   act(() => focused.focus());
@@ -239,16 +240,16 @@ it("counts only unseen pages, keeping focus, and leaves the pages not yet shown 
 
   // The revision is seen immediately. The next report waits for the reader.
   await pressElement(byLabel("Next page", reportCard()!));
-  expect(toggle("Hide report panel")).toBe(button);
+  expect(toggle(messageText("en", "titleBar.report.hide"))).toBe(button);
   await edit("second", 2);
-  expect(toggle("Hide report panel")).toBe(button);
+  expect(toggle(messageText("en", "titleBar.report.hide"))).toBe(button);
   await push("s-one", "third");
   expect(reportCard()!.textContent).toContain("3 / 4");
   expect(toggle("Hide report panel (1 unseen page)")).toBe(button);
   expect(button.closest(partSelector.badgeAnchor)!.lastElementChild!.textContent).toBe("1");
   await pressElement(byLabel("Next page", reportCard()!));
   expect(reportCard()!.textContent).toContain("4 / 4");
-  expect(toggle("Hide report panel")).toBe(button);
+  expect(toggle(messageText("en", "titleBar.report.hide"))).toBe(button);
 });
 
 it("shows how many of the reports an agent wrote at once are unseen, taking one off for each page the user reads", async () => {
@@ -288,12 +289,12 @@ it("shows how many of the reports an agent wrote at once are unseen, taking one 
   await next();
   expect(toggle("Hide report panel (1 unseen page)")).not.toBeNull();
   await next();
-  expect(toggle("Hide report panel")).not.toBeNull();
-  expect(toggle("Hide report panel")!.closest(partSelector.badgeAnchor)!.textContent).toBe("");
+  expect(toggle(messageText("en", "titleBar.report.hide"))).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))!.closest(partSelector.badgeAnchor)!.textContent).toBe("");
 
   // Closing and reopening it later shows nothing more to read.
   await pressElement(toggle("Hide report panel"));
-  expect(toggle("Show report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.show"))).not.toBeNull();
 });
 
 it.each(["docked", "unpinned", "narrow"])("reopens a closed %s report on the next live page", async (mode) => {
@@ -306,9 +307,9 @@ it.each(["docked", "unpinned", "narrow"])("reopens a closed %s report on the nex
   }
   await push("s-one", "page-1");
   await pressElement(toggle("Hide report panel"));
-  expect(toggle("Show report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.show"))).not.toBeNull();
   await push("s-one", "page-2");
-  expect(toggle("Hide report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))).not.toBeNull();
   expect(reportCard()!.textContent).toContain("2 / 2");
 });
 
@@ -328,13 +329,13 @@ it("keeps unseen pages per session and drops the pages deleted while Report is c
   expect(toggle("Show report panel (1 unseen page)")).not.toBeNull();
   // Opening one session's panel shows its only unseen page, and leaves the other session's count alone.
   await pressElement(toggle("Show report panel (1 unseen page)"));
-  expect(toggle("Hide report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))).not.toBeNull();
   await pressElement(row("First work"));
   expect(toggle("Show report panel (2 unseen pages)")).not.toBeNull();
   await receive({ type: "pages_deleted", session_id: "s-one", pages: ["a"] });
   expect(toggle("Show report panel (1 unseen page)")).not.toBeNull();
   await receive({ type: "pages_deleted", session_id: "s-one", pages: ["b"] });
-  expect(toggle("Show report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.show"))).not.toBeNull();
 });
 
 it("caps the visible Report badge while keeping the full count in the button name", async () => {
@@ -356,12 +357,12 @@ it("follows a deletion live: the pager's pages go, and the panel and its toggle 
 
   await receive({ type: "pages_deleted", session_id: "s-one", pages: ["page-1"] });
   expect(reportSession()).toBe("s-one");
-  expect(toggle("Hide report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))).not.toBeNull();
 
   await receive({ type: "pages_deleted", session_id: "s-one", pages: ["page-2"] });
   expect(reportCard()).toBeNull();
-  expect(toggle("Hide report panel")).toBeNull();
-  expect(toggle("Show report panel")).toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))).toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.show"))).toBeNull();
   expect(filesCard()).not.toBeNull();
 
   // A page pushed afterwards brings it back, still open as it was.
@@ -394,7 +395,7 @@ it("rechecks unseen pages of a closed workspace Report after a snapshot without 
   expect(reportCard()).toBeNull();
   expect(toggle("Show report panel (1 unseen page)")).not.toBeNull();
   await receive({ type: "pages_deleted", session_id: session.id, pages: ["kept"] });
-  expect(toggle("Show report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.show"))).not.toBeNull();
 });
 
 /** What the daemon lists for `s-one`: a page from before the window opened, then `ids`, oldest first. */
@@ -518,7 +519,7 @@ it("keeps a project session's Report panel and its toggle through a snapshot, un
   request.mockClear();
   await resnapshot();
   expect(reportCard()).toBe(card);
-  expect(toggle("Hide report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))).not.toBeNull();
   expect(filesCard()).not.toBeNull();
   // One listing for the new snapshot, not one from the window and one from the panel.
   expect(request.mock.calls.filter(([message]) => (message as { type: string }).type === "list_pages")).toHaveLength(1);
@@ -529,8 +530,8 @@ it("keeps a session known to have no pages out of the pane through a snapshot", 
   await pressElement(row("No pages"));
   await resnapshot();
   expect(reportCard()).toBeNull();
-  expect(toggle("Hide report panel")).toBeNull();
-  expect(toggle("Show report panel")).toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))).toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.show"))).toBeNull();
 });
 
 it("offers the Report panel when listing a project session's pages fails, so its own failure card can say why", async () => {
@@ -540,7 +541,7 @@ it("offers the Report panel when listing a project session's pages fails, so its
     return defaultDaemonReply(body);
   });
   await pressElement(row("First work"));
-  expect(toggle("Hide report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))).not.toBeNull();
   expect(reportSession()).toBe("s-one");
 });
 
@@ -551,7 +552,7 @@ it("clears a failed listing once the store holds a list, so a later snapshot doe
     return defaultDaemonReply(body);
   });
   await pressElement(row("First work"));
-  expect(toggle("Hide report panel")).not.toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))).not.toBeNull();
 
   // Try again answers, and then every page is deleted; the daemon answers listings from here on.
   request.mockImplementation(async (body: ClientRequestBody) => defaultDaemonReply(body));
@@ -561,8 +562,8 @@ it("clears a failed listing once the store holds a list, so a later snapshot doe
 
   await resnapshot();
   expect(reportCard()).toBeNull();
-  expect(toggle("Hide report panel")).toBeNull();
-  expect(toggle("Show report panel")).toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.hide"))).toBeNull();
+  expect(toggle(messageText("en", "titleBar.report.show"))).toBeNull();
 });
 
 it("takes back an open Report card revealed by hover when the last page is deleted, handing focus on", async () => {

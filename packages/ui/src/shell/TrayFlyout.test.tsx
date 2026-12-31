@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
@@ -147,7 +148,7 @@ it("draws a tab per daemon, marks a raised one and names it so, then the chosen 
   // A divider before Check for updates and another before Quit completely, none between Check for updates and Open
   // board.
   const order = Array.from(container.querySelectorAll<HTMLElement>("[role=separator], [role=menuitem]")).map((element) => (element.getAttribute("role") === "separator" ? "-" : (element.getAttribute("aria-label") ?? element.textContent)));
-  expect(order.slice(-6)).toEqual(["Claude, 5h 80% remaining", "-", "Check for updates", "Open board", "-", "Quit completely"]);
+  expect(order.slice(-6)).toEqual(["Claude, 5h 80% remaining", "-", messageText("en", "settings.updates.check"), "Open board", "-", "Quit completely"]);
   expect(container.querySelector(".tray-flyout-picture")).not.toBeNull();
   expect(rowNamed(container, "3 more…").getAttribute("aria-disabled")).toBe("true");
 });
@@ -158,7 +159,7 @@ it("shows another tab's lines on choosing it and keeps the shared lines", async 
   expect(tabs(container)[1].getAttribute("aria-selected")).toBe("true");
   expect(container.textContent).not.toContain("Fix the tests");
   // The tab lists nothing, so the menu starts at Check for updates, with no divider above it.
-  expect(rows(container).map((row) => row.textContent)).toEqual(["Check for updates", "Open board", "Disconnect", "Quit completely"]);
+  expect(rows(container).map((row) => row.textContent)).toEqual([messageText("en", "settings.updates.check"), "Open board", "Disconnect", "Quit completely"]);
   expect(container.querySelectorAll("[role=separator]").length).toBe(1);
 });
 
@@ -207,7 +208,7 @@ it("has no tab strip for one tab, and focuses its first line when shown", async 
 it("starts with Check for updates, under no divider, when the daemon lists nothing", async () => {
   model = { ...SINGLE, panels: [[]] };
   const container = await mount();
-  expect(rows(container).map((row) => row.textContent)).toEqual(["Check for updates", "Open board", "Quit completely"]);
+  expect(rows(container).map((row) => row.textContent)).toEqual([messageText("en", "settings.updates.check"), "Open board", "Quit completely"]);
   expect(container.querySelector("[role=menu]")!.firstElementChild!.getAttribute("role")).not.toBe("separator");
   expect(container.querySelectorAll("[role=separator]").length).toBe(1);
 });
@@ -474,8 +475,8 @@ it("tells of a choice the shell could not be handed, announced, at the top of th
   const container = await mount();
   await press(rowNamed(container, "Fix the tests"));
   const alert = alertIn(container)!;
-  expect(alert.textContent).toBe("Could not carry out the choice");
-  expect(container.textContent).toContain("Try again. If it keeps happening, restart the app.");
+  expect(alert.textContent).toBe(messageText("en", "trayFlyout.chooseFailed"));
+  expect(container.textContent).toContain(messageText("en", "trayFlyout.failedRemedy"));
   // The first thing in the flyout's content, above the tab strip.
   expect(container.querySelector(".w-max")!.firstElementChild!.contains(alert)).toBe(true);
 
@@ -497,7 +498,7 @@ it("speaks a choice that fails again in the same words anew", async () => {
   const first = alertIn(container)!;
   await press(rowNamed(container, "Fix the tests"));
   const second = alertIn(container)!;
-  expect(second.textContent).toBe("Could not carry out the choice");
+  expect(second.textContent).toBe(messageText("en", "trayFlyout.chooseFailed"));
   expect(container.querySelectorAll("[role=alert]")).toHaveLength(1);
   expect(second).not.toBe(first);
   expect(first.isConnected).toBe(false);
@@ -508,13 +509,13 @@ it("words the Alert by what failed last, a choice or an Esc, with the shell's re
   close.mockRejectedValueOnce(new Error("gone"));
   const container = await mount();
   await press(rowNamed(container, "Fix the tests"));
-  expect(alertIn(container)!.textContent).toBe("Could not carry out the choice");
+  expect(alertIn(container)!.textContent).toBe(messageText("en", "trayFlyout.chooseFailed"));
   const row = rowNamed(container, "Fix the tests");
   act(() => row.focus());
   await key(row, "Escape");
-  expect(alertIn(container)!.textContent).toBe("Could not close the menu");
-  expect(container.textContent).toContain("Try again. If it keeps happening, restart the app.");
-  expect(container.textContent).not.toContain("Could not carry out the choice");
+  expect(alertIn(container)!.textContent).toBe(messageText("en", "trayFlyout.closeFailed"));
+  expect(container.textContent).toContain(messageText("en", "trayFlyout.failedRemedy"));
+  expect(container.textContent).not.toContain(messageText("en", "trayFlyout.chooseFailed"));
   expect(choose).toHaveBeenCalledOnce();
   expect(close).toHaveBeenCalledOnce();
 });

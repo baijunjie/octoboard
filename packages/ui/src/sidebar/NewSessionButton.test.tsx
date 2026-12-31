@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // Loaded first, as `main.tsx` loads it, so a guard that swallows the window's focus events fails this test.
+import { messageText } from "../i18n/catalog";
 import "../input/focusGuard";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -151,7 +152,7 @@ it("keeps the quick form focusable, named for the action and described by why it
   expect(button().getAttribute("aria-disabled")).toBe("true");
   expect(button().getAttribute("aria-label")).toBe("New session with defaults");
   const reason = document.getElementById(button().getAttribute("aria-describedby")!);
-  expect(reason?.textContent).toBe("No available account");
+  expect(reason?.textContent).toBe(messageText("en", "sidebar.project.openSessionQuickUnavailable"));
   // A press does nothing: it neither quick-creates nor opens a session.
   click();
   expect(onQuickCreate).not.toHaveBeenCalled();

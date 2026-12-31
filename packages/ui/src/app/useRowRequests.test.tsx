@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -60,6 +61,6 @@ it("raises an alert titled for the failed pull, with its remedy, when the daemon
     throw new CodedError("This branch has no upstream to pull from.", "no_upstream_to_pull", {});
   }, undefined, showNotice);
   await act(async () => requests().stablePullProjectBranch(website));
-  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ title: "Could not pull the branch", error: expect.objectContaining({ code: "no_upstream_to_pull" }), sharedRecovery: "noUpstream" })]);
+  expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({ title: messageText("en", "sidebar.project.pullFailedTitle"), error: expect.objectContaining({ code: "no_upstream_to_pull" }), sharedRecovery: "noUpstream" })]);
   expect(showNotice).not.toHaveBeenCalled();
 });

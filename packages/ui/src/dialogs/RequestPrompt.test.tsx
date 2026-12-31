@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -61,5 +62,5 @@ it("keeps a long text in a block of bounded height that scrolls on its own, name
   expect(scroller.hasAttribute("aria-label")).toBe(false);
   expect(scroller.getAttribute("aria-labelledby")).toBe(trigger(container).id);
   expect(trigger(container).id).not.toBe("");
-  expect(trigger(container).textContent).toBe("Prompt written by the session");
+  expect(trigger(container).textContent).toBe(format("en", "dialog.sessionRequest.prompt.prompt"));
 });

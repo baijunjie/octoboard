@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act, useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { setInteractionModality } from "react-aria";
@@ -66,7 +67,7 @@ it("says the model list's failure again each time the section is opened, once, a
   const { toggle, exposedStatuses, request } = mount();
   toggle();
   expect(exposedStatuses()).toEqual([""]);
-  await vi.waitFor(() => expect(exposedStatuses()).toEqual(["Something unexpected went wrong."]), UNTIL_SHOWN);
+  await vi.waitFor(() => expect(exposedStatuses()).toEqual([format("en", "error.unexpected.summary")]), UNTIL_SHOWN);
   // A thrown error is a failure the application has no words for: the region says the generic sentence,
   // and the error's own message stays in the mark's popover.
   expect(document.body.textContent).not.toContain("Fixture has no models");
@@ -82,8 +83,8 @@ it("says the model list's failure again each time the section is opened, once, a
   observer.observe(region, { childList: true, characterData: true, subtree: true });
   onTestFinished(() => observer.disconnect());
   await firstWriteDelayPassed();
-  expect(exposedStatuses()).toEqual(["Something unexpected went wrong."]);
-  expect(writes).toEqual(["Something unexpected went wrong."]);
+  expect(exposedStatuses()).toEqual([format("en", "error.unexpected.summary")]);
+  expect(writes).toEqual([format("en", "error.unexpected.summary")]);
   expect(request).toHaveBeenCalledTimes(2);
 });
 

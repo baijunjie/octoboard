@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -692,7 +693,7 @@ describe("Quote", () => {
       expect(calls).toEqual([]);
       expect(set).toEqual(["first"]);
       expect(errorAlerts.getSnapshot()).toHaveLength(1);
-      expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not quote the selection", message });
+      expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: messageText("en", "common.quoteFailed"), message });
     });
 
     it("drops a Quote still waiting for the close when the menu is opened again first", async () => {
@@ -722,6 +723,6 @@ describe("Quote", () => {
     expect(revealInput).not.toHaveBeenCalled();
     expect(set).toEqual(["first"]);
     expect(errorAlerts.getSnapshot()).toHaveLength(1);
-    expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not quote the selection", message });
+    expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: messageText("en", "common.quoteFailed"), message });
   });
 });

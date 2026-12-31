@@ -178,7 +178,7 @@ it("hands the draft back in a warning about a message sent with it, the text the
   deliver(notice("message_sent_with_draft", { detail: "half a sentence" }));
   const alert = shownAlert()!;
   expect(tone(alert)).toEqual({ icon: ["alert-dialog__icon--warning"], danger: [] });
-  expect(alert.querySelector("h2")?.textContent).toBe("Message may have been sent with the draft");
+  expect(alert.querySelector("h2")?.textContent).toBe(format("en", "daemon.message_sent_with_draft.alertTitle"));
   expect(plain(alert)).toContain("Hub");
   expect(plain(alert)).toContain("half a sentence");
   expect(plain(alert)).not.toContain("Report issue");
@@ -200,7 +200,7 @@ it("keeps what the system said behind Error details in a warning that carries it
 it("tells the variants of one code apart: unsent while its submit key is retried is a warning, given up a failure", () => {
   const { deliver } = mountWindow();
   deliver(notice("message_not_sent", { submit_retry: "once" }));
-  expect(shownAlert()!.querySelector("h2")?.textContent).toBe("Message not yet confirmed as sent");
+  expect(shownAlert()!.querySelector("h2")?.textContent).toBe(format("en", "daemon.message_not_sent.retry.alertTitle"));
   expect(tone(shownAlert()!).icon).toEqual(["alert-dialog__icon--warning"]);
   act(() => errorAlerts.acknowledge());
   deliver(notice("message_not_sent", {}));

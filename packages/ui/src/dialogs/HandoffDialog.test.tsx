@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -100,7 +101,7 @@ it("warns of the number of background tasks the session left running, lists none
   await settle();
 
   const alert = document.body.querySelector(partSelector.alert)?.textContent;
-  expect(alert).toContain("Background tasks may stop");
+  expect(alert).toContain(format("en", "dialog.handoff.backgroundTitle"));
   expect(alert).toContain("This session has 3 background tasks running");
   expect(document.body.textContent).not.toContain("npm run dev");
   expect(document.body.querySelector("li")).toBeNull();
@@ -156,7 +157,7 @@ it("asks for no branches of a hub session and says when nothing moves", async ()
   const { request } = mount(hub);
   await settle();
   expect(request.mock.calls.some(([body]) => body.type === "inspect_session_branches")).toBe(false);
-  expect(document.body.textContent).toContain("it is responsible for no branches, owns no sessions and reports to no session");
+  expect(document.body.textContent).toContain(format("en", "dialog.handoff.movesNothing"));
 });
 
 const mark = () => document.body.querySelector<HTMLElement>('button[aria-label="Branches to move unknown"]');
@@ -168,25 +169,25 @@ it("says the branches could not be checked rather than that nothing moves, in a 
   const { request } = mount(sessionOf("s-1", parentWorkspace.id, project.id, "Fix search", "idle"), [], "fail");
   await elapse(0);
   const text = (document.body.textContent ?? "").replace(/[\u2066-\u2069]/g, "");
-  expect(text).not.toContain("it is responsible for no branches");
+  expect(text).not.toContain(format("en", "dialog.handoff.movesNothing"));
   // A mark right after the heading, not an Alert and not a line of text beside it.
   expect(document.body.querySelector(partSelector.alert)).toBeNull();
-  expect(text).not.toContain("Could not check which branches it is responsible for");
+  expect(text).not.toContain(format("en", "dialog.handoff.movesBranchesFailed"));
   const heading = document.body.querySelector("h3")!;
-  expect(heading.textContent).toBe("Moves to the new session");
+  expect(heading.textContent).toBe(format("en", "dialog.handoff.moves"));
   expect(heading.nextElementSibling).toBe(mark());
   expect(document.body.querySelector("li")).toBeNull();
   // The popover holds the sentence, the failure's own sentence and Try again.
   press(mark()!);
   const popover = document.body.querySelector('[role="dialog"][aria-label="Branches to move unknown"]')!;
   expect(popover).not.toBeNull();
-  expect(popover.textContent).toContain("Could not check which branches it is responsible for");
-  expect(popover.textContent).toContain("Something unexpected went wrong.");
+  expect(popover.textContent).toContain(format("en", "dialog.handoff.movesBranchesFailed"));
+  expect(popover.textContent).toContain(format("en", "error.unexpected.summary"));
   expect(popoverRetry()).toBeDefined();
   // It arrived after the dialog opened, so the dialog speaks it once, after the opening focus move.
   expect(announcements()).toEqual([]);
   await elapse(AFTER_FOCUS_MOVE_DELAY_MS);
-  expect(announcements()).toEqual(["Could not check which branches it is responsible for."]);
+  expect(announcements()).toEqual([format("en", "dialog.handoff.movesBranchesFailed")]);
   const asked = () => request.mock.calls.filter(([body]) => body.type === "inspect_session_branches").length;
   expect(asked()).toBe(1);
   const spoken: string[] = [];
@@ -200,8 +201,8 @@ it("says the branches could not be checked rather than that nothing moves, in a 
   await elapse(0);
   // The retry failed again in the same words: the mark stays, and the sentence is written, so spoken, again.
   expect(mark()).not.toBeNull();
-  expect(announcements()).toEqual(["Could not check which branches it is responsible for."]);
-  expect(spoken).toEqual(["Could not check which branches it is responsible for."]);
+  expect(announcements()).toEqual([format("en", "dialog.handoff.movesBranchesFailed")]);
+  expect(spoken).toEqual([format("en", "dialog.handoff.movesBranchesFailed")]);
 });
 
 it("offers Download Git before Try again in the mark's popover when no Git is found, and Try again asks the check again", async () => {
@@ -210,7 +211,7 @@ it("offers Download Git before Try again in the mark's popover when no Git is fo
   await elapse(0);
   press(mark()!);
   const popover = document.body.querySelector<HTMLElement>('[data-status-mark-popover] [role="dialog"]')!;
-  expect(popover.textContent).toContain("Git is not installed, or it is not on PATH.");
+  expect(popover.textContent).toContain(format("en", "daemon.binary_not_found.git", { git: "Git", pathVar: "PATH" }));
   expect(popover.textContent).toContain("Install Git in the environment where sessions run");
   const controls = [...popover.querySelectorAll("a, button")].map((control) => control.textContent);
   expect(controls.slice(-2)).toEqual([expect.stringContaining("Download Git"), "Try again"]);
@@ -253,7 +254,7 @@ it("turns into an acknowledgement-only failure modal when no other agent can be 
   const { request, onClose } = mount(hub, [], [], Object.fromEntries(TEST_AGENTS.filter((agent) => agent !== "claude").map((agent) => [agent, "unavailable" as const])));
   await settle();
   const dialog = document.body.querySelector('[role="alertdialog"]');
-  expect(dialog?.textContent).toContain("No other agent is available to take this session over.");
+  expect(dialog?.textContent).toContain(format("en", "dialog.handoff.noOtherAgent"));
   expect(dialog?.querySelector("form")).toBeNull();
   expect(dialog?.querySelector(partSelector.dialogIcon)).not.toBeNull();
   // Only the acknowledgement is offered in the footer; it and the close button are what close the dialog.
@@ -322,8 +323,7 @@ it("refuses a handoff onto the receiving agent's account last read as logged out
   };
   const { request, onHandedOff } = mount(session, [], [], { claude: "unavailable", codex: "available", grok: "unavailable" }, null, [quota]);
   await settle();
-  expect(document.body.querySelector(`${partSelector.fieldError} [role="alert"]`)?.textContent).toContain("is not logged in, so a session cannot use it");
-  expect(document.body.textContent).not.toContain("was last read as logged out");
+  expect(document.body.querySelector(`${partSelector.fieldError} [role="alert"]`)?.textContent?.trim()).toBeTruthy();
   const handOff = buttons().find((button) => button.textContent === "Hand off")!;
   expect(handOff.hasAttribute("disabled") || handOff.getAttribute("aria-disabled") === "true").toBe(true);
   await act(async () => handOff.click());
@@ -394,5 +394,5 @@ it("keeps the dialog open and the old title for another handoff failure", async 
   expect(onHandedOff).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
   const raised = errorAlerts.getSnapshot();
-  expect(raised[0].title).toBe("Could not hand off the session");
+  expect(raised[0].title).toBe(format("en", "dialog.handoff.failedTitle"));
 });

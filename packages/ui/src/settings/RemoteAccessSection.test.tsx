@@ -18,7 +18,7 @@ import { MACOS_MACHINE, remoteAccessOf } from "../fixtures/builders";
 import { fakeTimers } from "../test/clock";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { acknowledgeAllAlerts } from "../test/alertQueue";
-import { translatorFor } from "../i18n/catalog";
+import { messageText, translatorFor } from "../i18n/catalog";
 import { LanguageProvider } from "../i18n/react";
 import { partSelector } from "../primitives";
 import type { PlatformAdapter } from "../platform";
@@ -211,7 +211,7 @@ it("asks before turning remote access on, and sends nothing when the confirmatio
     permissionCopy("settings.remoteAccess.confirm.keyApp"),
   ]);
   expect(buttonNamed(confirmation, permissionCopy("settings.remoteAccess.confirm.confirm"))).toBeDefined();
-  expect(confirmation.textContent).toContain("including running any command");
+  expect(confirmation.textContent).toContain(messageText("en", "settings.remoteAccess.confirm.access"));
   expect(confirmation.textContent).toContain("The key lasts until you rotate it");
   expect(dialog()?.textContent).not.toMatch(/browser|bookmarks/i);
   expect(dialog()?.textContent).toContain("SSH login");
@@ -222,7 +222,7 @@ it("asks before turning remote access on, and sends nothing when the confirmatio
 it("warns in the confirmation that SSH reachable from outside the local network should take keys only", async () => {
   const { container } = await mount(remoteAccessOf());
   await act(async () => switchOf(container).click());
-  expect(dialog()?.textContent).toContain("allow key sign-in only");
+  expect(dialog()?.textContent).toContain(messageText("en", "settings.remoteAccess.confirm.password"));
   expect(dialog()?.querySelector("a")).toBeNull();
 });
 
@@ -231,7 +231,7 @@ it("links the guides for connecting from another network and for turning off pas
   const hrefOf = (name: string) => [...container.querySelectorAll("a")].find((anchor) => anchor.textContent?.includes(name))?.getAttribute("href");
   expect(hrefOf("Connecting from another network")).toBe("https://octoboard.dev/docs/remote-connections/#from-another-network");
   expect(hrefOf("How to turn off password sign-in")).toBe("https://octoboard.dev/docs/remote-connections/#turn-off-password-sign-in");
-  expect(container.textContent).toContain("Anyone who can reach this computer’s SSH can try its account password.");
+  expect(container.textContent).toContain(messageText("en", "settings.remoteAccess.password.description"));
 });
 
 it("leaves the browser port out of the confirmation, where the daemon has one too", async () => {
@@ -268,7 +268,7 @@ it("puts the SSH server first, then the switch, then the connection details and 
 it("leads with a sentence about another device's app that does not mention the browser", async () => {
   const { container } = await mount(WITH_DETAILS);
   const lead = [...container.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.startsWith("Use this computer’s app"))!;
-  expect(lead.textContent).toContain("another device’s own app");
+  expect(lead.textContent).toContain(messageText("en", "settings.remoteAccess.leadApp"));
   expect(lead.textContent).not.toMatch(/browser/i);
 });
 
@@ -309,8 +309,8 @@ it("shows no connection details when the daemon gives none, or while off", async
 
 it("names the device action, SSH tab and fill button in order as references", async () => {
   const { container } = await mount(WITH_DETAILS);
-  const description = [...container.querySelectorAll("[data-settings-search-id='remote-access.connection'] *")].find((node) => node.textContent?.startsWith("On the other device"));
-  expect(chipsOf(description!)).toEqual(["Add remote device", "SSH", "Fill in from connection details…"]);
+  const description = container.querySelector("[data-settings-search-id='remote-access.connection'] [data-setting-description]");
+  expect(chipsOf(description!)).toEqual(["Add remote device", "SSH", messageText("en", "remoteDaemons.form.details.fill")]);
 });
 
 it("offers the connection details and no more when a search finds only them", async () => {
@@ -331,20 +331,19 @@ it("offers Rotate key while either way in serves, and not while nothing does", a
 
 it("words Rotate key as shared with browser access where there is a browser port and for other devices' apps alone where there is none, and rotates once confirmed", async () => {
   const appOnly = await mount(SERVING);
-  expect(appOnly.container.textContent).toContain("A new key disconnects the apps of other devices");
+  expect(appOnly.container.textContent).toContain(messageText("en", "settings.remoteAccess.rotate.descriptionApp"));
   expect(appOnly.container.textContent).not.toMatch(/browser/i);
   await act(async () => buttonNamed(appOnly.container, "Rotate key")!.click());
-  expect(dialog()?.textContent).toContain("The key that other devices’ apps use is replaced.");
+  expect(dialog()?.textContent).toContain(messageText("en", "settings.remoteAccess.rotate.confirmMessageApp"));
   expect(dialog()?.textContent).not.toMatch(/browser/i);
   await act(async () => buttonNamed(dialog()!, "Cancel")!.click());
   appOnly.container.remove();
 
   const { container } = await mount(BROWSER_SERVING);
-  expect(container.textContent).toContain("Browser and SSH access share one key.");
+  expect(container.textContent).toContain(messageText("en", "settings.remoteAccess.rotate.descriptionShared"));
   await act(async () => buttonNamed(container, "Rotate key")!.click());
   expect(request).not.toHaveBeenCalled();
-  expect(dialog()?.textContent).toContain("Browser pages and apps connected over SSH");
-  expect(dialog()?.textContent).toContain("reconnect with the new key by themselves");
+  expect(dialog()?.textContent).toContain(messageText("en", "settings.remoteAccess.rotate.confirmMessageShared"));
   await act(async () => buttonNamed(dialog()!, "Rotate")!.click());
   expect(request).toHaveBeenCalledWith({ type: "rotate_owner_key" });
 });
@@ -382,7 +381,7 @@ it("says why remote access is not served, beside the daemon's own words", async 
     remoteAccessOf({ allowed: true, state: "failed", failure: { reason: "not_private", detail: "/Users/me/.octoboard is not private" } }),
   );
   expect(container.textContent).toContain("App access over SSH is on, but apps cannot connect");
-  expect(container.textContent).toContain("is not private to your account");
+  expect(container.textContent).toContain(messageText("en", "settings.remoteAccess.failed.notPrivateApp"));
   expect(container.textContent).toContain("another device’s app connects through");
   expect(container.textContent).not.toMatch(/browser/i);
   // The daemon's own words are behind the alert's Details button.
@@ -417,7 +416,7 @@ it("shows Remote Login off with the way to System Settings, worded for another d
   const off = await mount(SERVING);
   const offRow = off.container.querySelector("[data-settings-search-id='remote-access.remote-login']")!;
   expect(offRow.textContent).toMatch(/^Remote Login\s*Off\..*go to General > Sharing, then turn on Remote Login\./s);
-  expect(offRow.textContent).toContain("Apps on other devices need SSH sign-in");
+  expect(offRow.textContent).toContain(messageText("en", "settings.remoteAccess.sshApp"));
   expect(offRow.textContent).not.toMatch(/browser/i);
   expect(offRow.textContent).not.toContain("macOS");
   await act(async () => buttonNamed(off.container, "Open System Settings")!.click());
@@ -428,12 +427,12 @@ it("words the SSH server row for the app alone without a browser port, and for t
   loginStatus.mockResolvedValue(true);
   const app = await mount(SERVING);
   const appRow = app.container.querySelector("[data-settings-search-id='remote-access.remote-login']")!;
-  expect(appRow.textContent).toContain("Apps on other devices need SSH sign-in");
+  expect(appRow.textContent).toContain(messageText("en", "settings.remoteAccess.sshApp"));
   expect(appRow.textContent).not.toMatch(/browser/i);
   app.container.remove();
   const both = await mount(BROWSER_OFF);
   const bothRow = both.container.querySelector("[data-settings-search-id='remote-access.remote-login']")!;
-  expect(bothRow.textContent).toContain("Apps and browsers on other devices need SSH sign-in");
+  expect(bothRow.textContent).toContain(messageText("en", "settings.remoteAccess.sshBoth"));
 });
 
 it("names OpenSSH Server on Windows, with the way to Settings while it is not running", async () => {
@@ -441,7 +440,7 @@ it("names OpenSSH Server on Windows, with the way to Settings while it is not ru
   const { container } = await mount(remoteAccessOf({ ...SERVING, browser_port: 3369 }), WINDOWS);
   expect(container.textContent).toContain("OpenSSH Server");
   expect(container.textContent).toContain("add OpenSSH Server under System > Optional features");
-  expect(container.textContent).toContain("Apps and browsers on other devices need SSH sign-in");
+  expect(container.textContent).toContain(messageText("en", "settings.remoteAccess.sshBoth"));
   expect(container.textContent).not.toContain("Remote Login");
   await act(async () => buttonNamed(container, "Open Settings")!.click());
   expect(openLoginSettings).toHaveBeenCalled();
@@ -569,17 +568,17 @@ it("asks before turning browser access on, naming the cost of the browser port, 
     await act(async () => browserSwitch(container).click());
     expect(request).not.toHaveBeenCalled();
     const confirmation = dialog()!;
-    expect(confirmation.textContent).toContain("Allow browser access?");
+    expect(confirmation.textContent).toContain(messageText("en", "settings.remoteAccess.browserAccess.confirmTitle"));
     expect(permissionParagraphs(confirmation).slice(0, 2)).toEqual([
       permissionCopy("settings.remoteAccess.confirm.access"),
       permissionCopy("settings.remoteAccess.confirm.key"),
     ]);
     expect(buttonNamed(confirmation, permissionCopy("settings.remoteAccess.confirm.confirm"))).toBeDefined();
-    expect(confirmation.textContent).toContain("including running any command");
+    expect(confirmation.textContent).toContain(messageText("en", "settings.remoteAccess.confirm.access"));
     expect(confirmation.textContent).toContain("The key lasts until you rotate it");
-    expect(dialog()?.textContent).toContain("can take the browser port");
-    expect(dialog()?.textContent).toContain("sends them the key");
-    expect(dialog()?.textContent).toContain("bookmarks and sync");
+    expect(dialog()?.textContent).toContain(messageText("en", "settings.remoteAccess.confirm.port"));
+    expect(dialog()?.textContent).toContain(messageText("en", "settings.remoteAccess.confirm.portKey"));
+    expect(dialog()?.textContent).toContain(messageText("en", "settings.remoteAccess.confirm.key"));
     expect(dialog()?.textContent).not.toContain("SSH login");
     await act(async () => buttonNamed(dialog()!, "Cancel")!.click());
     expect(request).not.toHaveBeenCalled();
@@ -616,7 +615,7 @@ it("groups both forwarding steps in a single row and explains the cost of a port
   const steps = container.querySelector("[data-settings-search-id='remote-access.browser-forward']")!;
   expect(steps.textContent).toContain("Step 1.");
   expect(steps.textContent).toContain("Step 2.");
-  expect(container.textContent).toContain("Changing the port disconnects pages open at the old port.");
+  expect(container.textContent).toContain(messageText("en", "settings.remoteAccess.portChange"));
 });
 
 it("opens the local address in the default browser, copies it, and has Step 2 point at it", async () => {
@@ -633,7 +632,7 @@ it("opens the local address in the default browser, copies it, and has Step 2 po
   await act(async () => local.querySelector<HTMLButtonElement>("[aria-label='Copy local address']")!.click());
   expect(writeText).toHaveBeenLastCalledWith("http://127.0.0.1:4000/?key=abc");
   const step2 = container.querySelector("[data-settings-search-id='remote-access.browser-forward']")!;
-  expect(step2.textContent).toContain("Step 2. Open the local address above");
+  expect(step2.textContent).toContain(messageText("en", "settings.remoteAccess.stepTwo"));
 
   expect(step2.textContent).not.toContain("http://127.0.0.1");
 });
@@ -675,7 +674,7 @@ it("says that the port could not be opened, beside the daemon's own words", asyn
 
 it("words a browser port that is the daemon's own port", async () => {
   const { container } = await mount(remoteAccessOf({ browser_port: 3369, browser_allowed: true, browser_state: "failed", browser_failure: { reason: "port_is_daemons", detail: "both are 3369" } }));
-  expect(container.textContent).toContain("The browser port is the port the app itself uses.");
+  expect(container.textContent).toContain(messageText("en", "settings.remoteAccess.failed.portIsDaemons"));
 });
 
 it("rules the failure alert with the flat hairline the rows round it take, never the groove", async () => {
@@ -721,7 +720,7 @@ it("keeps the access introduction above the tabs and their individual introducti
 
 it("words a key failure for a browser", async () => {
   const { container } = await mount(remoteAccessOf({ browser_port: 3369, browser_allowed: true, browser_state: "failed", browser_failure: { reason: "owner_key_failed", detail: "d" } }));
-  expect(container.textContent).toContain("The key that signs a browser in could not be created or read.");
+  expect(container.textContent).toContain(messageText("en", "settings.remoteAccess.failed.ownerKeyFailed"));
 });
 
 it("keeps browser access off, without forwarding steps, when only remote access serves, on Windows or macOS", async () => {
@@ -738,7 +737,7 @@ it("changes the browser port once a port is typed and saved, refusing what is no
   for (const wrong of ["0", "65536", "33a", ""]) {
     await typeInto(textField(), wrong);
     await act(async () => buttonNamed(document.body, "Save")!.click());
-    expect(document.body.textContent, wrong).toContain("Enter a whole number from 1 to 65535.");
+    expect(document.body.textContent, wrong).toContain(messageText("en", "settings.remoteAccess.port.invalid"));
   }
   expect(request).not.toHaveBeenCalled();
   await typeInto(textField(), " 4000 ");
@@ -980,7 +979,7 @@ it("shows states and connection details for an older daemon in a remote window w
     ["settings.remoteAccess.group.browsers", ["remote-access.browser-state", "remote-access.browser-forward"]],
   ]);
   expect(container.textContent).toContain("shown here for reading only");
-  expect(container.textContent).toContain("Change it on that computer");
+  expect(container.textContent).toContain(messageText("en", "settings.remoteAccess.leadRemoteApp"));
   expect(container.querySelector("[data-settings-search-id='remote-access.remote-state']")?.textContent).toContain("On");
   expect(buttonNamed(container, "Rotate key")).toBeUndefined();
   expect(buttonNamed(container, "Change port")).toBeUndefined();
@@ -1003,7 +1002,7 @@ it("says a remote window's browser access is off in its state row alone, with no
   const off = await mount(remoteAccessOf({ browser_port: 3369, allowed: true, state: "serving", connection: { text: DETAILS, qr: ["1"] } }), REMOTE);
   expect(rowsOf(off.container)).not.toContain("remote-access.browser-off");
   const row = off.container.querySelector("[data-settings-search-id='remote-access.browser-state']")!;
-  expect(row.textContent).toContain("until browser access is enabled on that computer");
+  expect(row.textContent).toContain(messageText("en", "settings.remoteAccess.readOnly.browser.off"));
   expect(row.textContent).not.toMatch(/\bon on\b/);
   expect(off.container.textContent).not.toContain("above");
   expect(off.container.textContent).not.toContain("this window is connected to the computer");
@@ -1020,7 +1019,7 @@ it("says a server's remote access is always reachable over SSH and how its brows
   const row = container.querySelector("[data-settings-search-id='remote-access.remote-state']")!;
   expect(row.textContent).toContain("App connections over SSH");
   expect(row.textContent).not.toContain("Allow apps to connect over SSH");
-  expect(row.textContent).toContain("always connect to this server");
+  expect(row.textContent).toContain(messageText("en", "settings.remoteAccess.readOnly.remote.always"));
   expect(row.textContent).not.toMatch(/\bOn\b|\bOff\b/);
   // Said in the row, not again in the lead.
   expect(container.textContent!.match(/over SSH/g)).toHaveLength(1);
@@ -1162,13 +1161,13 @@ const askedFor = (index = 0) => request.mock.calls.map(([body]) => body as { typ
 
 it("words a remote window's lead for reading, naming the app's Settings, and the commands only where remote access is no setting", async () => {
   const app = await mount(BOTH_SERVING, REMOTE);
-  expect(app.container.textContent).toContain("shown here for reading only. Change it on that computer, in its app’s Settings.");
+  expect(app.container.textContent).toContain(messageText("en", "settings.remoteAccess.leadRemoteApp"));
   expect(chipsOf(app.container)).not.toContain("octoboardd browser on");
   const server = await mount(remoteAccessOf({ remote_setting: false, connection: { text: DETAILS, qr: ["1"] } }), REMOTE);
   expect(server.container.textContent).toContain("Change browser access on that computer with octoboardd browser on or octoboardd browser off in a terminal.");
   // Without the connection details a daemon is not read as a server whatever it says of the setting.
   const bare = await mount(remoteAccessOf({ remote_setting: false }), REMOTE);
-  expect(bare.container.textContent).toContain("Change it on that computer, in its app’s Settings.");
+  expect(bare.container.textContent).toContain(messageText("en", "settings.remoteAccess.leadRemoteApp"));
   expect(chipsOf(bare.container)).not.toContain("octoboardd browser on");
 });
 
@@ -1176,7 +1175,7 @@ it("shows a remote window's remote access as Off, with no connection details, wh
   const { container } = await mount(remoteAccessOf({ browser_port: 3369 }), REMOTE);
   const row = container.querySelector("[data-settings-search-id='remote-access.remote-state']")!;
   expect(row.textContent).toContain("Off");
-  expect(row.textContent).toContain("Another device’s app cannot connect there.");
+  expect(row.textContent).toContain(messageText("en", "settings.remoteAccess.readOnly.remote.off"));
   expect(rowsOf(container)).toEqual(["remote-access.remote-state", "remote-access.browser-state"]);
   expect(buttonNamed(container, "Rotate key")).toBeUndefined();
 });
@@ -1306,7 +1305,7 @@ it("requires a whole SSH port from 1 to 65535 before requesting new details", as
   for (const invalid of ["0", "65536", "1.5", ""]) {
     await typeInto(textField(), invalid);
     await saveDialog();
-    expect(document.body.textContent, invalid).toContain("Enter a whole number from 1 to 65535.");
+    expect(document.body.textContent, invalid).toContain(messageText("en", "settings.remoteAccess.port.invalid"));
   }
   expect(request).not.toHaveBeenCalled();
   const text = DETAILS.replace(":22?", ":65535?");
@@ -1357,15 +1356,21 @@ it("uses the remote window's SSH port ahead of the daemon's advertised port", as
   expect(textField().value).toBe("2200");
 });
 
-it("explains the editable host and port when the daemon can refresh connection details", async () => {
-  const text = (mounted: { container: HTMLElement }) => mounted.container.querySelector("[data-settings-search-id='remote-access.connection']")?.textContent;
-  expect(text(await mount(BOTH_SERVING))).toContain("Press the host or port to change it.");
-  expect(text(await mount(BOTH_SERVING, REMOTE))).toContain("Press the host or port to change it.");
+
+it("shows the editable connection description only when the daemon supports refreshing details", async () => {
+  const t = translatorFor("en");
+  const params = {
+    addRemoteDaemon: t("remoteDaemons.add"),
+    ssh: t("remoteDaemons.direct.ssh"),
+    fillIn: t("remoteDaemons.form.details.fill"),
+  };
+  const description = ({ container }: { container: HTMLElement }) =>
+    container.querySelector("[data-settings-search-id='remote-access.connection'] [data-setting-description]")?.textContent;
+
+  expect(description(await mount(BOTH_SERVING))).toBe(t("settings.remoteAccess.connection.descriptionPick", params));
+  expect(description(await mount(BOTH_SERVING, REMOTE))).toBe(t("settings.remoteAccess.connection.descriptionPick", params));
   const { remote_setting: _omitted, ...older } = BOTH_SERVING;
-  const legacy = text(await mount(older as RemoteAccess));
-  expect(legacy).toContain("SSH");
-  expect(legacy).toContain("paste these details.");
-  expect(legacy).not.toContain("Press the host or port");
+  expect(description(await mount(older as RemoteAccess))).toBe(t("settings.remoteAccess.connection.description", params));
 });
 
 it("asks for the connection details at a host typed in the dialog, and keeps the details shown when it is cancelled", async () => {
@@ -1459,7 +1464,7 @@ it("names this computer when disabling direct connections in the local app", asy
     daemon.store.setState({ hosts: new Map([["local", { id: "local", kind: "local", name: "Studio", ssh_config: null }]]) });
   });
   await click(container.querySelector<HTMLInputElement>("input[type=checkbox]")!);
-  expect(withoutIsolates(dialog()!.textContent!)).toContain("All direct connections to this computer will close");
+  expect(withoutIsolates(dialog()!.textContent!)).toContain(messageText("en", "settings.direct.disconnectLocal"));
   expect(chipsOf(dialog()!)).toEqual([]);
   await click(buttonNamed(dialog()!, "Cancel")!);
 });
@@ -1511,7 +1516,7 @@ it("keeps pairing with the device list and shows how saved devices reconnect whe
   expect(service.textContent).toContain(OFFICIAL_ORIGIN);
   expect(service.querySelector("button, [data-setting-description]")).toBeNull();
   expect(roster()?.querySelector("[data-setting-description]")?.textContent)
-    .toBe("Paired devices can access files and run commands as your user account.");
+    .toBe(messageText("en", "settings.direct.authorityUnnamed"));
   expect(pairingButton()).toBeDefined();
   expect(table()).toBeNull();
 
@@ -1523,7 +1528,7 @@ it("keeps pairing with the device list and shows how saved devices reconnect whe
   await click(switchIn(container, "remote-access.direct"));
   await click(buttonNamed(dialog()!, "Turn off and disconnect"));
   expect(roster()?.querySelector("[data-setting-description]")?.textContent)
-    .toBe("When you turn it back on, devices you have not revoked can reconnect.");
+    .toBe(messageText("en", "settings.direct.restore"));
   expect(table()?.querySelector("tbody th")?.textContent).toContain("Blue client");
   expect(buttonNamed(direct, "Pair device")).toBeUndefined();
 });
@@ -1579,10 +1584,10 @@ it.each([
   if (hasTabs) {
     const header = sectionIntro(container);
     expect(header.join(" ")).toMatch(/read-only/i);
-    expect(container.textContent).not.toContain("Pair a device to open sessions on this computer directly.");
+    expect(container.textContent).not.toContain(messageText("en", "settings.direct.lead"));
     await click(tabNamed(container, "Browser and SSH"));
     expect(sectionIntro(container)).toEqual(header);
-    expect(container.textContent).not.toContain("Use a browser on this computer");
+    expect(container.textContent).not.toContain(messageText("en", "settings.remoteAccess.lead"));
     expect(rowsOf(container)).toContain("remote-access.browser-state");
     expect(container.querySelector('input[type="checkbox"], [role="switch"]')).toBeNull();
   }
@@ -1659,7 +1664,7 @@ it.each([
   const { container } = await mount(access, platform, undefined, "ssh", { ...MACOS_MACHINE.host, access_via: accessVia });
   await click(toggle(container));
   expect(withoutIsolates(dialog()?.textContent)).toContain(host);
-  expect(dialog()?.textContent).toContain("commands and access files on the remote computer");
+  expect(dialog()?.textContent).toContain(messageText("en", "settings.remoteAccess.confirm.there"));
   expect(request).not.toHaveBeenCalledWith({ type: setting, allowed: true });
   await click(buttonNamed(dialog()!, "Allow"));
   expect(request).toHaveBeenCalledWith({ type: setting, allowed: true });
@@ -1714,9 +1719,9 @@ it("describes remote browser port and named pipe conflicts on the target compute
     { ...MACOS_MACHINE.host, os: "windows", access_via: "direct" },
   );
   expect(container.querySelector('[data-settings-search-id="remote-access.browser-failed"]')?.textContent)
-    .toContain("The browser port is already in use on that computer");
+    .toContain(messageText("en", "settings.remoteAccess.failed.portInUseThere"));
   expect(container.querySelector('[data-settings-search-id="remote-access.failed"]')?.textContent)
-    .toContain("The app on that computer could not open the named pipe");
+    .toContain(messageText("en", "settings.remoteAccess.failed.pipeFailedThere"));
   for (const searchId of ["remote-access.allow", "remote-access.browser-allow"]) {
     expect(switchIn(container, searchId)).toHaveProperty("checked", true);
     expect(container.querySelector(`[data-settings-search-id="${searchId}"] [data-setting-description]`)).toBeNull();
@@ -1733,7 +1738,7 @@ it("rotates the key via Direct when the Linux owner's socket is the only way usi
   );
 
   expect(container.querySelector('[data-settings-search-id="remote-access.remote-state"]')?.textContent)
-    .toContain("always connect to this server");
+    .toContain(messageText("en", "settings.remoteAccess.readOnly.remote.always"));
   expect(switchOf(container)).toBeNull();
   expect(browserSwitch(container)).toHaveProperty("checked", false);
   const rotate = buttonNamed(container, "Rotate key");

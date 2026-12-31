@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format, messageText } from "../../i18n/catalog";
 import { act, useEffect, useImperativeHandle } from "react";
 import { createRoot } from "react-dom/client";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
@@ -175,11 +176,11 @@ it("holds a workspace's terminals alone, started with the workspace and no place
 
 it("shows a workspace's empty state with the home folder line, and a project's with its own", () => {
   const workspacePanel = mount([shell("p1", 1)], { scope: WORKSPACE });
-  expect(workspacePanel.container.textContent).toContain("No terminals");
-  expect(workspacePanel.container.textContent).toContain("A terminal runs your own shell for this workspace, in your home folder.");
+  expect(workspacePanel.container.textContent).toContain(format("en", "shellTerminal.none"));
+  expect(workspacePanel.container.textContent).toContain(messageText("en", "shellTerminal.none.description.workspace"));
   cleanup?.();
   const projectPanel = mount([]);
-  expect(projectPanel.container.textContent).toContain("A terminal runs your own shell for this project.");
+  expect(projectPanel.container.textContent).toContain(messageText("en", "shellTerminal.none.description"));
 });
 
 it("starts a terminal in the worktree the Git mode shows, and shows it once the daemon has it", async () => {
@@ -203,7 +204,7 @@ it("closes an idle tab at once and asks before closing one that is running somet
 
 it("offers to start a terminal while the project has none", () => {
   const panel = mount([]);
-  expect(panel.container.textContent).toContain("No terminals");
+  expect(panel.container.textContent).toContain(format("en", "shellTerminal.none"));
   expect(panel.container.querySelector("[role=tabpanel]")).toBeNull();
 });
 
@@ -228,14 +229,14 @@ it("shows a start in flight instead of the empty state, which would offer a seco
   act(() => {
     started = startShellTerminal(panel.daemon, PROJECT, { ifNone: true });
   });
-  expect(panel.container.textContent).toContain("Starting terminal");
+  expect(panel.container.textContent).toContain(format("en", "shellTerminal.starting"));
   expect(panel.container.querySelector(partSelector.spinner)).not.toBeNull();
-  expect(panel.container.textContent).not.toContain("No terminals");
+  expect(panel.container.textContent).not.toContain(format("en", "shellTerminal.none"));
   await act(async () => {
     release();
     await started;
   });
-  expect(panel.container.textContent).not.toContain("Starting terminal");
+  expect(panel.container.textContent).not.toContain(format("en", "shellTerminal.starting"));
   expect(panel.shown()).toBe("new");
 });
 
@@ -246,19 +247,19 @@ it("shows a workspace's start in flight on that workspace's panel only, not on o
   act(() => {
     projectStart = startShellTerminal(panel.daemon, PROJECT);
   });
-  expect(panel.container.textContent).toContain("No terminals");
-  expect(panel.container.textContent).not.toContain("Starting terminal");
+  expect(panel.container.textContent).toContain(format("en", "shellTerminal.none"));
+  expect(panel.container.textContent).not.toContain(format("en", "shellTerminal.starting"));
   let workspaceStart!: Promise<string | undefined>;
   act(() => {
     workspaceStart = startShellTerminal(panel.daemon, WORKSPACE, { ifNone: true });
   });
-  expect(panel.container.textContent).toContain("Starting terminal");
-  expect(panel.container.textContent).not.toContain("No terminals");
+  expect(panel.container.textContent).toContain(format("en", "shellTerminal.starting"));
+  expect(panel.container.textContent).not.toContain(format("en", "shellTerminal.none"));
   await act(async () => {
     release();
     await Promise.all([projectStart, workspaceStart]);
   });
-  expect(panel.container.textContent).not.toContain("Starting terminal");
+  expect(panel.container.textContent).not.toContain(format("en", "shellTerminal.starting"));
 });
 
 it.each([true, false])("ends the pending start only with the new record held, with the broadcast first: %s", async (eventFirst) => {
@@ -267,7 +268,7 @@ it.each([true, false])("ends the pending start only with the new record held, wi
     await startShellTerminal(panel.daemon, PROJECT, { ifNone: true });
   });
   // Whichever came first, the panel never shows the empty state between the reply and the record.
-  expect(panel.container.textContent).not.toContain("No terminals");
+  expect(panel.container.textContent).not.toContain(format("en", "shellTerminal.none"));
   expect(panel.shown()).toBe("new");
   act(() => panel.lateEvent());
   expect(panel.tabs().map((tab) => tab.textContent)).toEqual(["newer"]);
@@ -329,7 +330,7 @@ it("starts no second terminal from the header while the first, with none yet, is
   const panel = mount([], { holdCreate: new Promise<void>((resolve) => (release = resolve)) });
   const create = () => panel.request.mock.calls.filter(([body]) => body.type === "create_shell_terminal");
   act(() => panel.container.querySelector<HTMLButtonElement>("button[aria-label='New terminal']")!.click());
-  expect(panel.container.textContent).toContain("Starting terminal");
+  expect(panel.container.textContent).toContain(format("en", "shellTerminal.starting"));
   await act(async () => panel.container.querySelector<HTMLButtonElement>("button[aria-label='New terminal']")!.click());
   expect(create()).toHaveLength(1);
   await act(async () => release());
@@ -345,7 +346,7 @@ it("keeps one status region mounted for the starting state and hides the visible
   expect(region.textContent).toBe("");
   act(() => void startShellTerminal(panel.daemon, PROJECT, { ifNone: true }));
   expect(panel.container.querySelector("[role=status].sr-only")).toBe(region);
-  await vi.waitFor(() => expect(region.textContent).toBe("Starting terminal…"));
+  await vi.waitFor(() => expect(region.textContent).toBe(messageText("en", "shellTerminal.starting")));
   expect(Array.from(panel.container.querySelectorAll("[aria-hidden=true]")).some((el) => el.textContent?.includes("Starting terminal"))).toBe(true);
   await act(async () => release());
 });
@@ -653,7 +654,7 @@ it("words the note in the interface language and places it by flow, not by a phy
   onTestFinished(() => setLanguage(before));
   const panel = mount([shell("a", 1, { screen_inexact: true })]);
   const mark = marks(panel)[0];
-  expect(mark.getAttribute("aria-label")).toContain("تمت استعادة عرض الوحدة الطرفية");
+  expect(mark.getAttribute("aria-label")).toContain(messageText("ar", "terminal.recovered.title"));
   const box = mark.parentElement!;
   expect(`${box.className} ${mark.className}`).not.toMatch(/(^|\s)(ml|mr|left|right|pl|pr)-/);
 });

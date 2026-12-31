@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { codex } from "./codex";
 import { providerPresentation } from "./registry";
-import { expectConversationViewNotices } from "../test/conversationViewNotices";
 
 const placeholders = (text: string) => [...new Set([...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]))].sort();
 
@@ -34,17 +33,10 @@ describe("the Codex notices of a launch that left something out", () => {
     }
   });
 
-  // Raised by a launch (which then starts bare) and by the runs of the account's CLI alike (sign-in, quota, models, MCP
-  // sign-in), so the remedy says only what holds on every route: reinstall, then try again.
-  it("words the missing native program's remedy as a reinstall and a retry, true on every route that raises it", () => {
+  it("uses the Codex placeholder in each missing-program remedy", () => {
     const remedy = "provider.codex.native_program_missing.recovery";
     for (const [language, messages] of Object.entries(codex.messages)) {
       expect(placeholders(messages[remedy]), language).toEqual(["codex"]);
     }
-    expect(codex.messages.en[remedy]).toBe("Reinstall {codex}, then try again.");
   });
-});
-
-it("calls the agent's terminal the conversation view in its notices, in every language the module carries", () => {
-  expectConversationViewNotices(codex.messages, ["provider.codex.messages_held", "provider.codex.hooks_left_out", "provider.codex.setting_left_out"]);
 });

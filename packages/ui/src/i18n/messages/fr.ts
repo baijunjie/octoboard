@@ -4282,7 +4282,7 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "scheduledTasks.new": "Nouvelle tâche planifiée",
   "scheduledTasks.listFailedTitle": "Impossible de lire les tâches planifiées",
   "scheduledTasks.empty": "Aucune tâche planifiée pour le moment",
-  "scheduledTasks.empty.description": "Créez une tâche manuellement ou demandez à un agent de le faire pour vous. La tâche démarre une session à l’heure prévue et lui envoie votre prompt.",
+  "scheduledTasks.empty.description": "Créez une tâche manuellement ou demandez à un agent de le faire pour vous.",
   "scheduledTasks.noWorkspaces": "Ajoutez d’abord un espace de travail. Une tâche planifiée y démarre une session.",
   "scheduledTasks.noWorkspaces.description": "Une tâche planifiée démarre sa session dans un espace de travail.",
   "scheduledTasks.actionsLabel": "Actions de la tâche planifiée {name}",

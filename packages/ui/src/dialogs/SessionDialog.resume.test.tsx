@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { setInteractionModality } from "react-aria";
@@ -251,7 +252,7 @@ it("holds only the Session ID until the conversation is found, with a decorative
   await settle();
   expect(locateRequests(daemon)).toEqual([]);
   typeResumeId(UUID);
-  expect(resumeStatusText()).toBe("Looking up the conversation…");
+  expect(resumeStatusText()).toBe(format("en", "dialog.session.resumeLooking"));
   expect(lookupSpinner()).not.toBeNull();
   expect(lookupSpinner()!.getAttribute("aria-hidden")).toBe("true");
   expect(resumeField()!.parentElement!.contains(lookupSpinner())).toBe(true);
@@ -373,7 +374,7 @@ it("holds Open back, with why, when the only account left is changing its sharin
     }],
     accountSharing: new Map([["a-work", { account: "a-work", progress: { share: true, phase: "changing" as const, done: 0, total: 2 } }]]),
   });
-  expect(fieldError()?.textContent).toContain("Choose another account or wait for the change to finish.");
+  expect(fieldError()?.textContent).toContain(format("en", "accountChoice.sharingChange.description", { name: isolate("Work") }));
   expect(openDisabled()).toBe(true);
   expect(daemon.request).not.toHaveBeenCalled();
 });
@@ -399,7 +400,7 @@ it("keeps an archived session’s default and task out of the prefix field", asy
   await locateConversation();
   expect(resumeStatusText()).toContain("Fixing tests");
   expect(nameInput()!.value).toBe("");
-  expect(nameInput()!.placeholder).toBe("Enter a prefix for the session name");
+  expect(nameInput()!.placeholder).toBe(format("en", "dialog.session.prefixPlaceholder"));
   await submit("Reopen");
   expect(requestsOf(daemon, "rename_session")).toEqual([]);
 });
@@ -556,7 +557,7 @@ it("goes to a running session from the footer, with its fields disabled", async 
   await locateConversation();
   expect(resumeStatusText()).toContain("Found running session");
   expect(nameInput()!.value).toBe("");
-  expect(nameInput()!.placeholder).toBe("Enter a prefix for the session name");
+  expect(nameInput()!.placeholder).toBe(format("en", "dialog.session.prefixPlaceholder"));
   expect(nameInput()!.disabled).toBe(true);
   expect(allDisabled(agentTriggers())).toBe(true);
   expect(hasAdvanced()).toBe(false);
@@ -590,13 +591,13 @@ it("asks again when the session the lookup named is not in the store, and goes b
   let asked = 0;
   const { daemon } = renderForResume({}, async () => (asked++ === 0 ? heldBy("archived_session", "s-unknown") : heldBy("not_found")));
   await locateConversation();
-  expect(resumeStatusText()).toBe("Looking up the conversation…");
+  expect(resumeStatusText()).toBe(format("en", "dialog.session.resumeLooking"));
   expect(openDisabled()).toBe(true);
   await settle();
   expect(locateRequests(daemon)).toHaveLength(2);
   expect(resumeStatusText()).toBe("");
   // Found nowhere, which opens on the agent the user picks.
-  expect(resumeAlert()?.textContent).toContain("No account has a record of this ID.");
+  expect(resumeAlert()?.textContent).toContain(format("en", "dialog.session.resumeNotFoundReason"));
   expect(openDisabled()).toBe(false);
 });
 
@@ -642,9 +643,9 @@ it("warns under the field of an ID found in no account, and opens on the agent a
   expect(fieldError()).toBeNull();
   expect(field.getAttribute("aria-invalid")).not.toBe("true");
   const warning = (field.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)).find((element) => element?.querySelector(partSelector.alert));
-  expect(warning?.textContent).toContain("Conversation not found");
-  expect(warning?.textContent).toContain("No account has a record of this ID.");
-  expect(warning?.textContent).toContain("Choose the agent and account it was started in, and the session asks that agent to resume it.");
+  expect(warning?.textContent).toContain(format("en", "dialog.session.resumeNotFoundTitle"));
+  expect(warning?.textContent).toContain(format("en", "dialog.session.resumeNotFoundReason"));
+  expect(warning?.textContent).toContain(format("en", "dialog.session.resumeNotFoundRemedy"));
   // The fields of a new session follow, its agent and account pickers enabled on the project's choice.
   expect(nameInput()!.disabled).toBe(false);
   expect(allDisabled(agentTriggers().slice(0, 1))).toBe(false);
@@ -707,7 +708,7 @@ it("drops the answer for an ID since changed, and asks again for the new one", a
   expect(locateRequests(daemon)).toHaveLength(2);
   await act(async () => replies.get(UUID)!(heldBy("not_found")));
   expect(resumeAlert()).toBeNull();
-  expect(resumeStatusText()).toBe("Looking up the conversation…");
+  expect(resumeStatusText()).toBe(format("en", "dialog.session.resumeLooking"));
   await act(async () => replies.get(other)!(record("claude", null)));
   expect(resumeStatusText()).toBe(`Found a record on ${isolate("Claude Code")} · ${isolate("Default")}`);
   await submit();

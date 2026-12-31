@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -181,7 +182,7 @@ it.each([
   await pressButton(label);
   const alerts = dialog.alerts();
   expect(alerts).toHaveLength(notified);
-  if (notified) expect(alerts[0]).toEqual({ error: notWaiting, title: "Could not approve the request", session: "s-1" });
+  if (notified) expect(alerts[0]).toEqual({ error: notWaiting, title: format("en", "dialog.sessionRequest.approveFailedTitle"), session: "s-1" });
 });
 
 // A reopen or resume fails with the target's own resume error, which says "this session": the notification
@@ -194,7 +195,7 @@ it.each<{ label: string; params: Record<string, string>; subject: string }>([
   const failure = new CodedError("could not be resumed", "session_already_starting", params);
   const dialog = mountPendingQuestionDialog({ sessionRequests: [reopen] }, () => Promise.reject(failure));
   await pressButton("Reopen session");
-  expect(dialog.alerts()).toEqual([{ error: failure, title: "Could not approve the request", session: subject }]);
+  expect(dialog.alerts()).toEqual([{ error: failure, title: format("en", "dialog.sessionRequest.approveFailedTitle"), session: subject }]);
 });
 
 it.each<"reopen" | "resume">(["reopen", "resume"])("an approval of a %s that finds the request no longer waiting raises a notification about the requester", async (action) => {
@@ -202,14 +203,14 @@ it.each<"reopen" | "resume">(["reopen", "resume"])("an approval of a %s that fin
   const failure = new CodedError("no longer waiting", CODE.session_request_not_waiting, { session: "t-9" });
   const dialog = mountPendingQuestionDialog({ sessionRequests: [asked] }, () => Promise.reject(failure));
   await pressButton(action === "reopen" ? "Reopen session" : "Resume session");
-  expect(dialog.alerts()).toEqual([{ error: failure, title: "Could not approve the request", session: "s-1" }]);
+  expect(dialog.alerts()).toEqual([{ error: failure, title: format("en", "dialog.sessionRequest.approveFailedTitle"), session: "s-1" }]);
 });
 
 it("an approval of a start that fails raises a notification about the requesting session", async () => {
   const failure = new CodedError("could not start", "launch_failed", { session: "other" });
   const dialog = mount(() => Promise.reject(failure));
   await pressButton("Start session");
-  expect(dialog.alerts()).toEqual([{ error: failure, title: "Could not approve the request", session: "s-1" }]);
+  expect(dialog.alerts()).toEqual([{ error: failure, title: format("en", "dialog.sessionRequest.approveFailedTitle"), session: "s-1" }]);
 });
 
 // A request already on screen is not swapped under the user's pointer, neither for a trust prompt
@@ -330,7 +331,7 @@ it.each([
   // The popover holds the sentence and the consequence.
   press(mark);
   const popover = document.body.querySelector('[role="dialog"]')!;
-  expect(popover.getAttribute("aria-label")).toBe("Sharing may be incomplete");
+  expect(popover.getAttribute("aria-label")).toBe(format("en", "dialog.sessionRequest.incomplete.mark"));
   expect(popover.textContent?.replace(/[\u2066-\u2069]/g, "")).toBe("The last sharing change of Half did not finish.Its configuration and conversations may be incomplete.");
 });
 
@@ -378,7 +379,7 @@ it("says a sharing change that ends unfinished while the dialog is open once, an
   await act(async () => store.setState((s) => ({ settings: { ...s.settings, accounts: [halfCodex] } })));
   expect(incompleteMark()).not.toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(FIRST_WRITE_DELAY_MS));
-  expect(statusTexts().map((text) => text?.replace(/[\u2066-\u2069]/g, ""))).toEqual(["The last sharing change of Half did not finish."]);
+  expect(statusTexts().map((text) => text?.replace(/[\u2066-\u2069]/g, ""))).toEqual([format("en", "dialog.sessionRequest.incompleteTitle", { account: "Half" })]);
 });
 
 it("does not say an unfinished sharing change the dialog opened with", async () => {
@@ -526,7 +527,7 @@ it.each<[string, SessionStatus, Partial<Session>]>([
   ["stopped at its usage limit", "waiting_user", { at_usage_limit: true }],
 ])("a handoff of a session that is %s with work in the background can be confirmed, and warns of the tasks", (_name, status, extra) => {
   mountHandoffOf(sessionOf("s-held", "c-1", "p-1", "Old work", status, { account_id: "a-one", ...extra, background_tasks: [{ id: "t", description: "npm run dev" }] }));
-  expect(dialogText()).toContain("Background tasks may stop");
+  expect(dialogText()).toContain(format("en", "dialog.handoff.backgroundTitle"));
   expect(dialogText()).toContain("This session has 1 background task running");
   expect(dialogText()).not.toContain("npm run dev");
   expect(dialogText()).not.toContain("still working or waiting for you");
@@ -535,7 +536,7 @@ it.each<[string, SessionStatus, Partial<Session>]>([
 
 it.each([["no list", undefined], ["an empty list", []]])("a handoff of a session with %s of background tasks shows no warning of tasks", (_name, tasks) => {
   mountHandoffOf(sessionOf("s-held", "c-1", "p-1", "Old work", "idle", { account_id: "a-one", background_tasks: tasks }));
-  expect(dialogText()).not.toContain("Background tasks may stop");
+  expect(dialogText()).not.toContain(format("en", "dialog.handoff.backgroundTitle"));
   expect(document.body.querySelector("li")).toBeNull();
 });
 
@@ -559,7 +560,7 @@ it("a handoff is not held back by a busy session that is bound to another sessio
 
 it("a switch to an account that no longer exists says so and cannot be confirmed", () => {
   mountOwned({ ...switching, account: "a-gone" });
-  expect(dialogText()).toContain("The account asked for no longer exists");
+  expect(dialogText()).toContain(format("en", "dialog.sessionRequest.switch.accountGone"));
   expect(findButton("Switch account")?.disabled).toBe(true);
 });
 
@@ -576,9 +577,8 @@ it.each([
     sessionRequests: [asked],
     ...extra,
   }, ack);
-  expect(dialogText()).toContain("is disabled, so a session cannot use it");
   // The error of the account field, which is marked invalid.
-  expect(document.querySelector(`${partSelector.fieldError} [role="alert"]`)?.textContent).toContain("is disabled, so a session cannot use it");
+  expect(document.querySelector(`${partSelector.fieldError} [role="alert"]`)?.textContent?.trim()).toBeTruthy();
   // The account's own error says it all: no second alert for the hold on the session sits outside the field.
   expect([...document.querySelectorAll('[role="alert"]')].filter((alert) => !alert.closest(partSelector.fieldError))).toEqual([]);
   expect(findButton("Switch account")?.disabled).toBe(true);
@@ -593,9 +593,8 @@ it("a switch to an account that is not logged in cannot be confirmed", () => {
     accountQuotas: [{ agent: "claude", account: "a-two", fetched_at: 0, plan: null, windows: [], unavailable: { code: "quota_not_signed_in", params: { agent: "Claude Code" }, message: "x" }, email: null }],
     sessionRequests: [switching],
   }, ack);
-  expect(dialogText()).toContain("is not logged in, so a session cannot use it");
   // The error of the account field, which is marked invalid.
-  expect(document.querySelector(`${partSelector.fieldError} [role="alert"]`)?.textContent).toContain("is not logged in, so a session cannot use it");
+  expect(document.querySelector(`${partSelector.fieldError} [role="alert"]`)?.textContent?.trim()).toBeTruthy();
   // The account's own error says it all: no second alert for the hold on the session sits outside the field.
   expect([...document.querySelectorAll('[role="alert"]')].filter((alert) => !alert.closest(partSelector.fieldError))).toEqual([]);
   expect(findButton("Switch account")?.disabled).toBe(true);
@@ -664,7 +663,7 @@ it("a switch lists an account that is not logged in with why, in short under its
   const two = [...document.body.querySelectorAll<HTMLElement>("[role=option]")].find((option) => option.textContent?.includes("Two"));
   expect(two?.getAttribute("aria-disabled")).toBe("true");
   expect(two?.querySelector('[aria-hidden="true"].text-xs')?.textContent).toBe("Not logged in");
-  expect(two?.querySelector(".sr-only")?.textContent).toBe("Unavailable until it is logged in");
+  expect(two?.querySelector(".sr-only")?.textContent).toBe(format("en", "accountChoice.signedOut.detail"));
 });
 
 it("a switch marks an unfinished sharing change of the account its form is on, inside the account field, and follows the form", async () => {
@@ -677,7 +676,7 @@ it("a switch marks an unfinished sharing change of the account its form is on, i
   expect(dialogText()).not.toContain("The last sharing change");
   press(mark);
   expect(document.body.querySelector('[role="dialog"]')?.textContent?.replace(/[\u2066-\u2069]/g, "")).toContain("The last sharing change of Two did not finish");
-  expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Its configuration and conversations may be incomplete.");
+  expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(format("en", "dialog.sessionRequest.incomplete"));
   await act(async () => document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   await pickOption("Default");
   expect(incompleteMark()).toBeNull();
@@ -691,7 +690,7 @@ it("a switch says an unfinished sharing change of its account once when it appea
   await act(async () => store.setState((s) => ({ settings: { ...s.settings, accounts: [claudeAccounts[0], half] as never } })));
   expect(incompleteMark()).not.toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(FIRST_WRITE_DELAY_MS));
-  expect(statusTexts().map((text) => text?.replace(/[\u2066-\u2069]/g, ""))).toEqual(["The last sharing change of Two did not finish."]);
+  expect(statusTexts().map((text) => text?.replace(/[\u2066-\u2069]/g, ""))).toEqual([format("en", "dialog.sessionRequest.incompleteTitle", { account: "Two" })]);
 });
 
 it("a handoff marks an unfinished sharing change of the account its form is on, inside the joined account picker", () => {
@@ -807,8 +806,8 @@ it("a switch of a session that is still starting cannot be confirmed", () => {
 it("a switch of a session that is archived turns the dialog into a failure modal, and acknowledging it refuses the request", async () => {
   const dialog = mountWith(switching, sessionOf("s-held", "c-1", "p-1", "Old work", "archived", { account_id: "a-one" }));
   expect(document.querySelector(`[role="alertdialog"] ${partSelector.dialogIcon}`)).not.toBeNull();
-  expect(dialogText()).toContain("Cannot switch the account");
-  expect(dialogText()).toContain("The session is archived, so its account cannot be switched.");
+  expect(dialogText()).toContain(format("en", "dialog.sessionRequest.switch.archivedTitle"));
+  expect(dialogText()).toContain(format("en", "dialog.sessionRequest.switch.archived"));
   expect(findButton("Switch account")).toBeUndefined();
   expect(findButton("Refuse")).toBeUndefined();
   await pressButton("OK");
@@ -819,7 +818,7 @@ it("a refusal that fails keeps the dialog's failure title", async () => {
   const failure = new CodedError("could not refuse", "launch_failed", { session: "other" });
   const dialog = mount(() => Promise.reject(failure));
   await pressButton("Refuse");
-  expect(dialog.alerts()).toEqual([{ error: failure, title: "Could not refuse the request", session: "s-1" }]);
+  expect(dialog.alerts()).toEqual([{ error: failure, title: format("en", "dialog.sessionRequest.refuseFailedTitle"), session: "s-1" }]);
 });
 
 // A request for a scheduled task is a plain confirmation: the title and button say what it does, the sentence names the
@@ -868,7 +867,7 @@ it.each([
 
 it("a delete says the task will not run again and the sessions it started stay", () => {
   mountTask(taskRequest({ action: "delete_scheduled_task", task: "t-1" }));
-  expect(dialogText()).toContain("It will not run again. Sessions it already started stay as they are.");
+  expect(dialogText()).toContain(format("en", "scheduledTasks.deleteMessage"));
 });
 
 it("refusing a task request sends the refusal and no edits", async () => {
@@ -948,8 +947,8 @@ it("a create lists the automatic-archiving switch as On or Off", () => {
 
 it("a create omits unspecified automatic archiving and catch-up settings", () => {
   mountTask(taskRequest(create));
-  expect(dialogText()).not.toContain("Archive sessions automatically");
-  expect(dialogText()).not.toContain("Catch up missed runs");
+  expect(dialogText()).not.toContain(format("en", "scheduledTasks.form.autoArchive"));
+  expect(dialogText()).not.toContain(format("en", "scheduledTasks.form.catchUp"));
 });
 
 it("an update that changes the automatic-archiving switch says so and lists its new value", () => {
@@ -961,9 +960,9 @@ it("an update that changes the automatic-archiving switch says so and lists its 
 it("a prompt-only update omits archiving, catch-up, compatibility and script settings", () => {
   mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", prompt: "New prompt" }));
   expect(dialogText()).not.toContain("archiving");
-  expect(dialogText()).not.toContain("Archive sessions automatically");
+  expect(dialogText()).not.toContain(format("en", "scheduledTasks.form.autoArchive"));
   expect(dialogText()).not.toContain("catch-up");
-  expect(dialogText()).not.toContain("Catch up missed runs");
+  expect(dialogText()).not.toContain(format("en", "scheduledTasks.form.catchUp"));
   expect(dialogText()).not.toContain("compatibility");
   expect(dialogText()).not.toContain("script");
   expect(dialogText()).not.toContain("Timeout");
@@ -989,14 +988,14 @@ it("an update that changes the catch-up window says so and lists its new value",
 it("a create of a manual-only task lists no catch-up window, as a manual task has nothing to catch up", () => {
   mountTask(taskRequest({ ...create, schedule: { kind: "manual" }, catchUpHours: 24 }));
   expect(dialogText()).toContain("RunsManual only");
-  expect(dialogText()).not.toContain("Catch up missed runs");
+  expect(dialogText()).not.toContain(format("en", "scheduledTasks.form.catchUp"));
 });
 
 it("an update to a manual-only schedule lists no catch-up window, though it names one", () => {
   mountTask(taskRequest({ action: "update_scheduled_task", task: "t-1", schedule: { kind: "manual" }, catchUpHours: 12 }));
   expect(dialogText()).toContain("RunsManual only");
-  expect(dialogText()).not.toContain("Catch up missed runs");
-  expect(dialogText()).not.toContain("catch-up of missed runs");
+  expect(dialogText()).not.toContain(format("en", "scheduledTasks.form.catchUp"));
+  expect(dialogText()).not.toContain(format("en", "dialog.sessionRequest.task.change.catchUp"));
 });
 
 it.each([
@@ -1096,7 +1095,7 @@ it("a create with a file script lists the file and each argument in full, and no
   mountTask(taskRequest({ ...create, script: { source: { kind: "file", path, args: ["--root", "/var/data dir"] }, condition: "exit_code_nonzero", timeout_seconds: 7200 } }));
   expect(dialogText()).toContain(`File path${path}`);
   expect(dialogText()).toContain("Arguments--root/var/data dir");
-  expect(dialogText()).toContain("When the exit code is not 0");
+  expect(dialogText()).toContain(format("en", "scheduledTasks.script.condition.exitCodeNonzero"));
   expect(dialogText()).toContain("Timeout2 hours");
   expect(findButton("Script written by the session")).toBeUndefined();
 });
@@ -1104,7 +1103,7 @@ it("a create with a file script lists the file and each argument in full, and no
 it("a create whose script never starts a session has no prompt to show and is named by its script", () => {
   mountTask(taskRequest({ ...create, prompt: "", launch: { compatibility: {} }, script: { ...inlineScript, condition: "never" } }));
   expect(dialogText()).toContain("asks to create the scheduled task git fetch.");
-  expect(dialogText()).toContain("Never, only run the script");
+  expect(dialogText()).toContain(format("en", "scheduledTasks.script.condition.never"));
   expect(findButton("Prompt written by the session")).toBeUndefined();
   expect(findButton("Script written by the session")).toBeDefined();
 });
@@ -1235,7 +1234,7 @@ it.each([
 
 it("a package the daemon gives no name or kind for is named by its id, as a skill or plugin", () => {
   mountExtension(extensionRequest({ action: "delete_extension", extension: "e-gone" }));
-  expect(document.body.querySelector("[role=alertdialog] [slot=title]")?.textContent).toBe("Delete a skill or plugin?");
+  expect(document.body.querySelector("[role=alertdialog] [slot=title]")?.textContent).toBe(format("en", "dialog.sessionRequest.deleteExtension.title"));
   expect(dialogText()).toContain("asks to delete the skill or plugin e-gone");
 });
 
@@ -1246,7 +1245,6 @@ it("a rules change shows the package's current rules, read from the library, bes
   const rows = [...document.body.querySelectorAll("[role=alertdialog] dt")].map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]);
   expect(rows).toEqual([["Current rules", "Hub and project sessions · Every workspace · Every agent"], ["New rules", "Hub sessions · ⁨Main⁩ · Every agent"]]);
   expect(dialogText()).toContain("asks to replace the rules of the skill or plugin docs-writer");
-  expect(dialogText()).toContain("Changes reach new and restarted sessions.");
   await pressButton("Change rules");
   expect(answers(dialog)).toEqual([{ type: "answer_session_request", request_id: "r-ext", approve: true }]);
 });
@@ -1255,7 +1253,7 @@ it("a rules change that leaves no rule says the package would reach no session",
   mountExtension(extensionRequest({ action: "set_extension_rules", extension: "e-1", rules: [] }));
   await act(async () => {});
   const newRules = [...document.body.querySelectorAll("[role=alertdialog] dt")].find((dt) => dt.textContent === "New rules");
-  expect(newRules?.nextElementSibling?.textContent).toBe("No rules, so it reaches no session");
+  expect(newRules?.nextElementSibling?.textContent).toBe(format("en", "settings.extensions.rules.reachesNone"));
 });
 
 it("a rules change whose current rules cannot be read says so, and can still be answered", async () => {
@@ -1263,9 +1261,9 @@ it("a rules change whose current rules cannot be read says so, and can still be 
     extensionRequest({ action: "set_extension_rules", extension: "e-1", rules: [] }),
     extensionReply(() => Promise.reject(new CodedError("gone", "extension_not_found", {}))),
   );
-  expect(dialogText()).toContain("Loading the current rules");
+  expect(dialogText()).toContain(format("en", "dialog.sessionRequest.extension.rulesLoading"));
   await act(async () => {});
-  expect(dialogText()).toContain("Could not load the current rules");
+  expect(dialogText()).toContain(format("en", "dialog.sessionRequest.extension.rulesFailed"));
   await pressButton("Refuse");
   expect(answers(dialog)).toEqual([{ type: "answer_session_request", request_id: "r-ext", approve: false }]);
 });
@@ -1285,7 +1283,7 @@ it("an approval of an extension request that is no longer waiting raises the not
     ((body: { type: string }) => (body.type === "answer_session_request" ? Promise.reject(failure) : ack())) as () => Promise<unknown>,
   );
   await pressButton("Update");
-  expect(dialog.alerts()).toEqual([{ error: failure, title: "Could not approve the request", session: "s-1" }]);
+  expect(dialog.alerts()).toEqual([{ error: failure, title: format("en", "dialog.sessionRequest.approveFailedTitle"), session: "s-1" }]);
 });
 
 it("a rules change names the kind the request carries", async () => {

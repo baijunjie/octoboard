@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -216,7 +217,7 @@ it("mounts an exited shell's status empty and writes the sentence after the focu
   const close = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Close terminal")!;
   expect(close.closest("[aria-hidden=true]")).toBeNull();
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
-  expect(spoken(container)).toEqual(["The shell has exited"]);
+  expect(spoken(container)).toEqual([messageText("en", "shellTerminal.exited")]);
 });
 
 it("mounts the trouble status empty and writes it after the focus-move delay, then follows later changes in place", () => {
@@ -225,7 +226,7 @@ it("mounts the trouble status empty and writes it after the focus-move delay, th
   FakeController.last.settle("closed");
   expect(spoken(container)).toEqual([]);
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
-  expect(spoken(container)).toEqual(["Reconnecting the terminal…"]);
+  expect(spoken(container)).toEqual([messageText("en", "terminal.reconnecting")]);
   expect(container.querySelector(partSelector.spinner)).not.toBeNull();
   expect(regions(container)).toEqual(before);
   FakeController.last.settle("open");
@@ -248,7 +249,7 @@ it("mounts empty status regions as an exited tab is shown, and writes after the 
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS - 1));
   expect(spoken(container)).toEqual([]);
   act(() => void vi.advanceTimersByTime(1));
-  expect(spoken(container)).toEqual(["The shell has exited"]);
+  expect(spoken(container)).toEqual([messageText("en", "shellTerminal.exited")]);
   // Hidden again and shown again: a fresh empty region, not the text kept from before.
   show(false);
   show(true);
@@ -261,7 +262,7 @@ it("mounts empty status regions as a troubled tab is shown", () => {
   show(true);
   expect(spoken(container)).toEqual([]);
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
-  expect(spoken(container)).toEqual(["Reconnecting the terminal…"]);
+  expect(spoken(container)).toEqual([messageText("en", "terminal.reconnecting")]);
 });
 
 // The delay the test daemon's `terminalReconnectDelay` gives every attempt.
@@ -419,10 +420,10 @@ it("says the recovered display only when the flag turns on while the tab is show
   expect(spoken(container)).toEqual([]);
   update({ ...terminal, screen_inexact: true });
   act(() => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
-  expect(spoken(container)).toEqual(["Recovered terminal display"]);
+  expect(spoken(container)).toEqual([messageText("en", "terminal.recovered.title")]);
   // A redraw with the flag still on does not say it again.
   update({ ...terminal, screen_inexact: true, title: "renamed" });
-  expect(spoken(container)).toEqual(["Recovered terminal display"]);
+  expect(spoken(container)).toEqual([messageText("en", "terminal.recovered.title")]);
   update({ ...terminal, screen_inexact: false });
   expect(spoken(container)).toEqual([]);
 });
@@ -460,7 +461,7 @@ it("covers a shell opened pending, attaches nothing, holds its input and keeps i
   expect(shellRegion(container)!.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)!.textContent)).toEqual([SHELL_TITLE, SHELL_BODY]);
   expect(inertRoot(container).hasAttribute("inert")).toBe(true);
   expect(container.querySelector("button")).toBeNull();
-  expect(container.textContent).not.toContain("The shell has exited");
+  expect(container.textContent).not.toContain(messageText("en", "shellTerminal.exited"));
   act(() => void vi.advanceTimersByTime(PAST_ANY_RETRY_MS));
   expect(FakeController.last.attaches).toEqual([]);
 });
@@ -595,7 +596,7 @@ it("shows the exit notice, and attaches nothing, when a pending shell exits inst
   const attached = FakeController.last.attaches.length;
   update({ ...terminal, state: "exited", holder_link: "pending" });
   expect(shellRegion(container)).toBeNull();
-  expect(container.textContent).toContain("The shell has exited");
+  expect(container.textContent).toContain(messageText("en", "shellTerminal.exited"));
   expect(FakeController.last.attaches).toHaveLength(attached);
   expect(FakeController.last.held).toBe(false);
 });
@@ -606,7 +607,7 @@ it("attaches a shell opened pending that exits meanwhile, once, so that its fina
   update({ ...terminal, state: "exited" });
   expect(FakeController.last.attaches).toEqual([false]);
   expect(shellRegion(container)).toBeNull();
-  expect(container.textContent).toContain("The shell has exited");
+  expect(container.textContent).toContain(messageText("en", "shellTerminal.exited"));
   expect(FakeController.last.held).toBe(false);
 });
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -36,19 +37,19 @@ async function refused(type: "open_project_path" | "reveal_project_path", error:
 
 it.each(["file_not_found", "path_not_found"])("gives a %s its own remedy, finding the item again, not the remedy of a path typed in a form", async (code) => {
   const [title, recovery] = await refused("reveal_project_path", new CodedError("gone", code, { path: "src/a.ts" }));
-  expect(title).toBe("Could not open in the file manager");
+  expect(title).toBe(messageText("en", "common.revealFailedTitle"));
   expect(recovery).toBe("hostPathGone");
 });
 
 it("leaves any other refusal to the remedy of its code", async () => {
   const [title, recovery] = await refused("open_project_path", new CodedError("no", "path_open_failed", { path: "src/a.ts" }));
-  expect(title).toBe("Could not open in the default application");
+  expect(title).toBe(messageText("en", "common.openDefaultApplicationFailedTitle"));
   expect(recovery).toBeUndefined();
 });
 
 it("words the daemon's refusal of a file the system could launch for the button that was pressed, with its own remedy", async () => {
   const [title, , message, classification] = await refused("open_project_path", daemonError("path_link_refused", { path: "run.sh", cause: "launchable" }));
-  expect(title).toBe("Could not open in the default application");
+  expect(title).toBe(messageText("en", "common.openDefaultApplicationFailedTitle"));
   expect(message.replace(/[⁨⁩]/g, "")).toBe("run.sh is something the system would run, so it is not opened in the default application.");
   expect(classification).toEqual({ kind: "actionable", recovery: "pathLinkLaunchable" });
 });

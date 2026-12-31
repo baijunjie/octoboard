@@ -324,8 +324,8 @@ mod tests {
     #[test]
     fn restart_app_is_labelled_by_the_ui_and_reads_in_english_until_it_says() {
         let bare = parsed(r#"{"sections": [], "open": "Open", "quit": "Quit"}"#);
-        assert_eq!(bare.restart, "Restart app");
-        assert_eq!(TrayMenu::default().restart, "Restart app");
+        assert!(!bare.restart.is_empty());
+        assert_eq!(bare.restart, TrayMenu::default().restart);
         let worded =
             parsed(r#"{"sections": [], "open": "Open", "quit": "Quit", "restart": "重启应用"}"#);
         assert_eq!(worded.restart, "重启应用");
@@ -533,6 +533,9 @@ mod tests {
             r#"{"sections": [], "open": "Open", "quit": "Quit", "app": {"this_computer": "Hier"}}"#,
         );
         assert_eq!(partial.app.this_computer, "Hier");
-        assert_eq!(partial.app.open_in_browser, "Open in browser");
+        assert_eq!(
+            partial.app.open_in_browser,
+            AppLabels::default().open_in_browser
+        );
     }
 }

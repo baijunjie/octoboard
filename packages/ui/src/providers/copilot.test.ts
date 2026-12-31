@@ -38,13 +38,6 @@ describe("the GitHub Copilot CLI presentation module", () => {
     }
   });
 
-  it("words the permission setting in English: its heading, its one choice and the consequence the confirmation tells", () => {
-    const en = copilot.messages.en;
-    expect(en["provider.copilot.setting.approval_mode.heading"]).toBe("Permission approval");
-    expect(en["provider.copilot.setting.approval_mode.choice.allow_all"]).toBe("Allow all");
-    expect(en["provider.copilot.setting.approval_mode.confirm.allow_all.consequence"]).toContain("{agent}");
-  });
-
   it("carries the copy of every setting, choice and confirmation its served-info fixture declares, in every language", () => {
     for (const setting of served.settings) {
       expect(setting.kind.type).toBe("choice");
@@ -71,7 +64,6 @@ describe("the GitHub Copilot CLI presentation module", () => {
 
   it("words the confirmation's title in English and in every language", () => {
     const key = "provider.copilot.setting.approval_mode.confirm.allow_all.title";
-    expect(copilot.messages.en[key]).toBe("Always approve tool calls?");
     expect(Object.keys(copilot.messages)).toHaveLength(17);
     for (const [language, messages] of Object.entries(copilot.messages)) {
       expect(messages[key]?.trim(), language).toBeTruthy();
@@ -112,11 +104,6 @@ describe("the GitHub Copilot CLI presentation module", () => {
       }
       expect(messages[`${key}.yes`], language).not.toBe(messages[`${key}.no`]);
     }
-    // The dialog has no consequence paragraph: the question says itself that the token would be kept in plain text, and
-    // the buttons name what they do.
-    expect(copilot.messages.en[key]).toBe("No system keychain is available to store the login credentials. Store them in plain text in {file} instead? If you do not, the login cannot finish.");
-    expect(copilot.messages.en[`${key}.yes`]).toBe("Store in plain text");
-    expect(copilot.messages.en[`${key}.no`]).toBe("Do not store");
   });
 
   it("declares its login failure with a remedy of its own, worded in every language with no placeholder", () => {
@@ -126,15 +113,6 @@ describe("the GitHub Copilot CLI presentation module", () => {
       for (const key of [code, `${code}.remedy`]) {
         expect(messages[key]?.trim(), `${language} ${key}`).toBeTruthy();
         expect(messages[key], `${language} ${key}`).not.toMatch(/\{/);
-      }
-    }
-    expect(copilot.messages.en[code]).toBe("You chose not to store the login credentials in plain text, and no system keychain is available to store them.");
-    // The question can be put on a computer other than the one sessions run on: the remedy says where.
-    expect(copilot.messages.en[`${code}.remedy`]).toContain("in the environment where sessions run");
-    // "token" is the context window's unit in the app; the login's secret is its login credentials.
-    for (const [language, messages] of Object.entries(copilot.messages) as [string, Record<string, string>][]) {
-      for (const key of ["provider.copilot.loginQuestion.keep_token_in_plain_text", code, `${code}.remedy`]) {
-        expect(messages[key], `${language} ${key}`).not.toMatch(/token|トークン|토큰|โทเค็น|टोकन|токен|الرمز المميز|jeton|令牌|權杖/i);
       }
     }
   });

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it } from "vitest";
 
@@ -18,10 +19,10 @@ it("offers every item as following the application-wide value, with that value i
   render();
   expect(Array.from(document.body.querySelectorAll('[role="group"]')).some((g) => document.getElementById(g.getAttribute("aria-labelledby")!)?.textContent === "Git workflow")).toBe(true);
   for (const name of ["Where sessions develop", "Squash commits before delivery", "Rebase before delivery", "Delivery", "Revert gate"]) {
-    expect(pickerNamed(name).textContent).toContain("Same as global setting");
+    expect(pickerNamed(name).textContent).toContain(format("en", "dialog.project.gitWorkflow.sameAsGlobal"));
   }
   expect(pickerNamed("Delivery").textContent).toContain("Ask each time");
-  expect(pickerNamed("Where sessions develop").textContent).toContain("In a worktree of its own");
+  expect(pickerNamed("Where sessions develop").textContent).toContain(format("en", "settings.gitWorkflow.development.worktree"));
 });
 
 it("lists the pickers in order: Where sessions develop, Squash commits before delivery, Rebase before delivery, Delivery, Revert gate", async () => {
@@ -49,7 +50,7 @@ it("adds without git_workflow when every item follows", async () => {
 
 it("shows the project's own values and sends only the changed items when editing, null for one back to following", async () => {
   const pending = render(projectOf("p-1", "c-1", "Site", { git_workflow: { development: "in_place", squash_before_delivery: null, rebase_before_delivery: null, delivery: "merge", revert_gate: null } }));
-  expect(pickerNamed("Where sessions develop").textContent).toContain("On the current branch");
+  expect(pickerNamed("Where sessions develop").textContent).toContain(format("en", "settings.gitWorkflow.development.inPlace"));
   await choose("Where sessions develop", "Same as global setting");
   expect(pickerNamed("Delivery").textContent).toContain("Merge locally");
   await choose("Delivery", "Same as global setting");
@@ -105,7 +106,7 @@ it("hands focus to the development picker when the picker it was on is hidden fr
   await act(async () => pickerNamed("Delivery").focus());
   expect(document.activeElement).toBe(pickerNamed("Delivery"));
   await act(async () => pending.store.setState((state) => ({ settings: { ...state.settings, git_workflow: { ...state.settings.git_workflow, development: "in_place" } } })));
-  expect(document.activeElement).toBe(pickerNamed("Where sessions develop"));
+  expect(document.activeElement).toBe(pickerNamed(format("en", "settings.gitWorkflow.development.label")));
 });
 
 it("keeps the named Git workflow group below the agent panels when switching tabs", async () => {

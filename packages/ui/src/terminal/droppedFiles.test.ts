@@ -193,7 +193,7 @@ describe("uploading dropped files", () => {
       const { upload } = setup({ fail: { save_pasted_image: new Error("not an image") } });
       await expect(upload([file("shot.png", "abc", "image/png")])).resolves.toBeUndefined();
       expect(alerts()).toHaveLength(1);
-      expect(alerts()[0]).toMatchObject({ title: "Could not attach the file", session: "s-1" });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.dropFileFailedTitle"), session: "s-1" });
     });
   });
 
@@ -268,7 +268,7 @@ describe("uploading dropped files", () => {
       expect(requests.map((body) => body.type)).toEqual(["create_attachment_upload", "write_attachment_part", "delete_attachment_upload"]);
       expect(requests.at(-1)).toEqual({ type: "delete_attachment_upload", upload: "up-1" });
       expect(alerts()).toHaveLength(1);
-      expect(alerts()[0]).toMatchObject({ title: "Could not attach the file", session: "s-1" });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.dropFileFailedTitle"), session: "s-1" });
     });
 
     it("discards the upload when saving it is refused", async () => {
@@ -300,7 +300,7 @@ describe("uploading dropped files", () => {
       await expect(upload([file("broken.bin", "abc")])).resolves.toBeUndefined();
       expect(requests.map((body) => body.type)).toEqual(["create_attachment_upload", "delete_attachment_upload"]);
       expect(alerts()).toHaveLength(1);
-      expect(alerts()[0]).toMatchObject({ title: "Could not attach the file", message: `${isolate("broken.bin")} could not be read.` });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.dropFileFailedTitle"), message: `${isolate("broken.bin")} could not be read.` });
     });
   });
 
@@ -310,14 +310,14 @@ describe("uploading dropped files", () => {
       await expect(upload([{ file: new File([""], "docs"), folder: true }])).resolves.toBeUndefined();
       expect(requests).toEqual([]);
       expect(alerts()).toHaveLength(1);
-      expect(alerts()[0]).toMatchObject({ title: "Could not attach the file", message: `${isolate("docs")} is a folder, and only files can be attached.`, session: "s-1" });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.dropFileFailedTitle"), message: `${isolate("docs")} is a folder, and only files can be attached.`, session: "s-1" });
     });
 
     it("is empty", async () => {
       const { requests, upload } = setup();
       await expect(upload([file("empty.txt", "")])).resolves.toBeUndefined();
       expect(requests).toEqual([]);
-      expect(alerts()[0]).toMatchObject({ title: "Could not attach the file", message: `${isolate("empty.txt")} is empty.` });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.dropFileFailedTitle"), message: `${isolate("empty.txt")} is empty.` });
     });
 
     it("is an empty image, which is no image to save", async () => {
@@ -332,7 +332,7 @@ describe("uploading dropped files", () => {
       await expect(upload([file("notes.txt", "abc", "text/plain")])).resolves.toBeUndefined();
       expect(requests).toEqual([]);
       expect(alerts()).toHaveLength(1);
-      expect(alerts()[0]).toMatchObject({ title: "Could not attach the file", error: { code: "dropped_file_images_only", params: { name: "notes.txt", limit_mib: "10" } } });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.dropFileFailedTitle"), error: { code: "dropped_file_images_only", params: { name: "notes.txt", limit_mib: "10" } } });
       const { message } = alerts()[0];
       expect(message).toContain(isolate("notes.txt"));
       expect(message).toContain("too old");
@@ -361,7 +361,7 @@ describe("uploading dropped files", () => {
       const big = { file: new File([new Uint8Array(3 * 1024 * 1024 + 513)], "big.zip"), folder: false };
       await expect(upload([big])).resolves.toBeUndefined();
       expect(requests).toEqual([]);
-      expect(alerts()[0]).toMatchObject({ title: "Could not attach the file", message: `${isolate("big.zip")} is larger than 3 MiB.` });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.dropFileFailedTitle"), message: `${isolate("big.zip")} is larger than 3 MiB.` });
     });
   });
 
@@ -422,7 +422,7 @@ describe("uploading dropped files", () => {
       await expect(upload([{ file: new File([""], "docs"), folder: true }, file("ok.txt", "abc")])).resolves.toBe("/run/s-1/attachments/up-1.bin ");
       expect(requests.filter((body) => body.type === "create_attachment_upload")).toEqual([{ type: "create_attachment_upload", session: "s-1", name: "ok.txt", size: 3 }]);
       expect(alerts()).toHaveLength(1);
-      expect(alerts()[0]).toMatchObject({ title: "Could not attach the file", message: `${isolate("docs")} is a folder, and only files can be attached.`, session: "s-1" });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.dropFileFailedTitle"), message: `${isolate("docs")} is a folder, and only files can be attached.`, session: "s-1" });
     });
 
     it("raise a single alert for two or more refused files, listing each, and still send the others", async () => {
@@ -431,13 +431,13 @@ describe("uploading dropped files", () => {
       expect(requests.filter((body) => body.type === "create_attachment_upload")).toEqual([{ type: "create_attachment_upload", session: "s-1", name: "ok.txt", size: 3 }]);
       expect(alerts()).toHaveLength(1);
       const [alert] = alerts();
-      expect(alert).toMatchObject({ title: "Could not attach the files", session: "s-1", error: { code: "dropped_files_refused" } });
+      expect(alert).toMatchObject({ title: t("terminal.dropFilesFailedTitle"), session: "s-1", error: { code: "dropped_files_refused" } });
       const { code, params } = alert.error as CodedError;
       expect(droppedFileEntries(code, params)?.map(({ name, code: reason }) => [name, reason])).toEqual([
         ["docs", "dropped_file_folder"],
         ["empty.txt", "dropped_file_empty"],
       ]);
-      expect(alert.message).toContain("These files were not attached, each for its own reason:");
+      expect(alert.message).toContain(t("daemon.dropped_files_refused"));
     });
 
     it("list a file the daemon failed with its code and message, among those the window refused, in the order dropped", async () => {
@@ -456,7 +456,7 @@ describe("uploading dropped files", () => {
       const { upload } = setup();
       await expect(upload([{ file: new File([""], "docs"), folder: true }, file("empty.txt", "")])).resolves.toBeUndefined();
       expect(alerts()).toHaveLength(1);
-      expect(alerts()[0]).toMatchObject({ title: "Could not attach the files" });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.dropFilesFailedTitle") });
     });
 
     it("answer nothing for no files", async () => {
@@ -486,7 +486,7 @@ describe("uploading dropped files", () => {
       await done;
       expect(requests.filter((body) => body.type === "create_attachment_upload")).toEqual([{ type: "create_attachment_upload", session: "s-1", name: "a.bin", size: 3 }]);
       expect(alerts()).toHaveLength(2);
-      expect(alerts()[0]).toMatchObject({ title: "Could not attach the file", message: `${isolate("docs")} is a folder, and only files can be attached.` });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.dropFileFailedTitle"), message: `${isolate("docs")} is a folder, and only files can be attached.` });
       expect(alerts()[1]).toMatchObject({ error: { code: failure } });
     });
 
@@ -701,7 +701,7 @@ describe("uploading dropped files", () => {
       release();
       await expect(done).resolves.toBeUndefined();
       expect(alerts()).toHaveLength(1);
-      expect(alerts()[0]).toMatchObject({ title: "Could not attach the file", message: `${isolate("docs")} is a folder, and only files can be attached.` });
+      expect(alerts()[0]).toMatchObject({ title: t("terminal.dropFileFailedTitle"), message: `${isolate("docs")} is a folder, and only files can be attached.` });
     });
 
     it("stops a drop queued behind it for the same session without uploading anything, and leaves another session's drop to go on", async () => {

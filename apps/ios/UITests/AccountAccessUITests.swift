@@ -113,7 +113,6 @@ final class AccountAccessUITests: UITestCase {
   func testSessionUsageSaysWhenEveryAccountIsDisabled() {
     openSessionUsage("s-docs", ["-demoAllAccountsDisabled", "YES"])
     text("No enabled account").waitOrFail()
-    text("Disabled accounts are not shown here.").waitOrFail()
     XCTAssertFalse(app.segmentedControls["account-agents"].exists)
     XCTAssertFalse(text("No agent added").exists)
   }

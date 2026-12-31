@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act, useEffect } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -97,7 +98,7 @@ it("raises an alert when the list cannot be read, and leaves the list as it was"
   await mount();
   list.mockRejectedValueOnce(new Error("store unreadable"));
   await act(async () => changed!());
-  expect(errorAlerts.getSnapshot()[0]!.title).toBe("Could not read the remote devices");
+  expect(errorAlerts.getSnapshot()[0]!.title).toBe(format("en", "remoteDaemons.listFailedTitle"));
   expect(latest.entries).toEqual([STAGING]);
 });
 

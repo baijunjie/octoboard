@@ -49,15 +49,15 @@ describe("gitBadgeAriaLabel", () => {
   it("treats an empty branch name as no branch", () => {
     expect(gitBadgeAriaLabel("en", t, status({ branch: "" }))).toBe("No commits yet");
     expect(gitBadgeAriaLabel("en", t, status({ branch: "", error: "fetch: failed" }))).toBe("");
-    expect(gitBadgeAriaLabel("en", t, status({ branch: "", activity: "pulling" }))).toBe("Pulling the branch");
+    expect(gitBadgeAriaLabel("en", t, status({ branch: "", activity: "pulling" }))).toBe(format("en", "sidebar.git.pullingUnknown"));
   });
 
   it("names the in-flight phase instead of the idle wording", () => {
     expect(gitBadgeAriaLabel("en", t, status({ activity: "checking" }))).toBe(`Checking branch ${isolate("main")}`);
     expect(gitBadgeAriaLabel("en", t, status({ activity: "pushing" }))).toBe(`Pushing branch ${isolate("main")}`);
-    expect(gitBadgeAriaLabel("en", t, status({ activity: "pushing", branch: null }))).toBe("Pushing the branch");
+    expect(gitBadgeAriaLabel("en", t, status({ activity: "pushing", branch: null }))).toBe(format("en", "sidebar.git.pushingUnknown"));
     expect(gitBadgeAriaLabel("en", t, status({ activity: "pulling" }))).toBe(`Pulling branch ${isolate("main")}`);
-    expect(gitBadgeAriaLabel("en", t, status({ activity: "checking", branch: null }))).toBe("Checking the branch");
+    expect(gitBadgeAriaLabel("en", t, status({ activity: "checking", branch: null }))).toBe(format("en", "sidebar.git.checkingUnknown"));
   });
 
   it("leaves a failed check and Git's own text out of the sentence, which is also the tooltip's", () => {

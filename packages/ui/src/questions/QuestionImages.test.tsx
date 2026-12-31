@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
@@ -106,8 +107,8 @@ it("targets the current question image's original file and drops its controls fo
   const details = () => imageDialog()!.querySelector<HTMLElement>("[data-viewer-description]")!;
   const button = (name: string) => details().querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
   expect(details().textContent).toContain("~/first.png");
-  expect(button("Open in file manager")).not.toBeNull();
-  expect(button("Open in default application")).toBeNull();
+  expect(button(messageText("en", "viewer.openInFileManager"))).not.toBeNull();
+  expect(button(messageText("en", "viewer.openInDefaultApplication"))).toBeNull();
   pressKey("ArrowRight");
   expect(details().textContent).toContain("~/second.png");
   await act(async () => button("Copy path")!.click());

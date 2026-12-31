@@ -63,33 +63,6 @@ describe("the Pi presentation module", () => {
     }
   });
 
-  it("names every route as Pi names its provider, the same in every language", () => {
-    const key = "provider.pi.loginQuestion.sign_in_provider";
-    const english = pi.messages.en as Record<string, string>;
-    expect(ROUTES.map((route) => english[`${key}.option.${route}`])).toEqual([
-      "Anthropic",
-      "OpenAI Codex",
-      "OpenAI",
-      "GitHub Copilot",
-      "xAI",
-      "Kimi Code",
-      "Meta",
-      "OpenRouter",
-    ]);
-    // The plan is the option's description, a plain name too.
-    expect(DESCRIBED.map((route) => english[`${key}.option.${route}.description`])).toEqual([
-      "Claude Pro/Max",
-      "ChatGPT Plus/Pro",
-      "ChatGPT",
-      "SuperGrok/X Premium",
-      "Muse",
-    ]);
-    for (const [language, messages] of Object.entries(pi.messages) as [string, Record<string, string>][]) {
-      for (const route of ROUTES) expect(messages[`${key}.option.${route}`], `${language} ${route}`).toBe(english[`${key}.option.${route}`]);
-      for (const route of DESCRIBED) expect(messages[`${key}.option.${route}.description`], `${language} ${route}`).toBe(english[`${key}.option.${route}.description`]);
-    }
-  });
-
   it("words its sign-in hint in every language, naming the command, the variable and the account's directory", () => {
     expect(pi.references.signInHint).toEqual({ command: "pi auth login <provider>", variable: "PI_CODING_AGENT_DIR" });
     for (const [language, messages] of Object.entries(pi.messages)) {

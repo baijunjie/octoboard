@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { expect, it } from "vitest";
 
@@ -50,7 +51,7 @@ it.each([
 it("keeps the format and the decode failure visible without inventing a size for malformed base64", () => {
   openPreview("data:image/png;base64,!?");
   act(() => void picture().dispatchEvent(new Event("error")));
-  expect(imageDialog()!.textContent).toContain("This image cannot be displayed");
+  expect(imageDialog()!.textContent).toContain(messageText("en", "viewer.image.failed"));
   expect(details()).toContain("PNG");
   expect(details()).not.toContain("byte");
   expect(details()).not.toContain("×");

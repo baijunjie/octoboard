@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../../i18n/catalog";
 import { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -106,14 +107,14 @@ it("searches by title or agent, with a distinct empty result for an unmatched qu
   await search("No such session");
   expect(headings()).toEqual([]);
   expect(status()).toBe(announcement);
-  expect(announcement.textContent).toBe("No matching sessions");
+  expect(announcement.textContent).toBe(format("en", "composer.mention.none"));
   expect([...picker().querySelectorAll('[aria-hidden="true"]')].some((element) =>
     element.textContent === "No matching sessions")).toBe(true);
 
   await search("Claude");
   expect(status()).toBe(announcement);
   expect(announcement.textContent).toBe("");
-  expect(picker().textContent).not.toContain("No matching sessions");
+  expect(picker().textContent).not.toContain(format("en", "composer.mention.none"));
   expect(request).not.toHaveBeenCalled();
 });
 
@@ -158,7 +159,7 @@ it("asks before binding, names both sessions and keeps the user's search after c
   const question = confirmation()!;
   expect(question.textContent).toContain(session.title);
   expect(question.textContent).toContain(coordinator.title);
-  expect(question.textContent).toContain("report pages will be withdrawn");
+  expect(question.textContent).toContain(format("en", "dialog.bindSession.project"));
   expect(request).not.toHaveBeenCalled();
 
   await act(async () => [...question.querySelectorAll("button")].find((button) => button.textContent === "Cancel")!.click());
@@ -173,7 +174,7 @@ it("submits the chosen session and owner once after confirmation and closes on s
   const { onClose, request } = mount();
   await choose("Plan rollout");
   const question = confirmation()!;
-  expect(question.textContent).toContain("It can still start and manage other sessions.");
+  expect(question.textContent).toContain(format("en", "dialog.bindSession.hub"));
   expect(request).not.toHaveBeenCalled();
 
   const form = question.querySelector("form")!;
@@ -255,7 +256,7 @@ it("keeps the confirmation while a chosen owner becomes ineligible during submis
   expect(confirmation()).toBeNull();
   expect(ownerButtons().map((button) => button.textContent)).toEqual([expect.stringContaining(hub.title)]);
   expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({
-    title: "Could not bind the session", session: session.id, error: refusal,
+    title: format("en", "sidebar.session.bindFailedTitle"), session: session.id, error: refusal,
   })]);
   expect(onClose).not.toHaveBeenCalled();
 });
@@ -273,9 +274,9 @@ it("reports the daemon's refusal once even when the confirmation is submitted tw
 
   expect(request).toHaveBeenCalledExactlyOnceWith({ type: "bind_session", session: session.id, owner: coordinator.id });
   expect(errorAlerts.getSnapshot()).toEqual([expect.objectContaining({
-    title: "Could not bind the session",
+    title: format("en", "sidebar.session.bindFailedTitle"),
     session: session.id,
-    error: expect.objectContaining({ code: "session_already_bound", message: "This session already has an owner." }),
+    error: expect.objectContaining({ code: "session_already_bound", message: format("en", "daemon.session_already_bound") }),
   })]);
   expect(onClose).not.toHaveBeenCalled();
 });

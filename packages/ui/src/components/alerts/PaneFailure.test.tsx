@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../../i18n/catalog";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -52,7 +53,7 @@ it.each(["internal_error", "unexpected_error", "some_code_from_a_newer_daemon"])
   const error = new CodedError("database is locked", code, { detail: "database is locked" });
   const container = mountForTooltip(<PaneFailure title="Could not load the pages" message={error} announce onRetry={() => {}} />);
   const panel = container.querySelector(partSelector.emptyState)!;
-  expect(panel.querySelector("p")?.textContent).toBe("Something unexpected went wrong.");
+  expect(panel.querySelector("p")?.textContent).toBe(format("en", "error.unexpected.summary"));
   expect(container.querySelector("[role=alert]")?.textContent).toBe("Could not load the pagesSomething unexpected went wrong.");
   expect(details(panel)?.textContent).toBe("database is locked");
   // Raw diagnostics preserve their original line layout in every surface.

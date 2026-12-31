@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -121,7 +122,7 @@ it("refuses a signed-out account with the short unavailable message", async () =
   const [error] = raised();
   expect(error).toMatchObject({ code: "quick_create_unavailable" });
   expect(errorAlerts.getSnapshot()[0].classification).toEqual({ kind: "actionable", recovery: "none" });
-  expect((error as Error).message).toBe("No account is currently available to open a session.");
+  expect((error as Error).message).toBe(format("en", "daemon.quick_create_unavailable"));
 });
 
 it.each([

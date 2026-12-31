@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format, messageText } from "../i18n/catalog";
 import { act, useState } from "react";
 import { getInteractionModality, setInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -119,20 +120,20 @@ it("words a command and a working directory that could not be read, and marks a 
     trees: [tree("1:1", { command: "", cwd: null }), tree("2:2", { cwd_missing: true })],
   }));
   expect(rows()[0].textContent).toContain("Unknown command");
-  expect(rows()[0].textContent).toContain("Working directory unknown");
-  expect(rows()[1].textContent).toContain("Directory deleted");
+  expect(rows()[0].textContent).toContain(messageText("en", "processes.cwdUnknown"));
+  expect(rows()[1].textContent).toContain(messageText("en", "processes.cwdDeleted"));
 });
 
 it("says there is nothing, not that it is loading, once the list comes back empty", async () => {
   await mount({ session: running }, async () => ({ type: "processes_listed", id: null, trees: [] }));
-  expect(panel().textContent).toContain("No processes");
-  expect(panel().textContent).toContain("Nothing the session started is still running.");
-  expect(panel().textContent).not.toContain("Loading processes");
+  expect(panel().textContent).toContain(format("en", "processes.empty"));
+  expect(panel().textContent).toContain(messageText("en", "processes.empty.session"));
+  expect(panel().textContent).not.toContain(messageText("en", "processes.loading"));
 });
 
 it("reads a session whose process has ended as having none, raising nothing", async () => {
   await mount({ session: running }, async () => { throw new CodedError("gone", "session_not_running", {}); });
-  expect(panel().textContent).toContain("No processes");
+  expect(panel().textContent).toContain(format("en", "processes.empty"));
   expect(errorAlerts.getSnapshot()).toHaveLength(0);
 });
 
@@ -241,7 +242,7 @@ it("groups a project's trees under the sessions' titles and puts those no sessio
   const headings = [...panel().querySelectorAll("h3")].map((heading) => heading.textContent);
   expect(headings).toEqual(["Session processes", "Project processes"]);
   expect([...panel().querySelectorAll("h4")].map((heading) => heading.textContent)).toEqual(["Fix search", "Add filters"]);
-  expect(panel().textContent).toContain("These processes belong to no session. They are never stopped automatically; only you can stop them.");
+  expect(panel().textContent).toContain(messageText("en", "processes.project.note"));
   const group = [...panel().querySelectorAll("section")].find((section) => section.querySelector(":scope > [data-sticky-heading] > h3")?.textContent === "Project processes")!;
   expect([...group.querySelectorAll("li")].map((row) => row.textContent)).toEqual([expect.stringContaining("node kept.js"), expect.stringMatching(/node old\.js.*Directory deleted/)]);
 });
@@ -313,7 +314,7 @@ it("stops a tree on request, drops it from the list and says so", async () => {
   expect(sent(request, "stop_processes")).toEqual([]);
   await confirmStop();
   expect(sent(request, "stop_processes")).toEqual([{ type: "stop_processes", ids: ["1:1"] }]);
-  expect(daemon.showNotice).toHaveBeenCalledWith("Stopped the process.");
+  expect(daemon.showNotice).toHaveBeenCalledWith(messageText("en", "processes.stopped"));
   expect(rows().map((row) => row.textContent)).toEqual([expect.stringContaining("tail -f log")]);
 });
 
@@ -389,7 +390,7 @@ it("says plainly that a tree cannot be kept when its reason is one this window d
   }));
   for (const row of rows()) {
     expect(keepOf(row).getAttribute("aria-disabled")).toBe("true");
-    expect(describedBy(keepOf(row))).toBe("This process cannot be kept.");
+    expect(describedBy(keepOf(row))).toBe(messageText("en", "processes.unkeepable"));
   }
 });
 
@@ -423,10 +424,10 @@ it("keeps a tree on request after a confirmation, drops it from the list and say
   await act(async () => button("Keep").click());
   expect(sent(request, "keep_processes")).toEqual([]);
   expect(confirmation().textContent).toContain("Keep process");
-  expect(confirmation().textContent).toContain("no longer stop when the session ends");
+  expect(confirmation().textContent).toContain(messageText("en", "processes.keepMessage"));
   await confirmStop();
   expect(sent(request, "keep_processes")).toEqual([{ type: "keep_processes", ids: ["1:1"] }]);
-  expect(daemon.showNotice).toHaveBeenCalledWith("Kept the process.");
+  expect(daemon.showNotice).toHaveBeenCalledWith(messageText("en", "processes.kept"));
   expect(rows().map((row) => row.textContent)).toEqual([expect.stringContaining("tail -f log")]);
 });
 
@@ -445,7 +446,7 @@ it("raises a refused keep as an error alert and keeps the tree listed", async ()
   });
   await act(async () => button("Keep").click());
   await confirmStop();
-  expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual(["Could not keep the process"]);
+  expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual([messageText("en", "processes.keepFailedTitle")]);
   expect(rows()).toHaveLength(1);
 });
 
@@ -461,7 +462,7 @@ it("cancels a stop confirmation without sending a request", async () => {
   const { request } = await mount({ session: running }, async () => ({ type: "processes_listed", id: null, trees: [tree("1:1", { process_count: 4 })] }));
   await act(async () => button("Stop").click());
   expect(sent(request, "stop_processes")).toEqual([]);
-  expect(confirmation().textContent).toContain("This process and its child processes will be stopped.");
+  expect(confirmation().textContent).toContain(messageText("en", "processes.stopMessage"));
   expect(confirmation().textContent).toContain("npm run dev");
   expect(confirmation().textContent).toContain("3 child processes");
   await act(async () => [...confirmation().querySelectorAll("button")].find((element) => element.textContent === "Cancel")!.click());
@@ -480,7 +481,7 @@ it("raises a refused stop as an error alert and keeps the tree listed", async ()
   });
   await act(async () => button("Stop").click());
   await confirmStop();
-  expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual(["Could not stop the process"]);
+  expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual([messageText("en", "processes.stopFailedTitle")]);
   expect(rows()).toHaveLength(1);
   expect(confirmation()).not.toBeNull();
   failing = false;
@@ -497,8 +498,8 @@ it("raises a stop that left a process running as an error alert, worded by why, 
   await act(async () => button("Stop").click());
   await confirmStop();
   expect(errorAlerts.getSnapshot().map((alert) => [alert.title, alert.message, alert.error])).toMatchObject([[
-    "Could not stop the process",
-    "The app does not have permission to stop the process or some of its child processes, so they are still running. To stop them, run the app with the same permissions as those processes.",
+    messageText("en", "processes.stopFailedTitle"),
+    messageText("en", "daemon.process_not_stopped.accessDenied"),
     { code: "process_not_stopped", params: { reason: "access_denied" } },
   ]]);
   expect(daemon.showNotice).not.toHaveBeenCalled();
@@ -513,7 +514,7 @@ it("asks again every few seconds while open, and shows a failed refresh as an Al
     return { type: "processes_listed", id: null, trees: [tree("1:1", { ports: [3000] })] };
   });
   expect(sent(request, "list_processes")).toHaveLength(1);
-  expect(panel().textContent).not.toContain("Could not refresh the list");
+  expect(panel().textContent).not.toContain(messageText("en", "processes.refreshFailedTitle"));
   await act(async () => void vi.advanceTimersByTime(POLL_MS.live));
   expect(sent(request, "list_processes")).toHaveLength(2);
   failing = true;
@@ -521,12 +522,12 @@ it("asks again every few seconds while open, and shows a failed refresh as an Al
   await act(async () => void vi.advanceTimersByTime(POLL_MS.live));
   expect(sent(request, "list_processes")).toHaveLength(4);
   expect(errorAlerts.getSnapshot()).toHaveLength(0);
-  expect(panel().textContent).toContain("Could not refresh the list");
-  expect(panel().textContent).toContain("The processes shown may be out of date.");
+  expect(panel().textContent).toContain(messageText("en", "processes.refreshFailedTitle"));
+  expect(panel().textContent).toContain(messageText("en", "processes.refreshFailed"));
   expect(rows()).toHaveLength(1);
   failing = false;
   await act(async () => void vi.advanceTimersByTime(POLL_MS.live));
-  expect(panel().textContent).not.toContain("Could not refresh the list");
+  expect(panel().textContent).not.toContain(messageText("en", "processes.refreshFailedTitle"));
 });
 
 it("keeps showing the refresh failure after a stop, which asks again at once", async () => {
@@ -541,7 +542,7 @@ it("keeps showing the refresh failure after a stop, which asks again at once", a
   await act(async () => button("Stop").click());
   await confirmStop();
   expect(errorAlerts.getSnapshot()).toHaveLength(0);
-  expect(panel().textContent).toContain("Could not refresh the list");
+  expect(panel().textContent).toContain(messageText("en", "processes.refreshFailedTitle"));
 });
 
 it("shows a first-list failure in the panel and waits for explicit retry", async () => {
@@ -550,7 +551,7 @@ it("shows a first-list failure in the panel and waits for explicit retry", async
     if (failing) throw new Error("socket closed");
     return { type: "processes_listed", id: null, trees: [tree("1:1")] };
   });
-  expect(panel().textContent).toContain("Could not list the processes");
+  expect(panel().textContent).toContain(messageText("en", "processes.listFailedTitle"));
   expect(panel().querySelector("h2")?.textContent).toBe("Processes");
   expect(errorAlerts.getSnapshot()).toHaveLength(0);
   await act(async () => void vi.advanceTimersByTime(3 * POLL_MS.live));
@@ -698,7 +699,7 @@ it("keeps the confirmation, the notice and the focus handoff when a refresh take
   expect(confirmation()).not.toBeNull();
   await act(async () => answer({ type: "processes_stopped", id: null, ids: ["1:1"] }));
   await settleFocus();
-  expect(daemon.showNotice).toHaveBeenCalledWith("Stopped the process.");
+  expect(daemon.showNotice).toHaveBeenCalledWith(messageText("en", "processes.stopped"));
   expect(confirmation()).toBeNull();
   expect(document.activeElement).toBe(panel().querySelector('button[aria-label="Filter by session"]'));
 });
@@ -715,8 +716,8 @@ it("gives the failed first list's place to the loading line when Try again start
   await act(async () => tryAgain().focus());
   failing = false;
   await act(async () => tryAgain().click());
-  expect(panel().textContent).toContain("Loading processes");
-  expect(panel().textContent).not.toContain("Could not list the processes");
+  expect(panel().textContent).toContain(messageText("en", "processes.loading"));
+  expect(panel().textContent).not.toContain(messageText("en", "processes.listFailedTitle"));
   expect(document.activeElement).toBe(panel().querySelector('button[aria-label="Filter by session"]'));
   await act(async () => answer({ type: "processes_listed", id: null, trees: [tree("1:1")] }));
   await settleFocus();

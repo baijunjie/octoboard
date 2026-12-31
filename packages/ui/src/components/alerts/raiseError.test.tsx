@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { createRoot } from "react-dom/client";
 import { act, type ReactNode } from "react";
 import { expect, it } from "vitest";
@@ -48,7 +49,7 @@ it("words a rejection that is not an Error as the standard unexpected failure, i
   raiseError("a bare string", { title: "Could not open" });
   expect(queued().classification.kind).toBe("unexpected");
   expect(queued().message).toBe("a bare string");
-  expect(textOf(queued().content)).toContain("Something unexpected went wrong.");
+  expect(textOf(queued().content)).toContain(messageText("en", "error.unexpected.summary"));
   expect(textOf(queued().details)).toContain("a bare string");
 });
 

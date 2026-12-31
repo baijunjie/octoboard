@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { isolate } from "../i18n/isolate";
 import { LANGUAGES } from "../i18n/languages";
-import { translatorFor, type KeyOf, type Translate } from "../i18n/catalog";
+import { messageText, translatorFor, type KeyOf, type Translate } from "../i18n/catalog";
 import type { QuotaWindow } from "../protocol";
 import type { AccountQuota } from "../protocol";
 import { TEST_PROVIDERS } from "../test/testProviders";
@@ -148,8 +148,8 @@ describe("naming a window as the agent's own interface does", () => {
 
   it("names Claude's weekly window for all models only beside a model's own weekly window", () => {
     const both = named("claude", [weekly, model]);
-    expect(quotaWindowLabel(t, both, weekly)).toBe("Weekly · all models");
-    expect(quotaWindowPhrase(t, both, weekly)).toBe("weekly limit for all models");
+    expect(quotaWindowLabel(t, both, weekly)).toBe(messageText("en", "quota.window.weeklyAll"));
+    expect(quotaWindowPhrase(t, both, weekly)).toBe(messageText("en", "quota.windowPhrase.weeklyAll"));
     expect(quotaWindowLabel(t, named("claude", [weekly]), weekly)).toBe("Weekly");
     expect(quotaWindowLabel(t, named("codex", [weekly, model]), weekly)).toBe("Weekly");
   });
@@ -206,7 +206,7 @@ describe("naming a window with a surface's own wording", () => {
   const both = named("claude", [weekly, model]);
 
   it("capitalizes the phrases of several words and leaves a one-word name alone", () => {
-    expect(quotaWindowLabel(t, both, weekly, macosKeys)).toBe("Weekly · All Models");
+    expect(quotaWindowLabel(t, both, weekly, macosKeys)).toBe(messageText("en", "statusItem.macos.quota.window.weeklyAll"));
     expect(quotaWindowLabel(t, both, model, macosKeys)).toBe(`${isolate("Fable")} Weekly`);
     expect(quotaWindowLabel(t, claude, window(), macosKeys)).toBe("Session");
     expect(quotaWindowLabel(t, codex, window(), macosKeys)).toBe("5h");
@@ -219,7 +219,7 @@ describe("naming a window with a surface's own wording", () => {
   });
 
   it("words them in the shared wording unless another is chosen", () => {
-    expect(quotaWindowLabel(t, both, weekly)).toBe("Weekly · all models");
+    expect(quotaWindowLabel(t, both, weekly)).toBe(messageText("en", "quota.window.weeklyAll"));
     expect(quotaWindowLabel(t, both, model)).toBe(`${isolate("Fable")} weekly`);
   });
 });

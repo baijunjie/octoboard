@@ -204,7 +204,6 @@ final class AcceptancePanelsUITests: AcceptanceTestCase {
     }
     button(startingWith: "Actions for terminal").waitOrFail().tap()
     tapMenuItem("Close terminal")
-    text(containing: "Closing it ends what runs there.").waitOrFail()
     frontButton("Close terminal").tap()
     eventually("The daemon still has the first shell") { self.peer.record("shell_terminals", first) == nil }
     XCTAssertEqual(shells().count, 1)

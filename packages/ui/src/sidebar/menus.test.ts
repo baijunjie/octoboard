@@ -162,8 +162,8 @@ describe("the Switch account entry", () => {
       .find((candidate) => typeof candidate === "object" && "items" in candidate && candidate.label === "Switch account") as ActionMenuSubmenu).items as { disabled?: boolean; reason?: { state: string }; description?: string; selected: boolean }[];
     const [, , v] = items(project());
     expect(v.disabled).toBe(true);
-    expect(v.reason).toEqual({ state: "Not logged in" });
-    expect(v.description).toBe("Unavailable until it is logged in");
+    expect(v.reason).toEqual({ state: format("en", "accountChoice.signedOut.reason") });
+    expect(v.description).toBe(format("en", "accountChoice.signedOut.detail"));
 
     const [dflt, current, held] = items(project({ account_id: "w", config_dir: "/home/w" }), true);
     expect(current.selected).toBe(true);
@@ -171,8 +171,8 @@ describe("the Switch account entry", () => {
     expect(dflt.disabled).toBe(true);
     expect(dflt.reason).toBeUndefined();
     expect(held.disabled).toBe(true);
-    expect(held.reason).toEqual({ state: "Not logged in" });
-    expect(held.description).toBe("Unavailable until it is logged in");
+    expect(held.reason).toEqual({ state: format("en", "accountChoice.signedOut.reason") });
+    expect(held.description).toBe(format("en", "accountChoice.signedOut.detail"));
   });
 
   it("states what remains of an account's quota as its description, and has no reason for it", () => {
@@ -231,8 +231,8 @@ describe("the Hand off entry", () => {
     const onAccount = (extra: Partial<Session>) => sessionOf("s", "c", "p", "Title", "idle", extra);
     const own = { account_id: "w", config_dir: "/home/w" };
     expect(handoff(onAccount({ ...own, status: "working" }), { sharing })).toMatchObject({ disabled: true, reason: { state: "Session busy" } });
-    expect(handoff(onAccount({ ...own, status: "starting" }), { canHandoff: false })).toMatchObject({ disabled: true, reason: { state: "No other agent" } });
-    expect(handoff(onAccount(own), { canHandoff: false, switching: true })).toMatchObject({ disabled: true, reason: { state: "No other agent" } });
+    expect(handoff(onAccount({ ...own, status: "starting" }), { canHandoff: false })).toMatchObject({ disabled: true, reason: { state: format("en", "sidebar.session.handoffNoTarget.reason") } });
+    expect(handoff(onAccount(own), { canHandoff: false, switching: true })).toMatchObject({ disabled: true, reason: { state: format("en", "sidebar.session.handoffNoTarget.reason") } });
     expect(handoff(onAccount({ ...own, locked: true }), { canHandoff: false })).toMatchObject({ reason: { state: "Session locked" } });
     expect(handoff(onAccount({ ...own, status: "working" }), { canHandoff: false })).toMatchObject({ reason: { state: "Session busy" } });
     expect(handoff(onAccount(own), { sharing, switching: true }).reason).toBeUndefined();
@@ -254,7 +254,7 @@ describe("the Hand off entry", () => {
   it("says no other agent could take the session over", () => {
     const handoff = item(sessionOf("s", "c", "p", "Title", "idle"), undefined, false);
     expect(handoff?.disabled).toBe(true);
-    expect(handoff?.reason).toEqual({ state: "No other agent" });
+    expect(handoff?.reason).toEqual({ state: format("en", "sidebar.session.handoffNoTarget.reason") });
   });
 
   it("is offered for hub sessions and not for an archived one, and opens the handoff dialog", () => {
@@ -322,7 +322,7 @@ describe("the Open in the app entry", () => {
     const entry = entryOf(asleep(status as never), app())!;
     expect(entry.disabled).toBe(true);
     expect(entry.reason).toEqual({ state: "Session busy" });
-    expect(entry.description).toBe("The session is still working or waiting for you. It can be opened once it is waiting for instructions or interrupted.");
+    expect(entry.description).toBe(format("en", "sidebar.session.openInApp.working"));
   });
 
   it("is disabled, saying the session is busy, for an idle session with work running in the background", () => {
@@ -348,7 +348,7 @@ describe("the Open in the app entry", () => {
       const entry = entryOf(asleep(status as never, { locked: true }), app())!;
       expect(entry.disabled).toBe(true);
       expect(entry.reason).toEqual({ state: "Session locked" });
-      expect(entry.description).toBe("The session is locked, so it cannot be archived and opened in the agent's app.");
+      expect(entry.description).toBe(format("en", "sidebar.session.openInApp.locked"));
     }
     expect(entryOf(asleep("archived", { locked: true }), app())!.disabled).toBeFalsy();
   });
@@ -367,7 +367,7 @@ describe("the Open in the app entry", () => {
     for (const extra of [{ has_conversation: false }, { agent_session_id: null }]) {
       const entry = entryOf(asleep("interrupted", extra), app())!;
       expect(entry.disabled).toBe(true);
-      expect(entry.reason).toEqual({ state: "No conversation yet" });
+      expect(entry.reason).toEqual({ state: format("en", "sidebar.session.openInApp.noConversation.reason") });
     }
   });
 
@@ -377,8 +377,8 @@ describe("the Open in the app entry", () => {
     expect(entry.disabled).toBeFalsy();
     expect(entry.reason).toBeUndefined();
     expect(entry.ariaLabel).toBe("Open in Claude app");
-    expect(entry.description).toBe("The agent's app may not see this conversation: its latest record is kept in this account's own directory, not the default one.");
-    expect(JSON.stringify(entry.content)).toContain("The agent's app may not see this conversation");
+    expect(entry.description).toBe(format("en", "sidebar.session.openInApp.notSeen"));
+    expect(JSON.stringify(entry.content)).toContain(format("en", "sidebar.session.openInApp.notSeen.note"));
     entry.onClick();
     expect(nativeApp.onOpen).toHaveBeenCalledOnce();
   });
@@ -386,7 +386,7 @@ describe("the Open in the app entry", () => {
   it("sits with Reopen in the first group, before Copy session ID and Delete, in an archived session's menu", () => {
     const menu = sessionMenu(t, {} as SidebarHandlers, asleep("archived"), [account("w", "claude")], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, nativeApp: app(), focusTarget: { hubSession: sessionOf("owner", "c", undefined, "Owner", "idle") } });
     const labels = menu.map((entry) => entry === "separator" ? entry : entry.label);
-    expect(labels).toEqual(["Reopen", "Open in Claude app", "separator", "Copy session ID", "separator", "Delete"]);
+    expect(labels).toEqual(["Reopen", "Open in Claude app", "separator", format("en", "sidebar.session.copyId"), "separator", "Delete"]);
   });
 
   it("takes a letter no other entry of the menu has", () => {
@@ -464,21 +464,21 @@ describe("the order of a session's action menu", () => {
   it.each<[string, Session, MenuPlacement, boolean, Account[], string[][]]>([
     ["a live project session in the list", project(), "list", true, stored, [
       ["Lock", "Pin", "Focus mode"],
-      ["Copy session ID"],
+      [format("en", "sidebar.session.copyId")],
       ["Change model", "Switch account", "Hand off", "Bind to"],
       ["Rename"],
       ["Archive"],
     ]],
     ["a live project session in its focus mode", project(), "focused", true, stored, [
       ["Lock"],
-      ["Copy session ID"],
+      [format("en", "sidebar.session.copyId")],
       ["Change model", "Switch account", "Hand off", "Bind to"],
       ["Rename"],
       ["Archive"],
     ]],
     ["a live project session with nowhere to focus", project(), "list", false, stored, [
       ["Lock", "Pin"],
-      ["Copy session ID"],
+      [format("en", "sidebar.session.copyId")],
       ["Change model", "Switch account", "Hand off", "Bind to"],
       ["Rename"],
       ["Archive"],
@@ -486,7 +486,7 @@ describe("the order of a session's action menu", () => {
     ["a live hub session", hub(), "list", true, stored, [
       ["Lock", "Pin", "Focus mode"],
       ["Colour"],
-      ["Copy session ID"],
+      [format("en", "sidebar.session.copyId")],
       ["Change model", "Switch account", "Hand off"],
       ["Rename"],
       ["Archive"],
@@ -494,40 +494,40 @@ describe("the order of a session's action menu", () => {
     ["a live hub session in its focus mode", hub(), "focused", true, stored, [
       ["Lock"],
       ["Colour"],
-      ["Copy session ID"],
+      [format("en", "sidebar.session.copyId")],
       ["Change model", "Switch account", "Hand off"],
       ["Rename"],
       ["Archive"],
     ]],
     ["an unused project session", project({ has_conversation: false }), "list", true, stored, [
       ["Lock", "Pin", "Focus mode"],
-      ["Copy session ID"],
+      [format("en", "sidebar.session.copyId")],
       ["Change model", "Switch account", "Hand off", "Bind to"],
       ["Rename"],
       ["Delete"],
     ]],
     ["a bound project session", project({ bound_to: "hub" }), "list", true, stored, [
       ["Lock", "Pin", "Focus mode"],
-      ["Copy session ID"],
+      [format("en", "sidebar.session.copyId")],
       ["Change model", "Switch account", "Hand off", "Unbind"],
       ["Rename"],
       ["Archive"],
     ]],
     ["a session that is still starting", sessionOf("s", "c", "p", "Title", "starting", { has_conversation: false }), "list", true, stored, [
       ["Lock", "Pin", "Focus mode"],
-      ["Copy session ID"],
+      [format("en", "sidebar.session.copyId")],
       ["Change model", "Hand off", "Bind to"],
       ["Rename"],
       ["Archive"],
     ]],
     ["an archived project session", project({ status: "archived" }), "list", true, stored, [
       ["Reopen"],
-      ["Copy session ID"],
+      [format("en", "sidebar.session.copyId")],
       ["Delete"],
     ]],
     ["an archived hub session", hub({ status: "archived" }), "list", true, stored, [
       ["Reopen"],
-      ["Copy session ID"],
+      [format("en", "sidebar.session.copyId")],
       ["Delete"],
     ]],
   ])("groups %s", (_name, session, placement, offeredFocus, accounts, expected) => {
@@ -729,7 +729,7 @@ describe("a project's menu", () => {
       );
       return entry && typeof entry === "object" && "items" in entry ? entry.items.flatMap((item) => (typeof item === "object" ? [item.label] : [])) : undefined;
     };
-    expect(git(true)).toEqual(["Pull current branch", "Push current branch", "Switch branch", "Restore file changes"]);
+    expect(git(true)).toEqual([format("en", "sidebar.project.pullBranch"), format("en", "sidebar.project.pushBranch"), "Switch branch", format("en", "sidebar.project.restoreChanges")]);
     expect(git(false)).toBeUndefined();
   });
 
@@ -827,8 +827,8 @@ it.each([[false, false], [true, true]])("with pushing %s, the project's Push ite
   const handlers = {} as unknown as SidebarHandlers;
   const git = projectMenu(t, handlers, { id: "p" } as Project, [], { gitStatus: gitStatusOf("p", { activity: pushing ? "pushing" : "idle" }) }).find((entry) => typeof entry === "object" && "items" in entry && entry.label === "Git");
   const items = (git as { items: { label: string; disabled?: boolean }[] }).items;
-  expect(items.find((item) => item.label === "Push current branch")?.disabled ?? false).toBe(disabled);
-  expect(items.find((item) => item.label === "Pull current branch")?.disabled ?? false).toBe(false);
+  expect(items.find((item) => item.label === format("en", "sidebar.project.pushBranch"))?.disabled ?? false).toBe(disabled);
+  expect(items.find((item) => item.label === format("en", "sidebar.project.pullBranch"))?.disabled ?? false).toBe(false);
 });
 
 it("asks for confirmation before restoring project changes", () => {
@@ -852,12 +852,12 @@ describe("the Copy session ID entry", () => {
     const handlers = { onCopySessionId: vi.fn() } as unknown as SidebarHandlers;
     const menu = sessionMenu(t, handlers, session, [], {}, { host: BROWSER_HOST, providers: TEST_PROVIDERS, switching: false, placement });
     const labels = menu.map((entry) => entry === "separator" ? entry : entry.label);
-    const copyIndex = labels.indexOf("Copy session ID");
+    const copyIndex = labels.indexOf(format("en", "sidebar.session.copyId"));
     // An archived session's menu leads with Reopen, so Copy session ID sits alone between two separators there too.
     if (status === "archived") expect(labels[0]).toBe("Reopen");
     expect(labels[copyIndex - 1]).toBe("separator");
     expect(labels[copyIndex + 1]).toBe("separator");
-    const entry = menu.find((item) => typeof item === "object" && item.label === "Copy session ID");
+    const entry = menu.find((item) => typeof item === "object" && item.label === format("en", "sidebar.session.copyId"));
     (entry as { onClick: () => void }).onClick();
     expect(handlers.onCopySessionId).toHaveBeenCalledExactlyOnceWith(session);
   });
@@ -1007,14 +1007,14 @@ it.each([
   const pull = items.find((item) => item.label === "Pull current branch")!;
   expect(pull).toMatchObject({ disabled: true, reason: { state } });
   expect(pull.description).toBeTruthy();
-  expect(items.find((item) => item.label === "Push current branch")!.disabled ?? false).toBe(false);
+  expect(items.find((item) => item.label === format("en", "sidebar.project.pushBranch"))!.disabled ?? false).toBe(false);
 });
 
 it.each([
   ["a branch with an upstream", gitStatusOf("p")],
   ["a status that has not read the branch", gitStatusOf("p", { branch: null, upstream: null })],
 ])("leaves the project's Pull item enabled for %s", (_, status) => {
-  expect(gitItems(status)!.find((item) => item.label === "Pull current branch")!.disabled ?? false).toBe(false);
+  expect(gitItems(status)!.find((item) => item.label === format("en", "sidebar.project.pullBranch"))!.disabled ?? false).toBe(false);
 });
 
 it("offers no Git submenu without a git status, or for a project that is not a repository", () => {
@@ -1034,7 +1034,7 @@ describe("the menu of a session in a status this client does not know", () => {
 
   it("keeps what does not depend on the status", () => {
     const labels = labelsOf(sessionOf("s", "c", "p", "Title", "from_a_newer_daemon", { bound_to: "hub" }));
-    for (const label of ["Lock", "Rename", "Archive", "Copy session ID"]) expect(labels).toContain(label);
+    for (const label of ["Lock", "Rename", "Archive", format("en", "sidebar.session.copyId")]) expect(labels).toContain(label);
   });
 
   it("offers them all on a known status, so the omission above is the status's", () => {
@@ -1051,7 +1051,7 @@ describe("the menu of a session of a kind this client does not know", () => {
   it("offers no Colour, which is a hub session's own, and keeps the actions of any session", () => {
     const labels = labelsOf({ ...sessionOf("s", "c", undefined, "Title", "idle"), kind: "from_a_newer_daemon" });
     expect(labels).not.toContain("Colour");
-    for (const label of ["Lock", "Rename", "Archive", "Copy session ID"]) expect(labels).toContain(label);
+    for (const label of ["Lock", "Rename", "Archive", format("en", "sidebar.session.copyId")]) expect(labels).toContain(label);
   });
 
   it("offers Colour for a hub session, so the omission above is the kind's", () => {

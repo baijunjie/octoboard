@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { MIN_SPIN_MS } from "../../components/controls/useMinimumSpin";
 import { snapshotState } from "../../fixtures/builders";
@@ -118,7 +119,7 @@ it("keeps Install unavailable for a plugin whose source cannot be installed from
   await click(button);
   await settle();
   expect((await daemon.request({ type: "list_extensions" })).extensions).toEqual([]);
-  expect(dialog()?.textContent).toContain("Its source is not one the app can install from.");
+  expect(dialog()?.textContent).toContain(messageText("en", "settings.extensions.marketplace.plugins.notInstallable"));
 });
 
 it("installs a plugin from the dialog, leaves it open with the row marked Installed and says so, the plugin holding the default rule", async () => {

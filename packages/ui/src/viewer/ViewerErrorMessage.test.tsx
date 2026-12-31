@@ -118,7 +118,7 @@ it.each([
   new CodedError("a newer daemon's text", "a_newer_code", {}),
 ])("says a body failure the application has no words for as its generic sentence, its text kept as the raw detail: $code", (error) => {
   const t: Translate = translatorFor("en");
-  expect(viewerErrorText(t, "en", error, "src/gone.ts", NO_RECORDS)).toBe("Something unexpected went wrong.");
+  expect(viewerErrorText(t, "en", error, "src/gone.ts", NO_RECORDS)).toBe(format("en", "error.unexpected.summary"));
   expect(rawFailureText(error)).toBe(error.message);
 });
 

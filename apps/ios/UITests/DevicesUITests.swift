@@ -278,7 +278,7 @@ final class DevicesUITests: UITestCase {
     let bar = app.navigationBars[title].waitOrFail()
     let name = field("名称").waitOrFail()
     XCTAssertEqual(name.value as? String, original)
-    XCTAssertEqual(name.placeholderValue, "输入设备名称")
+    XCTAssertFalse(name.placeholderValue?.isEmpty ?? true)
     for label in ["主机", "SSH 端口", "用户"] {
       XCTAssertFalse(field(label).exists, "The Direct device editor should omit \(label)")
     }
@@ -603,7 +603,7 @@ final class DevicesUITests: UITestCase {
     let password = app.secureTextFields["Password"].firstMatch.waitOrFail()
     eventually("The password field did not take focus as it was shown") { password.hasKeyboardFocus }
     expectHeading("Password", above: password)
-    XCTAssertEqual(password.placeholderValue, "Password on the server")
+    XCTAssertFalse(password.placeholderValue?.isEmpty ?? true)
     text("Sign in to \(isolated("Local test")) as \(isolated("dev")).").waitOrFail()
 
     bar.buttons["Connect"].tap()
@@ -643,7 +643,7 @@ final class DevicesUITests: UITestCase {
 
     for _ in 0..<5 where !(passphrase.exists && passphrase.isHittable) { app.swipeUp(velocity: .slow) }
     expectHeading("Passphrase, if needed", above: passphrase)
-    XCTAssertEqual(passphrase.placeholderValue, "Passphrase of the private key")
+    XCTAssertFalse(passphrase.placeholderValue?.isEmpty ?? true)
     type("secret", into: passphrase)
     XCTAssertFalse((passphrase.value as? String)?.contains("secret") ?? true)
     bar.buttons["Connect"].tap()

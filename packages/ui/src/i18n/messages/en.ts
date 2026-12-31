@@ -4757,7 +4757,7 @@ export const en = {
   "scheduledTasks.new": "New scheduled task",
   "scheduledTasks.listFailedTitle": "Could not read the scheduled tasks",
   "scheduledTasks.empty": "No scheduled tasks yet",
-  "scheduledTasks.empty.description": "Create a task manually or ask an agent to create one for you. The task starts a session at the scheduled time and sends it your prompt.",
+  "scheduledTasks.empty.description": "Create a task manually or ask an agent to create one for you.",
   "scheduledTasks.noWorkspaces": "Add a workspace first. A scheduled task starts a session in one.",
   "scheduledTasks.noWorkspaces.description": "A scheduled task starts its session in a workspace.",
   "scheduledTasks.actionsLabel": "Actions for scheduled task {name}",

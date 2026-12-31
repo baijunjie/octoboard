@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // Loaded first, as `main.tsx` loads it, so a guard that swallows the window's focus events fails this test.
+import { format } from "../i18n/catalog";
 import "../input/focusGuard";
 import { act } from "react";
 import { setInteractionModality } from "react-aria";
@@ -124,7 +125,7 @@ it("groups the projects under a card for their workspace, with the workspace's n
   expect(workspaceCard("Work laptop").querySelectorAll("li")).toHaveLength(4);
   expect(workspaceCard("Side projects").querySelector(":scope > div")!.textContent).toContain("1 project");
   expect(workspaceCard("Scratch").textContent).toContain("0 projects");
-  expect(workspaceCard("Scratch").textContent).toContain("This workspace has no projects.");
+  expect(workspaceCard("Scratch").textContent).toContain(format("en", "configuration.import.workspace.noProjects"));
 });
 
 /** Opens the warning mark inside `scope` the way a press from assistive technology does, gives the popover's
@@ -144,7 +145,7 @@ it("marks a workspace and a project whose account is not set up with a warning m
   // No loose sentence beside the name; the mark follows the heading directly.
   expect(workspaceCard("Work laptop").querySelector(":scope > div")!.textContent).not.toContain("is not set up");
   expect(heading.nextElementSibling?.firstElementChild?.getAttribute("aria-label")).toBe(`Accounts not set up for ${isolate("Work laptop")}`);
-  expect(await fallbackSentences(heading.parentElement!)).toContain("The Claude Code account Work is not set up here, so the default account is used.");
+  expect(await fallbackSentences(heading.parentElement!)).toContain(format("en", "configuration.import.fallback", { agent: "Claude Code", name: "Work" }));
   expect(row("Search API").textContent).not.toContain("is not set up");
   expect(await fallbackSentences(row("Search API"))).toContain("The Codex account Personal is not set up here");
   expect(workspaceCard("Side projects").querySelector("button[data-status-mark]")).toBeNull();
@@ -161,20 +162,20 @@ it("shows a row for every project with where it was found and the labelled paths
     "Clone into": "/Users/dev/Projects/design-system",
   });
   // Where each was found is said by its status line, whatever the choice made since.
-  expect(row("Website").textContent).toContain("Found at its exported path");
-  expect(row("Search API").textContent).toContain("Found in the default clone directory");
-  expect(row("Design System").textContent).toContain("Not found; can be cloned from its remote");
+  expect(row("Website").textContent).toContain(format("en", "configuration.import.project.state.exportedPath"));
+  expect(row("Search API").textContent).toContain(format("en", "configuration.import.project.state.defaultCloneDir"));
+  expect(row("Design System").textContent).toContain(format("en", "configuration.import.project.state.clone"));
   // A project found nowhere has no status line: a warning mark after its name says so. Notes also names an
   // account that is not set up: the same point, so one mark, which says both.
-  expect(row("Notes").textContent).not.toContain("No matching project folder was found.");
+  expect(row("Notes").textContent).not.toContain(format("en", "configuration.import.project.state.folderNotFound"));
   expect(row("Notes").querySelectorAll("button[data-status-mark]")).toHaveLength(1);
   const label = `${isolate("Notes")} not found, and accounts not set up`;
   const mark = row("Notes").querySelector<HTMLButtonElement>(`button[aria-label='${label}']`)!;
   expect(mark).not.toBeNull();
   act(() => mark.click());
   const popover = document.querySelector(`[role=dialog][aria-label='${label}']`)?.textContent;
-  expect(popover).toContain("No matching project folder was found.");
-  expect(popover).toContain("It is skipped unless you choose a directory for it.");
+  expect(popover).toContain(format("en", "configuration.import.project.state.folderNotFound"));
+  expect(popover).toContain(format("en", "configuration.import.project.state.noneRemedy"));
   expect(popover).toContain("The Codex account Personal is not set up here");
   // Leaving a project out places it nowhere: only the exported path is left to show.
   expect(fields("Notes")).toEqual({ "Exported path": "/Users/ana/Documents/Work/Clients/Northwind/Archive/2019/Quarterly-Reports/final-notes" });
@@ -195,15 +196,15 @@ it("tells a project whose path is from another operating system so, whatever els
       })
       : reply(body);
   await reviewing({ reply: foreign });
-  const notice = "The exported path was written on another operating system, so it cannot be used here.";
+  const notice = format("en", "configuration.import.project.state.foreignPath");
   const note = (name: string) => `button[aria-label='Exported path of ${isolate(name)} cannot be used']`;
   // One problem, one presentation: never a loose line in the row.
   for (const name of ["Notes", "Design System", "Website", "Search API"]) expect(row(name).textContent).not.toContain(notice);
   // Found nowhere: the not-found mark says why, with its remedy.
   const notFound = await fallbackSentences(row("Notes"));
   expect(notFound).toContain(notice);
-  expect(notFound).toContain("It is skipped unless you choose a directory for it.");
-  expect(notFound).not.toContain("No matching project folder was found.");
+  expect(notFound).toContain(format("en", "configuration.import.project.state.noneRemedy"));
+  expect(notFound).not.toContain(format("en", "configuration.import.project.state.folderNotFound"));
   expect(row("Notes").querySelector(note("Notes"))).toBeNull();
   // Cloned from its remote: a note after the exported path, with no remedy, as nothing more is needed.
   expect(await fallbackSentences(row("Design System"), note("Design System"))).toBe(notice);
@@ -228,7 +229,7 @@ it("shows no exported path for a project the export recorded by its directory na
       : reply(body);
   await reviewing({ reply: bare });
   expect(fields("Search API")).toEqual({ "Placed in": "/Users/dev/Projects/search-api" });
-  expect(row("Search API").textContent).toContain("Found in the default clone directory");
+  expect(row("Search API").textContent).toContain(format("en", "configuration.import.project.state.defaultCloneDir"));
 });
 
 it("keeps the dialog on the file step, with the daemon's reason, for a document it refuses", async () => {
@@ -238,14 +239,14 @@ it("keeps the dialog on the file step, with the daemon's reason, for a document 
       : reply(body);
   await reviewing({ reply: refuse });
   const acknowledgement = document.body.querySelector('[role="alertdialog"]')!;
-  expect(acknowledgement.textContent).toContain("This is not a configuration file from this app.");
-  expect(text()).toContain("Choose an exported configuration file");
+  expect(acknowledgement.textContent).toContain(format("en", "daemon.configuration_not_recognised"));
+  expect(text()).toContain(format("en", "configuration.import.choose.filePrompt"));
 });
 
 it("refuses a file that is not JSON without asking the daemon", async () => {
   const mounted = await reviewing({ text: "not json" });
   expect(text()).toContain("mine.json is not a JSON file.");
-  expect(document.body.querySelector('[role="alertdialog"] h2')?.textContent).toBe("Could not import the configuration");
+  expect(document.body.querySelector('[role="alertdialog"] h2')?.textContent).toBe(format("en", "configuration.import.alertTitle"));
   expect(document.body.querySelector('[role="alertdialog"] code')?.textContent).toBe("mine.json");
   expect(mounted.sent()).toEqual([]);
 });
@@ -253,7 +254,7 @@ it("refuses a file that is not JSON without asking the daemon", async () => {
 it("does nothing when the open dialog is dismissed", async () => {
   const mounted = await reviewing({ text: undefined });
   expect(mounted.sent()).toEqual([]);
-  expect(text()).toContain("Choose an exported configuration file");
+  expect(text()).toContain(format("en", "configuration.import.choose.filePrompt"));
 });
 
 it("changes only the row whose choice was changed", async () => {
@@ -325,8 +326,8 @@ it("is back at choosing the file when the import conflicts with a setting change
   const mounted = await reviewing({ reply: (body) => (body.type === "import_configuration" ? Promise.reject(conflict) : reply(body)) });
   await press("Import");
   expect(mounted.sent().filter((body) => body.type === "import_configuration")).toHaveLength(1);
-  expect(document.body.querySelector('[role="alertdialog"]')!.textContent).toContain("Settings changed after the file was read");
-  expect(text()).toContain("Choose an exported configuration file");
+  expect(document.body.querySelector('[role="alertdialog"]')!.textContent).toContain(format("en", "configuration.import.conflict"));
+  expect(text()).toContain(format("en", "configuration.import.choose.filePrompt"));
   expect(text()).not.toContain("Work laptop");
 });
 
@@ -406,7 +407,7 @@ it("shows a refresh that fails as an Alert in the review with its own Try again,
   await checkSettings();
   moveTo(mounted.store, 2);
   await act(async () => {});
-  expect(text()).toContain("Could not read the file again");
+  expect(text()).toContain(format("en", "configuration.import.refreshFailedTitle"));
   expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
   // Import waits while the review is behind: unavailable, and pressing it sends nothing.
   expect(importButton().getAttribute("aria-disabled")).toBe("true");
@@ -416,11 +417,11 @@ it("shows a refresh that fails as an Alert in the review with its own Try again,
   expect(inspections).toBe(2);
   await act(async () => Array.from(document.body.querySelectorAll("button")).find((b) => b.textContent === "Try again")!.click());
   expect(inspections).toBe(3);
-  expect(text()).not.toContain("Could not read the file again");
+  expect(text()).not.toContain(format("en", "configuration.import.refreshFailedTitle"));
   expect(importButton().getAttribute("aria-disabled")).toBeNull();
   // The file's new reading is said once focus has settled.
   await act(async () => void (await vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS)));
-  expect(Array.from(document.body.querySelectorAll("[role=status]")).map((region) => region.textContent)).toContain("The file was read again because settings changed.");
+  expect(Array.from(document.body.querySelectorAll("[role=status]")).map((region) => region.textContent)).toContain(format("en", "configuration.import.reviewUpdated"));
 });
 
 /** A review whose second reading fails (the settings moved on while it was open), so Import is unavailable and the
@@ -439,7 +440,7 @@ async function reviewWithFailedRefresh() {
   await checkSettings();
   moveTo(mounted.store, 2);
   await act(async () => {});
-  expect(text()).toContain("Could not read the file again");
+  expect(text()).toContain(format("en", "configuration.import.refreshFailedTitle"));
   return mounted;
 }
 /** Enter on a focused button: the keydown, the click the browser makes of it, and the keyup. */
@@ -464,7 +465,7 @@ it.each([
   await act(async () => {});
   expect(document.activeElement).toBe(importButton());
   expect(mounted.sent().length).toBe(before);
-  expect(text()).toContain("Could not read the file again");
+  expect(text()).toContain(format("en", "configuration.import.refreshFailedTitle"));
 });
 
 it.each([
@@ -478,7 +479,7 @@ it.each([
 
   activate(retry);
   await act(async () => {});
-  expect(text()).not.toContain("Could not read the file again");
+  expect(text()).not.toContain(format("en", "configuration.import.refreshFailedTitle"));
   expect(document.activeElement).toBe(importButton());
   expect(getInteractionModality()).toBe(modality);
   expect(document.activeElement?.hasAttribute("data-focus-visible")).toBe(modality === "keyboard");
@@ -497,7 +498,7 @@ it("offers to choose the file again where a failed refresh cannot be retried", a
   await checkSettings();
   moveTo(mounted.store, 2);
   await act(async () => {});
-  expect(text()).toContain("Choose the file again.");
+  expect(text()).toContain(format("en", "configuration.import.refreshFailedChooseAgain"));
   expect(Array.from(document.body.querySelectorAll("button")).some((b) => b.textContent === "Try again")).toBe(false);
   expect(importButton().getAttribute("aria-disabled")).toBe("true");
 });
@@ -532,13 +533,13 @@ it.each([
   runOutTimers();
   moveTo(mounted.store, 2);
   await act(async () => {});
-  expect(text()).toContain("Could not read the file again");
+  expect(text()).toContain(format("en", "configuration.import.refreshFailedTitle"));
   expect(importing.getAttribute("aria-disabled")).toBe("true");
   const labels = Array.from(document.body.querySelectorAll("button"), (button) => button.textContent);
   expect(labels).toContain(action);
   expect(labels).not.toContain(other);
   await refreshFailureDelay();
-  expect(document.body.querySelector('[role="alert"]')?.textContent).toContain("Could not read the file again");
+  expect(document.body.querySelector('[role="alert"]')?.textContent).toContain(format("en", "configuration.import.refreshFailedTitle"));
   expect(document.activeElement).toBe(importing);
 });
 
@@ -559,19 +560,19 @@ it("waits afresh before announcing a repeated refresh failure while Try again st
   await act(async () => fail[0]!(failure));
   await refreshFailureDelay();
   const firstAnnouncement = document.body.querySelector('[role="alert"]');
-  expect(firstAnnouncement?.textContent).toContain("Could not read the file again");
+  expect(firstAnnouncement?.textContent).toContain(format("en", "configuration.import.refreshFailedTitle"));
   const retry = Array.from(document.body.querySelectorAll("button")).find((button) => button.textContent === "Try again")!;
   act(() => retry.focus());
   runOutTimers();
   await act(async () => retry.click());
   expect(retry.hasAttribute("data-pending")).toBe(true);
-  expect(text()).toContain("Could not read the file again");
+  expect(text()).toContain(format("en", "configuration.import.refreshFailedTitle"));
   expect(document.body.querySelector('[role="alert"]')).toBe(firstAnnouncement);
   await act(async () => fail[1]!(failure));
   expect(retry.hasAttribute("data-pending")).toBe(false);
   await refreshFailureDelay();
   expect(document.body.querySelector('[role="alert"]')).not.toBe(firstAnnouncement);
-  expect(document.body.querySelector('[role="alert"]')?.textContent).toContain("Could not read the file again");
+  expect(document.body.querySelector('[role="alert"]')?.textContent).toContain(format("en", "configuration.import.refreshFailedTitle"));
   expect(document.activeElement).toBe(retry);
 });
 
@@ -663,22 +664,22 @@ it("groups the application settings as the Settings dialog does, each group in t
   await reviewingSettings({ text: withShortcuts({ enterFocusMode: FOCUS }) });
   const groups = settingGroupsOf(document.body.querySelector("[role=tabpanel]")!);
   expect(groups.map((group) => group.title)).toEqual(["General", "Appearance", "Agent behavior", "Git", "Keyboard shortcuts", "Cleanup"]);
-  expect(groups[0].lines).toEqual(["Resume sessions on start", "Prevent sleep", "When to prevent sleep", "Close idle terminals when closing the panel"]);
+  expect(groups[0].lines).toEqual([format("en", "settings.resumeOnStart.label"), "Prevent sleep", format("en", "settings.keepAwake.when.label"), format("en", "settings.closeIdleTerminals.label")]);
   expect(groups[1].lines).toEqual([]);
   expect(groups[2].lines).toEqual([
-    "Automatically approve session requests",
-    "Automatically approve resume requests",
-    "Automatically approve branch claims",
-    "Automatically approve skill, plugin and connector changes",
-    "Automatically approve account switches",
-    "Automatically approve handoffs",
-    "Automatically approve scheduled task changes",
-    "Ask in the Questions card",
-    "Keep sessions to their own project",
+    format("en", "settings.autoApproveSession.label"),
+    format("en", "settings.autoApproveResume.label"),
+    format("en", "settings.autoApproveClaims.label"),
+    format("en", "settings.autoApproveExtensionChanges.label"),
+    format("en", "settings.autoApproveAccountSwitches.label"),
+    format("en", "settings.autoApproveHandoffs.label"),
+    format("en", "settings.autoApproveScheduledTaskChanges.label"),
+    format("en", "settings.askQuestionsAsChoices.label"),
+    format("en", "settings.keepSessionsInOwnProject.label"),
   ]);
-  expect(groups[3].lines).toEqual(["Default clone directory", "Automatically pull repositories", "Git workflow"]);
+  expect(groups[3].lines).toEqual(["Default clone directory", format("en", "settings.git.autoPull.label"), "Git workflow"]);
   expect(groups[4].lines).toEqual(["Changed shortcuts"]);
-  expect(groups[5].lines).toEqual(["Automatically delete archived sessions whose conversation is gone"]);
+  expect(groups[5].lines).toEqual([format("en", "settings.archiveCleanup.label")]);
 });
 
 it("lists the General card in the order of the section on a desktop app, the settings this client holds among the daemon's", async () => {
@@ -704,13 +705,13 @@ it("lists the General card in the order of the section on a desktop app, the set
   await openTab("Settings");
   const general = settingGroupsOf(document.body.querySelector("[role=tabpanel]")!).find((group) => group.title === "General");
   expect(general!.lines).toEqual([
-    "Resume sessions on start",
-    "Keep running in the background when the window is closed",
+    format("en", "settings.resumeOnStart.label"),
+    format("en", "settings.background.label"),
     "Show notification area icon",
     "Prevent sleep",
-    "When to prevent sleep",
+    format("en", "settings.keepAwake.when.label"),
     "Message composer",
-    "Close idle terminals when closing the panel",
+    format("en", "settings.closeIdleTerminals.label"),
   ]);
 });
 
@@ -744,7 +745,7 @@ it("puts every shortcut back to its default when the document carries an empty s
   onTestFinished(() => shortcutOverrides.set({}));
   shortcutOverrides.set({ quickCreate: QUICK_CREATE });
   await reviewingSettings({ text: withShortcuts({}), reply: echoing() });
-  expect(settingLines()["Changed shortcuts"]).toEqual({ badge: "Back to defaults", note: "Shortcut changes apply only to this browser.", values: ["New session with defaults: CtrlShiftN (now CtrlShiftJ)"] });
+  expect(settingLines()["Changed shortcuts"]).toEqual({ badge: "Back to defaults", note: format("en", "shortcuts.scope.browser"), values: ["New session with defaults: CtrlShiftN (now CtrlShiftJ)"] });
   expect(text()).not.toContain("0 of them");
   await press("Import");
   expect(bindingFor("quickCreate")).toEqual({ code: "KeyN", primary: true, shift: true });
@@ -844,7 +845,7 @@ describe("the settings only this client holds, and the language", () => {
     expect(lines["Accent colour"]).toEqual({ badge: "Purple" });
     expect(lines["Markdown style"]).toEqual({ badge: "GitHub" });
     expect(lines["Language"]).toEqual({ badge: "日本語" });
-    expect(Object.keys(lines)).not.toContain("Keep running in the background when the window is closed");
+    expect(Object.keys(lines)).not.toContain(format("en", "settings.background.label"));
     expect(Object.keys(lines).filter((label) => /^Show .* icon$/.test(label))).toEqual([]);
     expect(showMenuBarIcon.get()).toBe(true);
   });
@@ -1149,7 +1150,7 @@ describe("the default clone directory", () => {
     await reviewingSettings({ reply: (body) => (body.type === "inspect_configuration" ? Promise.resolve({ type: "configuration_inspected", ...foreign }) : reply(body)) });
     expect(settingLines()["Default clone directory"]).toEqual({
       badge: "No change",
-      note: "The file's default clone directory was written on another operating system, so it cannot be used here. The current default clone directory is kept.",
+      note: format("en", "configuration.import.cloneDir.foreign"),
     });
     expect(cloneBox()).toBeUndefined();
   });
@@ -1256,8 +1257,8 @@ it("offers the parts of the file as checkboxes above the tabs, the Settings unch
   expect(regionBox("Cleanup").checked).toBe(false);
   await act(async () => regionBox("Workspaces and projects").click());
   expect(tabNames()).toEqual(["Settings"]);
-  expect(text()).toContain("Automatically pull repositories");
-  expect(text()).not.toContain("Set every project that offers it to");
+  expect(text()).toContain(format("en", "settings.git.autoPull.label"));
+  expect(text()).not.toContain(format("en", "configuration.import.all.label"));
   expect(document.body.textContent).not.toContain("Also apply the application settings");
 });
 
@@ -1346,7 +1347,7 @@ it("keeps Import unavailable while no region is checked", async () => {
   const importButton = () => Array.from(document.body.querySelectorAll("button")).find((b) => b.textContent === "Import")!;
   await act(async () => regionBox("Workspaces and projects").click());
   expect(importButton().disabled).toBe(true);
-  expect(text()).not.toContain("Set every project that offers it to");
+  expect(text()).not.toContain(format("en", "configuration.import.all.label"));
   await act(async () => regionBox("Workspaces and projects").click());
   expect(importButton().disabled).toBe(false);
 });
@@ -1356,8 +1357,8 @@ it("shows no checkbox for a file that carries one region, only its tab, and impo
   const mounted = await reviewing({ reply: (body) => (body.type === "inspect_configuration" ? Promise.resolve({ type: "configuration_inspected", ...only }) : reply(body)) });
   // No region to check: the checkboxes are the Git section's own and the choice about the default clone directory.
   expect(tabNames()).toEqual(["Settings"]);
-  expect(Array.from(document.body.querySelectorAll<HTMLInputElement>("input[type=checkbox]"), (input) => input.labels?.[0]?.textContent)).toEqual(["Git", "Use the file's default clone directory"]);
-  expect(text()).toContain("Automatically pull repositories");
+  expect(Array.from(document.body.querySelectorAll<HTMLInputElement>("input[type=checkbox]"), (input) => input.labels?.[0]?.textContent)).toEqual(["Git", format("en", "configuration.import.cloneDir.use")]);
+  expect(text()).toContain(format("en", "settings.git.autoPull.label"));
   await press("Import");
   expect(mounted.sent().at(-1)).toMatchObject({ type: "import_configuration", apply_settings: ["git"], resolutions: [] });
   expect(mounted.sent().at(-1)).not.toHaveProperty("apply_workspaces");
@@ -1398,7 +1399,7 @@ it("imports without the workspaces when their region is unchecked: none is asked
 it("notes what applying each application setting would change with a badge, and what follows only for one it turns on", async () => {
   await reviewingSettings();
   const lines = settingLines();
-  expect(lines["Automatically pull repositories"]).toEqual({ badge: "Turns on", note: "Your repositories will then be pulled automatically." });
+  expect(lines["Automatically pull repositories"]).toEqual({ badge: "Turns on", note: format("en", "configuration.import.settings.consequence.autoPull") });
   // Turning a setting off, or leaving it as it is, has no consequence line.
   expect(lines["Automatically delete archived sessions whose conversation is gone"]).toEqual({ badge: "Turns off" });
   // The switches of the Agent accounts section are in the accounts part, not here.
@@ -1415,13 +1416,13 @@ it("says a setting the file shares with this machine changes nothing", async () 
 it("states what turning on the automatic approvals lets agents do", async () => {
   await reviewingSettings();
   const lines = settingLines();
-  expect(lines["Automatically approve session requests"]).toEqual({ badge: "Turns on", note: "A session's request to start a session that reports to you is then approved without asking you first." });
+  expect(lines["Automatically approve session requests"]).toEqual({ badge: "Turns on", note: format("en", "configuration.import.settings.consequence.autoApproveSession") });
   expect(lines["Automatically approve resume requests"]?.badge).toBe("Turns on");
-  expect(lines["Automatically approve resume requests"]?.note).toContain("request to reopen or resume a session");
-  expect(lines["Automatically approve branch claims"]).toEqual({ badge: "Turns on", note: "A session's request to claim branches that no session is working on is then approved without asking you first, and archiving that session cleans them up like its own." });
-  expect(lines["Automatically approve account switches"]).toEqual({ badge: "Turns on", note: "A session's request to switch the account of one of its sessions is then approved without asking you first." });
-  expect(lines["Automatically approve handoffs"]).toEqual({ badge: "Turns on", note: "A session's request to hand one of its sessions off to another agent is then approved without asking you first." });
-  expect(lines["Automatically approve scheduled task changes"]).toEqual({ badge: "Turns on", note: "A session's request to create, change, enable or disable, delete or run a scheduled task is then approved without asking you first." });
+  expect(lines["Automatically approve resume requests"]?.note).toBe(format("en", "configuration.import.settings.consequence.autoApproveResume"));
+  expect(lines["Automatically approve branch claims"]).toEqual({ badge: "Turns on", note: format("en", "configuration.import.settings.consequence.autoApproveClaims") });
+  expect(lines["Automatically approve account switches"]).toEqual({ badge: "Turns on", note: format("en", "configuration.import.settings.consequence.autoApproveAccountSwitches") });
+  expect(lines["Automatically approve handoffs"]).toEqual({ badge: "Turns on", note: format("en", "configuration.import.settings.consequence.autoApproveHandoffs") });
+  expect(lines["Automatically approve scheduled task changes"]).toEqual({ badge: "Turns on", note: format("en", "configuration.import.settings.consequence.autoApproveScheduledTaskChanges") });
 });
 
 it("says applying the file turns off asking questions as choices", async () => {
@@ -1432,7 +1433,7 @@ it("says applying the file turns off asking questions as choices", async () => {
 it("states what turning on asking questions as choices does", async () => {
   const turningOn = { ...REVIEW, settings: { ...REVIEW.settings!, ask_questions_as_choices: true, current_ask_questions_as_choices: false } };
   await reviewingSettings({ reply: (body) => (body.type === "inspect_configuration" ? Promise.resolve({ type: "configuration_inspected", ...turningOn }) : reply(body)) });
-  expect(settingLines()["Ask in the Questions card"]).toEqual({ badge: "Turns on", note: "Sessions started afterwards are asked to put decisions to you as options you can pick in the Questions card." });
+  expect(settingLines()["Ask in the Questions card"]).toEqual({ badge: "Turns on", note: format("en", "configuration.import.settings.consequence.askQuestionsAsChoices") });
 });
 
 it("states what turning on keeping sessions to their own project does", async () => {
@@ -1440,7 +1441,7 @@ it("states what turning on keeping sessions to their own project does", async ()
   expect(settingLines()["Keep sessions to their own project"]).toEqual({
     badge: "Turns on",
     // The note is what the setting says while it is on.
-    note: "A project session that edits or commits in another project is stopped and asked to hand the work to a session of that project. Edits are checked in sessions started afterwards.",
+    note: format("en", "settings.keepSessionsInOwnProject.description.on"),
   });
 });
 
@@ -1508,9 +1509,9 @@ describe("the settings of the Agent accounts section", () => {
   it("note what applying each would change, in the accounts part", async () => {
     await reviewing({ reply: withAgentSettings({ auto_select_account: true, auto_start_quota_windows: true, current_auto_start_quota_windows: false }) });
     const lines = accountSettingLines();
-    expect(lines["Automatically select an account"]).toEqual({ badge: "Turns on", note: "A new session then uses the account whose weekly limit resets soonest." });
+    expect(lines["Automatically select an account"]).toEqual({ badge: "Turns on", note: format("en", "configuration.import.settings.consequence.autoSelectAccount") });
     expect(lines["Start usage windows automatically"]?.badge).toBe("Turns on");
-    expect(lines["Start usage windows automatically"]?.note).toContain("counts a little toward the account's usage limits");
+    expect(lines["Start usage windows automatically"]?.note).toBe(format("en", "configuration.import.settings.consequence.autoStartQuotaWindows"));
     expect(lines["Automatically switch accounts at the usage limit"]).toEqual({ badge: "No change" });
   });
 
@@ -1553,7 +1554,7 @@ it("stops before any request when a project is to go to a directory that is miss
   const mounted = await reviewing();
   await choose("Notes", "Another directory");
   await press("Import");
-  expect(text()).toContain("Enter a directory, or leave the project out.");
+  expect(text()).toContain(format("en", "configuration.import.directory.required"));
   // The field shows "Directory" as its label while its name, for assistive technology, says which project it is for.
   const input = row("Notes").querySelector("input")!;
   expect(accessibleName(input)).toBe(`Directory for ${isolate("Notes")}`);
@@ -1584,7 +1585,7 @@ it("tells each project's result in a row of its workspace's card, writes a failu
   expect(resultCard("Work laptop").textContent!.split("Work laptop")).toHaveLength(2);
   expect(resultCard("Work laptop").contains(row("Search API"))).toBe(true);
   expect(row("Search API").textContent).toContain("Created");
-  expect(row("Search API").textContent).toContain("In the default clone directory");
+  expect(row("Search API").textContent).toContain(format("en", "configuration.import.result.via.defaultCloneDir"));
   // A failure is the glyph and the word, and its reason is written under the row, not behind a mark.
   expect(row("Website").textContent).toContain("Failed");
   expect(row("Website").textContent).toContain("/Users/ana/code/website does not exist.");
@@ -1592,7 +1593,7 @@ it("tells each project's result in a row of its workspace's card, writes a failu
   expect(row("Notes").textContent).toContain("Left out");
   // The raw text is behind the row's Details button, in a diagnostic block, never in the row.
   const failedRow = row("Design System");
-  expect(failedRow.textContent).toContain("Git could not clone this repository.");
+  expect(failedRow.textContent).toContain(format("en", "daemon.git_clone_failed.summary", { git: "Git" }));
   expect(failedRow.querySelector("pre")).toBeNull();
   const failure = MIXED_RESULT.workspaces.flatMap((workspace) => workspace.projects).find((project) => project.name === "Design System")!.error!;
   expect(failedRow.textContent).not.toContain(failure.params.detail);
@@ -1605,12 +1606,12 @@ it("tells each project's result in a row of its workspace's card, writes a failu
   expect([...failedRow.querySelectorAll("bdi")].map((name) => name.textContent)).toContain("Git");
   await act(async () => void details.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   // A workspace that failed says why under its header, before its projects.
-  expect(resultCard("Side projects").textContent).toContain("Something unexpected went wrong.");
+  expect(resultCard("Side projects").textContent).toContain(format("en", "error.unexpected.summary"));
   expect(resultCard("Side projects").contains(row("Dotfiles"))).toBe(true);
   expect(row("Dotfiles").textContent).toContain("Not attempted");
-  expect(row("Dotfiles").textContent).toContain("Its workspace could not be created.");
+  expect(row("Dotfiles").textContent).toContain(format("en", "configuration.import.result.detail.workspaceFailed"));
   // One that came out empty says so in its card.
-  expect(resultCard("Scratch").textContent).toContain("This workspace has no projects.");
+  expect(resultCard("Scratch").textContent).toContain(format("en", "configuration.import.workspace.noProjects"));
   // The accounts that fell back are marks after the names of the workspace and of the project, not a section.
   expect(document.body.textContent).not.toContain("Accounts that fell back");
   expect(await fallbackSentences(resultCard("Work laptop").querySelector("h3")!.parentElement!)).toContain("The Claude Code account Work is not set up here");
@@ -1689,7 +1690,7 @@ it.each([
   });
   await press("Choose file");
   const alert = document.querySelector('[role="alertdialog"]')!;
-  expect(alert.querySelector("h2")?.textContent).toBe("Could not import the configuration");
+  expect(alert.querySelector("h2")?.textContent).toBe(format("en", "configuration.import.alertTitle"));
   expect(errorDetails(alert)?.querySelector("pre")?.textContent).toBe(raw);
   const explanation = withoutErrorDetails(alert);
   expect(explanation.textContent).toContain(shown);

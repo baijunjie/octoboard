@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
@@ -128,16 +129,16 @@ it("announces each outage in the same region and updates it when automatic retri
   render("reconnecting");
   expect(region!.textContent).toBe("");
   advance(ANNOUNCEMENT_DELAY_MS);
-  expect(region!.textContent).toBe("Disconnected from the daemon. Reconnecting…");
+  expect(region!.textContent).toBe(messageText("en", "connection.reconnecting"));
   render("closed");
-  expect(region!.textContent).toBe("Disconnected from the daemon.");
+  expect(region!.textContent).toBe(messageText("en", "connection.disconnected"));
   render("open");
   expect(region!.textContent).toBe("");
   render("closed");
   advance(ANNOUNCEMENT_DELAY_MS);
   expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
   expect(container.querySelector('[role="status"]')).toBe(region);
-  expect(region!.textContent).toBe("Disconnected from the daemon.");
+  expect(region!.textContent).toBe(messageText("en", "connection.disconnected"));
 });
 
 it("keeps a quickly recovered drop silent after a long healthy connection", () => {
@@ -236,7 +237,7 @@ it.each([
     <ConnectionBanner state="reconnecting" retryWhileReconnecting={retryWhileReconnecting} onRetry={onRetry} focusTerminal={() => {}} />,
   ));
   const strip = container.querySelector('[data-region="banner"]');
-  expect(strip?.textContent).toContain("Disconnected from the daemon. Reconnecting…");
+  expect(strip?.textContent).toContain(messageText("en", "connection.reconnecting"));
   const retry = strip!.querySelector("button");
   if (!offered) {
     expect(retry).toBe(null);

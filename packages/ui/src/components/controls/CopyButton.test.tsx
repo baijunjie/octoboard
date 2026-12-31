@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -54,8 +55,8 @@ it("says so in a notification when there is no clipboard and the selection copy 
   const { button, error } = mount();
   press(button!);
   await act(async () => {});
-  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not copy the text", message: "The clipboard could not be written to." });
-  expect(error).toHaveBeenCalledWith("The clipboard could not be written to.");
+  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not copy the text", message: messageText("en", "common.copyFailedCause") });
+  expect(error).toHaveBeenCalledWith(messageText("en", "common.copyFailedCause"));
   expect(button!.getAttribute("aria-label")).toBe("Copy");
 });
 
@@ -184,8 +185,8 @@ it("says so in a notification when neither way copies, and stays in its first st
   const { button, error } = mount({ failedText: "Could not copy the path" }, { writeText: async () => Promise.reject(new Error("denied")) });
   press(button!);
   await act(async () => {});
-  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not copy the path", message: "The clipboard could not be written to." });
-  expect(error).toHaveBeenCalledWith("The clipboard could not be written to.");
+  expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not copy the path", message: messageText("en", "common.copyFailedCause") });
+  expect(error).toHaveBeenCalledWith(messageText("en", "common.copyFailedCause"));
   expect(button!.getAttribute("aria-label")).toBe("Copy");
 });
 

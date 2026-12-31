@@ -7,7 +7,7 @@ import { fakeTimers } from "../test/clock";
 import { providerLabel, settingMessageKey } from "../agents/providers";
 import { CodedError } from "../errors/codedError";
 import { workspaceOf, projectOf } from "../fixtures/builders";
-import { translatorFor, type MessageKey } from "../i18n/catalog";
+import { format, translatorFor, type MessageKey } from "../i18n/catalog";
 import { isolate } from "../i18n/isolate";
 import type { ClientRequestBody, Event, Project } from "../protocol";
 import { DaemonProvider } from "../store";
@@ -50,7 +50,7 @@ it("puts each agent's switches on its tab, keeps hidden-agent edits and saves on
   const { pending } = await mount(project);
   await click(button("Advanced"));
   const group = document.querySelector('[role="tablist"]')!.closest('[role="group"]')!;
-  expect(document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent).toBe("Agent launch settings");
+  expect(document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent).toBe(format("en", "dialog.agentSettings.launchTitle"));
   const tabs = [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
   expect(tabs).toContain(providerLabel(t, TEST_PROVIDERS, first.id));
   expect(field().textContent).toContain("Same as workspace, Off");

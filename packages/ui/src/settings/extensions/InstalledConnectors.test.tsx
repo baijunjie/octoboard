@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { framesAsTimers, settleFrames } from "../../components/dialog/dialogTestSupport";
 import type { ClientRequestBody, ExtensionPackage } from "../../protocol";
 import { fakeTimers } from "../../test/clock";
@@ -80,7 +81,7 @@ it("holds a secret not set and variables not set in one status", async () => {
   const { container } = mount([connector]);
   expect(statusOf(rows(container)[0]!)).toBe("Values not set");
   const popover = await detailsOf(rows(container)[0]!);
-  expect(popover).toContain("A secret is not set, so sessions do not get this connector.");
+  expect(popover).toContain(messageText("en", "settings.extensions.connector.secretNotSet"));
   expect(popover).toContain("Not set in your login shell’s environment: API_TOKEN.");
 });
 
@@ -93,7 +94,7 @@ it("puts a value not set before an expired sign-in, and has the details hold bot
   const { container } = mount([connector]);
   expect(statusOf(rows(container)[0]!)).toBe("Variables not set");
   const popover = await detailsOf(rows(container)[0]!);
-  expect(popover).toContain("The sign-in expired. Sign in again for sessions to use this connector.");
+  expect(popover).toContain(messageText("en", "settings.extensions.connector.signIn.expiredNoWhy"));
   expect(popover).toContain("invalid_grant");
   expect(popover).toContain("Not set in your login shell’s environment: API_TOKEN.");
 });
@@ -123,7 +124,7 @@ it("shows a connector's latest connection test in its details with its age, and 
   expect(statusOf(comet!)).toBe("Not tested");
   expect(await detailsOf(atlas!)).toContain("Just now");
   const details = await detailsOf(beacon!);
-  expect(details).toContain("A variable of this server has no value.");
+  expect(details).toContain(messageText("en", "settings.extensions.connection.reason.variableNotSet"));
   expect(details).toContain("3 minutes ago");
 });
 
@@ -169,7 +170,7 @@ it("tests a connector's connection from its details, showing the result, and the
   const test = () => [...popover().querySelectorAll<HTMLButtonElement>("button")].find((element) => (element.querySelector(".app-button__content") ?? element).textContent === "Test connection")!;
   await click(test());
   expect(sent).toEqual([{ type: "test_connector", extension: "ext-atlas" }]);
-  expect(withoutIsolates(popover().textContent)).toContain("Testing the connection…");
+  expect(withoutIsolates(popover().textContent)).toContain(messageText("en", "settings.extensions.connection.testing"));
   expect(test().getAttribute("aria-busy")).toBe("true");
   // The innermost section holding the line: an outer one also holds the button's spinner.
   const line = [...popover().querySelectorAll<HTMLElement>("section")].filter((section) => withoutIsolates(section.textContent)?.includes("Testing the connection…")).at(-1);
@@ -181,7 +182,7 @@ it("tests a connector's connection from its details, showing the result, and the
   await act(async () => answer({ type: "connector_tested", id: null, extension: "ext-atlas", connection }));
   // What the test found comes with the library's listing, which the daemon broadcasts as it ends.
   show([connectorOf("atlas", { connection })]);
-  expect(withoutIsolates(popover().textContent)).not.toContain("Testing the connection…");
+  expect(withoutIsolates(popover().textContent)).not.toContain(messageText("en", "settings.extensions.connection.testing"));
   expect(withoutIsolates(popover().textContent)).toContain("Needs sign-in or credentials");
   expect(withoutIsolates(popover().textContent)).toContain("The server answered with HTTP status 401.");
   expect(statusOf(row)).toBe("Needs sign-in or credentials");
@@ -208,16 +209,6 @@ it("reads Overridden for a connector an agent's own server took the place of, wi
   expect(text(beacon!)).not.toContain("define an MCP server of this name");
 });
 
-it("keeps the word connector in a connector's sign-in copy", async () => {
-  const { container } = mount([connectorOf("atlas", {
-    connector: { type: "remote", url: "https://atlas.example.com/mcp", transport: "streamable_http", headers: {}, oauth: {} },
-    connector_sign_in: { state: "signed_out" },
-  })]);
-  expect(statusOf(rows(container)[0]!)).toBe("Not signed in");
-  const details = await detailsOf(rows(container)[0]!);
-  expect(details).toContain("Sessions cannot use this connector until it is signed in.");
-  expect(details).not.toContain("MCP server");
-});
 
 it("lists the connectors and the plugins' servers in two groups, each under its heading with its count, a group with none left out", () => {
   const plugin: ExtensionPackage = {

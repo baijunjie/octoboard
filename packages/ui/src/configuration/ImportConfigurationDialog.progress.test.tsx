@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act, useEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -78,7 +79,7 @@ describe("the progress view", () => {
 
     // Before the first event the bar has no count.
     expect(progressBar().getAttribute("aria-valuenow")).toBeNull();
-    expect(progressBar().textContent).toContain("Starting the import…");
+    expect(progressBar().textContent).toContain(format("en", "configuration.import.progress.starting"));
     expect(accessibleName(progressBar())).toBe("Importing configuration");
 
     await running.report({ item: { kind: "workspace", workspace: 0 }, state: "waiting" });
@@ -115,7 +116,7 @@ describe("the progress view", () => {
     expect(text().match(/Waiting/g)).toHaveLength(3);
     // In the review's order: the clone directory and the settings, then the Agent account settings.
     const headings = Array.from(document.body.querySelectorAll("section h3"), (heading) => heading.textContent);
-    expect(headings).toEqual(["Default clone directory", "Settings", "Agent account settings"]);
+    expect(headings).toEqual(["Default clone directory", "Settings", format("en", "configuration.import.agentSettings.heading")]);
 
     await running.report({ item: { kind: "clone_dir" }, state: "done" });
     await running.report({ item: { kind: "agent_settings" }, state: "creating" });
@@ -220,7 +221,7 @@ describe("the progress view", () => {
 
     expect(mounted.sent().at(-1)).toMatchObject({ type: "import_configuration" });
     expect(errorAlerts.getSnapshot()).toHaveLength(1);
-    expect(document.body.querySelector('[role="alertdialog"]')!.textContent).toContain("This is not a configuration file from this app.");
+    expect(document.body.querySelector('[role="alertdialog"]')!.textContent).toContain(format("en", "daemon.configuration_not_recognised"));
     expect(text()).toContain("Work laptop");
     expect(buttonLabelled("Import")).toBeDefined();
     expect(placed()).toContain("/Users/dev/Projects/website");

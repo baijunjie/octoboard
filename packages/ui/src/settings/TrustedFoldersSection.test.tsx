@@ -2,6 +2,8 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../i18n/catalog";
+
 import { mountHost } from "../test/mountHost";
 import { testDaemon } from "../test/testDaemon";
 import { TrustedFoldersSection } from "./TrustedFoldersSection";
@@ -33,7 +35,7 @@ it("asks before removing, saying what is kept, and removes only on confirming", 
   // Written with the home directory as `~`, as the row it came from is.
   expect(dialog.textContent).toContain("~/work");
   expect(dialog.textContent).not.toContain("/home/dev");
-  expect(dialog.textContent).toContain("running sessions and trust already recorded by each agent are kept");
+  expect(dialog.textContent).toContain(messageText("en", "settings.trusted.removeMessage"));
   await click([...dialog.querySelectorAll("button")].find((button) => button.textContent === "Remove"));
   expect(request).toHaveBeenCalledWith({ type: "remove_trusted_directory", path: "/home/dev/work" });
 });
@@ -55,5 +57,5 @@ it("gives the Remove button no description, since its tooltip nearly repeats its
 
 it("leads with what trusting a folder does", () => {
   const container = mount(<TrustedFoldersSection />);
-  expect(container.querySelector("p")!.textContent).toContain("trust confirmation");
+  expect(container.querySelector("p")!.textContent).toContain(messageText("en", "settings.trusted.description"));
 });

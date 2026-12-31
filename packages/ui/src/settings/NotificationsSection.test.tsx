@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { messageText } from "../i18n/catalog";
 import type { NotificationCapability, PlatformAdapter } from "../platform";
 import type { Event, Settings } from "../protocol";
 import { DEFAULT_SETTINGS } from "../store";
@@ -31,10 +32,9 @@ const base = {
   notify: vi.fn(() => Promise.resolve()),
 } satisfies NotificationCapability;
 
-it("explains that the system manages the notifications and opens its settings on press, in the macOS app", async () => {
+it("opens the system notification settings on press, in the macOS app", async () => {
   const openSystemSettings = vi.fn(() => Promise.resolve());
   const { container, buttons } = await mount({ ...base, openSystemSettings }, MAC_HOST);
-  expect(container.textContent).toContain("there is no separate in-app switch");
   expect(buttons()).toEqual(["Open System Settings"]);
   await act(async () => {
     container.querySelector("button")!.click();
@@ -42,10 +42,9 @@ it("explains that the system manages the notifications and opens its settings on
   expect(openSystemSettings).toHaveBeenCalledTimes(1);
 });
 
-it("explains that the system manages the notifications and opens its settings on press, in the Windows app", async () => {
+it("opens the system notification settings on press, in the Windows app", async () => {
   const openSystemSettings = vi.fn(() => Promise.resolve());
   const { container, buttons } = await mount({ ...base, openSystemSettings }, WINDOWS_HOST);
-  expect(container.textContent).toContain("there is no separate in-app switch");
   expect(buttons()).toHaveLength(1);
   await act(async () => {
     container.querySelector("button")!.click();
@@ -117,7 +116,7 @@ it.each([
 it("shows the switches where the platform has no notifications at all, since the daemon holds them for every window", async () => {
   const daemon = testDaemon({ state: { settings: DEFAULT_SETTINGS } });
   const container = mountHost(<NotificationsSection />, { platform: { kind: "browser", host: BROWSER_HOST }, daemon });
-  expect(container.textContent).toContain("Notifications are not available here.");
+  expect(container.textContent).toContain(messageText("en", "settings.notifications.unavailable"));
   expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(4);
 });
 

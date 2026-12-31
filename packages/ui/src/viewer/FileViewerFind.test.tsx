@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { setInteractionModality } from "react-aria";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
@@ -135,7 +136,7 @@ it("opens on the platform's find key in a text view, with the query focused, and
   await open();
   expect(bar()).not.toBeNull();
   expect(document.activeElement).toBe(input());
-  expect(bar()!.getAttribute("aria-label")).toBe("Find in file");
+  expect(bar()!.getAttribute("aria-label")).toBe(messageText("en", "viewer.find"));
 });
 
 it("counts the matches as the query settles and steps through them, wrapping around", async () => {
@@ -310,7 +311,7 @@ it("announces the count in full, after the focus move that opened the bar, and d
   act(() => toggle("Use regular expression").click());
   type("(");
   await rest();
-  expect(announced()).toBe("Invalid regular expression");
+  expect(announced()).toBe(messageText("en", "viewer.find.invalid"));
 });
 
 it("narrows the search with the case and whole word switches, which say whether they are on", async () => {
@@ -366,7 +367,7 @@ it("opens and closes from the header's toggle, which is there only over text", a
   expect(headerToggle()).toBeNull();
   show(textFile("a.ts", "alpha"));
   await settleLazyImport();
-  expect(headerToggle()!.getAttribute("aria-label")).toBe("Find in file");
+  expect(headerToggle()!.getAttribute("aria-label")).toBe(messageText("en", "viewer.find"));
   act(() => headerToggle()!.click());
   await vi.waitFor(() => expect(bar()).not.toBeNull());
   expect(document.activeElement).toBe(input());

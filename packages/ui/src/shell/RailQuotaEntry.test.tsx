@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -385,8 +386,8 @@ it("says no agent reports usage, not that none is added, when the agents added a
   const { button } = mount({ claude: "available", test_agent: "available" }, ["test_agent"]);
   openPanel(button);
   expect(tabs()).toEqual([]);
-  expect(panel()!.textContent).toContain("No agent reports usage");
-  expect(panel()!.textContent).toContain("The app does not read the usage of the agents that are added.");
+  expect(panel()!.textContent).toContain(messageText("en", "rail.quota.noReporting"));
+  expect(panel()!.textContent).toContain(messageText("en", "rail.quota.noReportingHint"));
   expect(panel()!.textContent).not.toContain("No agent added");
   // No button of its own in the state; the footer still leads to the accounts.
   expect(panel()!.textContent).not.toContain("Add agent");
@@ -398,7 +399,7 @@ it("keeps the states of an added agent that has a plan quota, though an added on
   const { button } = mount({ claude: "unavailable", test_agent: "available" }, ["claude", "test_agent"]);
   openPanel(button);
   expect(tabs()).toEqual([]);
-  expect(panel()!.textContent).not.toContain("No agent reports usage");
+  expect(panel()!.textContent).not.toContain(messageText("en", "rail.quota.noReporting"));
   expect(panel()!.textContent).toContain("No agent added");
 });
 
@@ -407,7 +408,7 @@ it("still says no agent is added or available when the only agent added with no 
   const { button } = mount({ claude: "available", test_agent: "unavailable" }, ["test_agent"]);
   openPanel(button);
   expect(panel()!.textContent).toContain("No agent added");
-  expect(panel()!.textContent).not.toContain("No agent reports usage");
+  expect(panel()!.textContent).not.toContain(messageText("en", "rail.quota.noReporting"));
 });
 
 it("mounts each agent's account list once, not again in the hidden copy the tabs build their collection from", () => {
@@ -638,7 +639,7 @@ it("says so, pointing to Settings, when agents are installed but none is added",
   openPanel(button);
   expect(tabs()).toHaveLength(0);
   expect(panel()!.textContent).toContain("No agent added");
-  expect(panel()!.textContent).toContain("Add an agent to see its usage here.");
+  expect(panel()!.textContent).toContain(messageText("en", "rail.quota.noneHint"));
   // The footer link would repeat the button.
   expect(panel()!.textContent).not.toContain("Manage accounts");
   const add = Array.from(panel()!.querySelectorAll("button")).find((b) => b.textContent === "Add agent");
@@ -653,7 +654,7 @@ it("says that no agent is available when the added ones are not installed and no
   const { button } = mount(availability, ["claude"]);
   openPanel(button);
   expect(tabs()).toHaveLength(0);
-  expect(panel()!.textContent).toContain("No agent available");
+  expect(panel()!.textContent).toContain(messageText("en", "rail.quota.noneInstalled"));
   expect(panel()!.textContent).toContain("Manage accounts");
 });
 
@@ -1077,8 +1078,8 @@ it("drops the tab of an agent whose accounts are all turned off, bar the one the
   act(() => store.setState({ settings: { ...store.getState().settings, accounts: store.getState().settings.accounts.map((account) => ({ ...account, disabled: true })), disabled_default_accounts: ["claude", "codex"] } }));
   openPanel(host.querySelector("button")!);
   expect(tabs()).toEqual([]);
-  expect(panel()!.textContent).toContain("No enabled account");
-  expect(panel()!.textContent).toContain("Disabled accounts are not shown here.");
+  expect(panel()!.textContent).toContain(messageText("en", "rail.quota.noEnabled"));
+  expect(panel()!.textContent).toContain(messageText("en", "rail.quota.noEnabledHint"));
   expect(panel()!.textContent).not.toContain("turned on");
   // The way to Settings is the empty state's own action, not also a footer link.
   const manage = Array.from(panel()!.querySelectorAll("button")).filter((b) => b.textContent === "Manage accounts");

@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { settleFrames } from "../../components/dialog/dialogTestSupport";
 import { CodedError } from "../../errors/codedError";
@@ -310,7 +311,7 @@ it("offers no answer to a question it has no words for: a failure alert says so 
   const text = withoutIsolates(dialog().textContent)!;
   expect(text).toContain("The login to Test Agent account Default is waiting for an answer.");
   expect(text).not.toContain("Logging in to");
-  expect(text).toContain("The agent asked a question that cannot be shown here, so this login cannot continue.");
+  expect(text).toContain(messageText("en", "settings.accounts.login.questionUnworded"));
   // The remedy names the account's configuration directory, so the account logged in by hand is this one.
   expect(text).toMatch(/Cancel the login, then log in with the agent's own CLI in the environment where sessions run, using \S*\.octoboard-test-agent as its configuration directory\./);
   expect(text).not.toContain("Do the new thing?");

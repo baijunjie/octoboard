@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
@@ -57,7 +58,7 @@ it("shows an over-budget diagram as source without drawing it", async () => {
   await vi.waitFor(() => expect(document.querySelector("[role=region]")).not.toBeNull(), { timeout: LAZY_IMPORT_TIMEOUT_MS });
   expect(render).toHaveBeenCalledTimes(1);
   expect(render).toHaveBeenCalledWith(expect.any(String), "graph TD\nA-->B");
-  expect(markNames()).toEqual(["Shown as source because the document is large."]);
+  expect(markNames()).toEqual([messageText("en", "viewer.markdown.large")]);
   expect(document.body.textContent).toContain("OVER-->BUDGET");
 });
 
@@ -69,7 +70,7 @@ it.each([
 ])("shows the source and says so for a Mermaid failure, with no error alert dialog: %s", async (error) => {
   render.mockRejectedValue(error);
   mount("graph TD\nA-->");
-  await vi.waitFor(() => expect(markNames()).toEqual(["This diagram could not be drawn, so its source is shown."]), { timeout: LAZY_IMPORT_TIMEOUT_MS });
+  await vi.waitFor(() => expect(markNames()).toEqual([messageText("en", "viewer.markdown.diagramFailed")]), { timeout: LAZY_IMPORT_TIMEOUT_MS });
   expect(document.querySelector("[role=img]")).toBeNull();
   expect(document.body.textContent).toContain("graph TD");
   expect(errorAlerts.getSnapshot()).toEqual([]);

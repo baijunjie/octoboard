@@ -6,6 +6,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { messageText } from "../i18n/catalog";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
 import { windowAttention } from "../components/announce/windowTestSupport";
 import { errorAlerts } from "../components/alerts/errorAlerts";
@@ -188,7 +189,7 @@ it("leaves the button pressable and the row reading its status after a rejected 
   // Not refused (the row would offer System Settings instead), no longer pending, and read again.
   expect(buttons()).toEqual(["Grant"]);
   expect(container.querySelector("button")!.hasAttribute("data-pending")).toBe(false);
-  expect(container.textContent).toContain("Not granted.");
+  expect(container.textContent).toContain(messageText("en", "settings.permissions.notGranted"));
   expect(capability.status.mock.calls.length).toBe(reads + 1);
 });
 
@@ -244,7 +245,7 @@ it("says where every permission stands a moment after the section appears, from 
   const { container } = await mount({ statuses: [SCREEN_RECORDING_MISSING] });
   expect(statuses(container)).toEqual([""]);
   expect(container.querySelector('[role="status"]')!.className).toContain("sr-only");
-  expect(container.textContent).toContain("Not granted.");
+  expect(container.textContent).toContain(messageText("en", "settings.permissions.notGranted"));
   await elapse(AFTER_FOCUS_MOVE_DELAY_MS - 1);
   expect(statuses(container)).toEqual([""]);
   await elapse(1);
@@ -262,7 +263,7 @@ it("says a grant picked up on the way back from System Settings a moment after t
   attend(true);
   await act(async () => {});
   // The rows show it at once; only the region waits.
-  expect(container.querySelector(".hairline-t")!.textContent).not.toContain("Not granted.");
+  expect(container.querySelector(".hairline-t")!.textContent).not.toContain(messageText("en", "settings.permissions.notGranted"));
   expect(statuses(container)).toEqual(["Screen Recording is not granted. Accessibility is granted."]);
   await elapse(AFTER_FOCUS_MOVE_DELAY_MS - 1);
   expect(statuses(container)).toEqual(["Screen Recording is not granted. Accessibility is granted."]);

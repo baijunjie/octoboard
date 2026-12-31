@@ -210,18 +210,18 @@ it("builds the agent terminal's controller to send Shift+Enter as a newline", ()
 it("keeps the loading cover up past the limit while the first connect hangs", () => {
   const { container } = mount();
   act(() => void vi.advanceTimersByTime(LOADING_LIMIT_MS + 1));
-  expect(status(container)).toBe("Loading conversation view…");
+  expect(status(container)).toBe(format("en", "terminal.loading"));
 });
 
 it("keeps the cover up past the loading limit while the connection is failing", () => {
   const { container } = mount();
   speak();
-  expect(status(container)).toBe("Loading conversation view…");
+  expect(status(container)).toBe(format("en", "terminal.loading"));
   expect(container.querySelector(partSelector.spinner)).not.toBeNull();
   failAttempt();
-  expect(status(container)).toBe("Reconnecting the terminal…");
+  expect(status(container)).toBe(format("en", "terminal.reconnecting"));
   act(() => void vi.advanceTimersByTime(LOADING_LIMIT_MS + 1));
-  expect(status(container)).toBe("Reconnecting the terminal…");
+  expect(status(container)).toBe(format("en", "terminal.reconnecting"));
   // A wait on the terminal is the grey spinner.
   const spinner = container.querySelector(partSelector.spinner)!;
   expect(spinner.closest('[aria-hidden="true"]')).not.toBeNull();
@@ -244,11 +244,11 @@ it("covers a session again when it is shown once more while it reconnects, thoug
   // Another session is shown, then the first again, whose terminal is not painted yet.
   render(root, other);
   render(root, session);
-  expect(status(container)).toBe("Loading conversation view…");
+  expect(status(container)).toBe(format("en", "terminal.loading"));
   // Its wait begins afresh: the earlier expiry does not uncover it.
   FakeController.last.settle("open");
   act(() => void vi.advanceTimersByTime(LOADING_LIMIT_MS - 1));
-  expect(status(container)).toBe("Loading conversation view…");
+  expect(status(container)).toBe(format("en", "terminal.loading"));
   act(() => void vi.advanceTimersByTime(2));
   expect(status(container)).toBe("");
 });
@@ -262,14 +262,14 @@ it("does not let the wait of a session left behind uncover the one shown next", 
   FakeController.last.settle("open");
   // The first session's limit falls due now, while the second is shown and has waited only a moment.
   act(() => void vi.advanceTimersByTime(2));
-  expect(status(container)).toBe("Loading conversation view…");
+  expect(status(container)).toBe(format("en", "terminal.loading"));
 });
 
 it("shows a static disconnected cover with a Reconnect button once the attempts are spent", () => {
   const { container } = mount();
   for (let i = 0; i < 5; i++) failAttempt();
   FakeController.last.settle("closed");
-  expect(status(container)).toBe("Terminal disconnected");
+  expect(status(container)).toBe(format("en", "terminal.disconnected"));
   expect(container.querySelector(partSelector.spinner)).toBeNull();
   expect(container.querySelector<HTMLButtonElement>("button:not([hidden])")?.textContent).toBe("Reconnect");
 });
@@ -290,7 +290,7 @@ it("offers no Reconnect button while the daemon connection is not open", () => {
   const { container } = mount();
   for (let i = 0; i < 5; i++) failAttempt();
   FakeController.last.settle("closed");
-  expect(status(container)).toBe("Terminal disconnected");
+  expect(status(container)).toBe(format("en", "terminal.disconnected"));
   expect(container.querySelector<HTMLButtonElement>("button:not([hidden])")).toBeNull();
 });
 
@@ -649,7 +649,7 @@ it("offers Add project in place of the select-a-session line while the workspace
   const { container, handle, topBarButton, elsewhere, show } = mountEmpty({ onAddProject });
   const button = container.querySelector<HTMLButtonElement>("button:not([hidden])")!;
   expect(button.textContent).toContain("Add project");
-  expect(container.textContent).not.toContain("Select a session");
+  expect(container.textContent).not.toContain(format("en", "terminal.empty.description"));
 
   // The button is this region's only control, so focus asked for the terminal lands on it rather
   // than going out to the top bar — but never from `<body>`, as at launch.
@@ -665,14 +665,14 @@ it("offers Add project in place of the select-a-session line while the workspace
   // A project added anywhere takes the button away while it holds focus; the line is back and
   // focus is handed on rather than left on `<body>`.
   show({});
-  expect(container.textContent).toContain("Select a session");
+  expect(container.textContent).toContain(format("en", "terminal.empty.description"));
   expect(document.activeElement).toBe(topBarButton);
 });
 
 it("offers the contextual session action and hands focus on when it disappears", () => {
   const onPress = vi.fn();
   const { container, handle, topBarButton, elsewhere, show } = mountEmpty({ newSession: { message: "New session", label: "New session", onPress } });
-  expect(container.textContent).not.toContain("Select a session");
+  expect(container.textContent).not.toContain(format("en", "terminal.empty.description"));
   const button = container.querySelector<HTMLButtonElement>("button:not([hidden])")!;
   elsewhere.focus();
   act(() => handle.current?.focus());
@@ -685,11 +685,11 @@ it("offers the contextual session action and hands focus on when it disappears",
 
 it("shows the installation step without a creation control when no agent is available", () => {
   const { container } = mountEmpty({ noAgents: "install" });
-  expect(container.textContent).toContain("install at least one tool");
+  expect(container.textContent).toContain(format("en", "welcome.toolsHint", { pathVar: "PATH" }));
   // An ordinary absence, so its glyph is a neutral one rather than a warning.
   expect(container.querySelector(`${partSelector.emptyState} svg.lucide-bot-off`)).not.toBeNull();
   expect(container.querySelector("svg.lucide-triangle-alert")).toBeNull();
-  expect(container.textContent).not.toContain("Select a session");
+  expect(container.textContent).not.toContain(format("en", "terminal.empty.description"));
   expect(container.querySelector<HTMLButtonElement>("button:not([hidden])")).toBeNull();
 });
 
@@ -697,8 +697,8 @@ it("offers to add an agent instead of the installation step when installed agent
   const onAddAgent = vi.fn();
   const { container } = mountEmpty({ noAgents: "add", onAddAgent });
   expect(container.textContent).toContain("No agent added");
-  expect(container.textContent).toContain("Add an agent to open a session.");
-  expect(container.textContent).not.toContain("install at least one tool");
+  expect(container.textContent).toContain(format("en", "agents.addPrompt"));
+  expect(container.textContent).not.toContain(format("en", "welcome.toolsHint", { pathVar: "PATH" }));
   const button = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Add agent");
   act(() => button!.click());
   expect(onAddAgent).toHaveBeenCalledOnce();
@@ -740,17 +740,17 @@ it("covers a starting session with its own message and attaches only once it is 
   const controller = FakeController.last;
   expect(controller.attaches).toBe(0);
   speak();
-  expect(status(container)).toBe("Starting session…");
+  expect(status(container)).toBe(format("en", "terminal.starting"));
   expect(container.querySelector(partSelector.spinner)).not.toBeNull();
   // No process to connect to, so no error cover, no Reconnect and no unavailable message.
   act(() => void vi.advanceTimersByTime(LOADING_LIMIT_MS + 1));
-  expect(status(container)).toBe("Starting session…");
+  expect(status(container)).toBe(format("en", "terminal.starting"));
   expect(container.querySelector<HTMLButtonElement>("button:not([hidden])")).toBeNull();
   expect(controller.attaches).toBe(0);
 
   render(root, { ...starting, status: "idle" });
   expect(controller.attaches).toBe(1);
-  expect(status(container)).toBe("Loading conversation view…");
+  expect(status(container)).toBe(format("en", "terminal.loading"));
 });
 
 it("reports a native terminal opener failure with the shared actionable destination fallback", async () => {
@@ -849,7 +849,7 @@ it("shows an archived session's history over an inert terminal", async () => {
   expect(container.querySelector("[inert]")?.contains(container.querySelector("[dir=ltr]"))).toBe(true);
   expect(FakeController.last.attaches).toBe(0);
   expect(FakeController.last.detaches).toEqual([{}]);
-  expect(container.textContent).toContain("This session is archived");
+  expect(container.textContent).toContain(format("en", "terminal.archived"));
 });
 
 // The gallery's archived-session scenario reaches Reopen by the label in the window's language.
@@ -891,7 +891,7 @@ it("covers the history with the loading state while a reopen is under way", asyn
   act(() => void vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
   expect(container.querySelector("[inert] section")).not.toBeNull();
   const statuses = [...container.querySelectorAll("[role=status]")].map((node) => node.textContent);
-  expect(statuses).toContain("Resuming session…");
+  expect(statuses).toContain(format("en", "terminal.resuming"));
   expect(container.querySelector(partSelector.spinner)).not.toBeNull();
 });
 
@@ -1224,15 +1224,15 @@ it("mounts the cover's status region empty and writes its first text after the f
   const { container } = mount();
   const [region] = statusRegions(container);
   expect(region.textContent).toBe("");
-  expect(container.textContent).toContain("Loading conversation view…");
+  expect(container.textContent).toContain(format("en", "terminal.loading"));
   act(() => void vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS - 1));
   expect(region.textContent).toBe("");
   act(() => void vi.advanceTimersByTime(1));
-  expect(region.textContent).toBe("Loading conversation view…");
+  expect(region.textContent).toBe(format("en", "terminal.loading"));
   // Later changes go into the same region at once.
   FakeController.last.settle("closed");
   expect(statusRegions(container)[0]).toBe(region);
-  expect(region.textContent).toBe("Reconnecting the terminal…");
+  expect(region.textContent).toBe(format("en", "terminal.reconnecting"));
 });
 
 it("mounts the switching and resuming statuses empty, then writes them", () => {
@@ -1246,7 +1246,7 @@ it("mounts the switching and resuming statuses empty, then writes them", () => {
   noProcessPane.show({ resuming: true });
   expect(statusRegions(noProcessPane.container).map((region) => region.textContent)).toEqual(["", "", "", "", "", ""]);
   act(() => void vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
-  expect(statusRegions(noProcessPane.container).map((region) => region.textContent)).toContain("Resuming session…");
+  expect(statusRegions(noProcessPane.container).map((region) => region.textContent)).toContain(format("en", "terminal.resuming"));
 });
 
 it("covers the terminal for a session this window queued an account switch for, until it leaves the queue", () => {
@@ -1282,7 +1282,7 @@ it("speaks an archived bar's sentence and leaves the history's own announcer to 
   await act(async () => {});
   act(() => void vi.advanceTimersByTime(FIRST_WRITE_DELAY_MS));
   const spoken = statusRegions(container).map((region) => region.textContent).filter(Boolean);
-  expect(spoken).toEqual(["This session is archived"]);
+  expect(spoken).toEqual([format("en", "terminal.archived")]);
 });
 
 it("holds the no-process sentence while a modal is open and writes it after the close and the focus move", () => {
@@ -1527,7 +1527,7 @@ describe("a session whose process the daemon cannot reach", () => {
     expect(FakeController.last.attaches).toBe(attaches);
     expect(buttons(container)).toEqual([]);
     expect(region(container)!.textContent).toBe(`${TITLE}${BODY}`);
-    expect(statusRegions(container).map((r) => r.textContent)).not.toContain("Terminal disconnected");
+    expect(statusRegions(container).map((r) => r.textContent)).not.toContain(format("en", "terminal.disconnected"));
   });
 
   it("replaces a Reconnect that was offered, and hands the focus it held to the cover", () => {
@@ -1646,7 +1646,7 @@ describe("a session whose process the daemon cannot reach", () => {
     const { container, root } = mount();
     for (let i = 0; i < 5; i++) failAttempt();
     FakeController.last.settle("closed");
-    expect(status(container)).toBe("Terminal disconnected");
+    expect(status(container)).toBe(format("en", "terminal.disconnected"));
     render(root, pending);
     act(() => void vi.advanceTimersByTime(PAST_ANY_RETRY_MS));
     const attaches = FakeController.last.attaches;
@@ -1655,9 +1655,9 @@ describe("a session whose process the daemon cannot reach", () => {
     expect(FakeController.last.attaches).toBe(attaches + 1);
     expect(region(container)).toBeNull();
     speak();
-    expect(status(container)).toBe("Loading conversation view…");
+    expect(status(container)).toBe(format("en", "terminal.loading"));
     FakeController.last.settle("open");
-    expect(status(container)).toBe("Loading conversation view…");
+    expect(status(container)).toBe(format("en", "terminal.loading"));
     // A broadcast meanwhile attaches nothing more.
     render(root, { ...session, title: "Renamed" });
     expect(FakeController.last.attaches).toBe(attaches + 1);
@@ -1685,7 +1685,7 @@ describe("a session whose process the daemon cannot reach", () => {
   it("leaves an ordinary socket failure without the flag as it was", () => {
     const { container } = mount();
     failAttempt();
-    expect(status(container)).toBe("Reconnecting the terminal…");
+    expect(status(container)).toBe(format("en", "terminal.reconnecting"));
     expect(region(container)).toBeNull();
     for (let i = 0; i < 4; i++) failAttempt();
     FakeController.last.settle("closed");
@@ -1890,7 +1890,7 @@ describe("a session whose process the daemon cannot reach", () => {
     speak();
     expect(spoken(container)).toEqual([]);
     // The loading cover that follows holds it too, and its own sentence is not overwritten.
-    expect(status(container)).toBe("Loading conversation view…");
+    expect(status(container)).toBe(format("en", "terminal.loading"));
     expect(recovered(container)).toEqual([]);
     // However long the loading cover stays, the wait of attended time has not begun.
     advance(AFTER_FOCUS_MOVE_DELAY_MS * 3);
@@ -2102,7 +2102,7 @@ describe("the pane's sentences while the agent area is inert", () => {
       advance(AFTER_FOCUS_MOVE_DELAY_MS - 1);
       expect(status(container)).toBe("");
       advance(1);
-      expect(status(container)).toBe("Loading conversation view…");
+      expect(status(container)).toBe(format("en", "terminal.loading"));
     });
 
     it("holds a disconnection that comes while inert, and says the state current at exposure", () => {
@@ -2111,18 +2111,18 @@ describe("the pane's sentences while the agent area is inert", () => {
       for (let i = 0; i < 5; i++) failAttempt();
       FakeController.last.settle("closed");
       advance(AFTER_FOCUS_MOVE_DELAY_MS * 3);
-      expect(status(container)).not.toBe("Terminal disconnected");
+      expect(status(container)).not.toBe(format("en", "terminal.disconnected"));
       render(root, session);
       advance(AFTER_FOCUS_MOVE_DELAY_MS - 1);
-      expect(status(container)).not.toBe("Terminal disconnected");
+      expect(status(container)).not.toBe(format("en", "terminal.disconnected"));
       advance(1);
-      expect(status(container)).toBe("Terminal disconnected");
+      expect(status(container)).toBe(format("en", "terminal.disconnected"));
     });
 
     it("keeps saying a cover's changes at once while the area stays exposed", () => {
       const { container } = openOn(session);
       FakeController.last.settle("closed");
-      expect(status(container)).toBe("Reconnecting the terminal…");
+      expect(status(container)).toBe(format("en", "terminal.reconnecting"));
     });
   });
 
@@ -2203,7 +2203,7 @@ describe("the pane's sentences while the agent area is inert", () => {
       advance(AFTER_FOCUS_MOVE_DELAY_MS - 1);
       expect(spokenText(container)).toEqual([]);
       advance(1);
-      expect(spokenText(container)).toEqual(["This session is archived"]);
+      expect(spokenText(container)).toEqual([format("en", "terminal.archived")]);
     });
 
     it("holds a no-process bar's sentence the same way while the archive view covers the pane", () => {
@@ -2337,7 +2337,7 @@ describe("the terminal's focus ring", () => {
     const { container } = mountUncovered();
     expect(surface(container).className).toMatch(FOCUS_RING);
     FakeController.last.settle("closed");
-    expect(status(container) ?? "").not.toBe("Loading conversation view…");
+    expect(status(container) ?? "").not.toBe(format("en", "terminal.loading"));
     expect(surface(container).className).not.toMatch(FOCUS_RING);
     for (let i = 0; i < 5; i++) failAttempt();
     FakeController.last.settle("closed");

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -76,7 +77,7 @@ it("falls back to the empty-state failure when a raster image cannot be decoded,
   const view = mount("a", png("a"));
   act(() => void view.querySelector("img")!.dispatchEvent(new Event("error")));
   expect(view.querySelector("img")).toBeNull();
-  expect(view.querySelector(partSelector.emptyState)?.textContent).toContain("This image cannot be displayed");
+  expect(view.querySelector(partSelector.emptyState)?.textContent).toContain(messageText("en", "viewer.image.failed"));
   expect(view.querySelector("[role=group]")).toBeNull();
 
   view.render("b", png("b"));
@@ -142,7 +143,7 @@ it("falls back to the text of an SVG with no choice that cannot be decoded, with
   await settleLazyImport();
   expect(view.querySelector("img")).toBeNull();
   expect(view.querySelector("[data-renderer]")?.textContent).toBe(SVG_TEXT);
-  expect(markNames(view)).toEqual(["This image cannot be displayed, so its text is shown instead."]);
+  expect(markNames(view)).toEqual([messageText("en", "viewer.image.asText")]);
   expect(toggle(view)).toBeNull();
 
   await view.show({ asDocument: false, resetKey: "b" });

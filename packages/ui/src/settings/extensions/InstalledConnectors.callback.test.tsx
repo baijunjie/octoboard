@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { errorAlerts } from "../../components/alerts/errorAlerts";
 import { framesAsTimers } from "../../components/dialog/dialogTestSupport";
 import { MODAL_CLOSE_SETTLE_MS } from "../../components/focus/modalFocus";
@@ -168,13 +169,13 @@ it("sends the pasted address from its dialog, which closes once it was delivered
   await click(buttonLabelled(container, PASTE));
   await settle();
   expect(withoutIsolates(dialog()!.textContent)).toContain("The sign-in to atlas needs the address the browser is sent to.");
-  expect(withoutIsolates(dialog()!.textContent)).toContain("After you authorize, the browser cannot open the page it is sent to.");
+  expect(withoutIsolates(dialog()!.textContent)).toContain(messageText("en", "settings.signInCallback.prompt"));
   type(field()!, PASTED);
   await click(dialogButton("Send"));
   await settle();
   expect(sent.at(-1)).toEqual({ type: "submit_connector_sign_in_callback", extension: "ext-a", address: PASTED });
   expect(dialog()).toBeNull();
-  expect(notices).toEqual(["Address sent. Waiting for the result…"]);
+  expect(notices).toEqual([messageText("en", "settings.signInCallback.sent")]);
 });
 
 it.each([
@@ -224,15 +225,15 @@ it("keeps Send available in the dialog, and says under the field that an address
   const before = sent.length;
   expect(dialogButton("Send")!.hasAttribute("disabled")).toBe(false);
   expect(dialogButton("Send")!.getAttribute("aria-disabled")).not.toBe("true");
-  expect(withoutIsolates(dialog()!.textContent)).not.toContain("Paste the address from the browser.");
+  expect(withoutIsolates(dialog()!.textContent)).not.toContain(messageText("en", "settings.signInCallback.required"));
   await click(dialogButton("Send"));
   await settle();
   expect(sent.length).toBe(before);
-  expect(withoutIsolates(dialog()!.textContent)).toContain("Paste the address from the browser.");
+  expect(withoutIsolates(dialog()!.textContent)).toContain(messageText("en", "settings.signInCallback.required"));
   expect(field()!.getAttribute("aria-invalid")).toBe("true");
   type(field()!, PASTED);
   await settle();
-  expect(withoutIsolates(dialog()!.textContent)).not.toContain("Paste the address from the browser.");
+  expect(withoutIsolates(dialog()!.textContent)).not.toContain(messageText("en", "settings.signInCallback.required"));
 });
 
 it("sends the plugin server's name with the address of a plugin server's sign-in", async () => {

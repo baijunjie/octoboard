@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 
@@ -103,7 +104,7 @@ it("raises the error alert with the catalog's copy-failed text when the copy fai
   const writeText = vi.fn(async (_text: string) => { throw new Error("denied"); });
   const { host } = await renderBlock({ type: "copyable", text: "secret" }, {}, writeText);
   await click(copyButton(host));
-  expect(errorAlerts.getSnapshot().map((alert) => [alert.title, alert.message])).toEqual([["Could not copy the text", "The clipboard could not be written to."]]);
+  expect(errorAlerts.getSnapshot().map((alert) => [alert.title, alert.message])).toEqual([["Could not copy the text", messageText("en", "common.copyFailedCause")]]);
   expect(copyButton(host).getAttribute("aria-label")).toBe("Copy");
 });
 
@@ -157,7 +158,7 @@ it.each<[string, PageContent["body"][number]]>([
   const { host } = await renderBlock(block);
   const box = host.querySelector<HTMLElement>('[role="region"]')!;
   expect(box.tabIndex).toBe(0);
-  expect(box.getAttribute("aria-label")).toBe({ "a monospace copyable": "Text to copy", "a code": "Code", "a diff": "Diff" }[kind]);
+  expect(box.getAttribute("aria-label")).toBe({ "a monospace copyable": messageText("en", "report.block.copyable"), "a code": "Code", "a diff": "Diff" }[kind]);
 });
 
 it("names a block's copy button after the block's label, and a block with none after the action alone", async () => {

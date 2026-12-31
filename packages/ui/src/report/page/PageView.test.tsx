@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -104,7 +105,7 @@ it("draws every kind of component with the application's own controls, read-only
   expect(host.querySelector(`[data-page-field="color"] ${partSelector.fieldLabel}`)?.textContent).toBe("Color");
   // An unanswered select shows no "Choose an option" prompt on a stored page.
   expect(host.querySelector('[data-page-field="color"] button')).not.toBeNull();
-  expect(host.querySelector('[data-page-field="color"] button')?.textContent).not.toContain("Choose an option");
+  expect(host.querySelector('[data-page-field="color"] button')?.textContent).not.toContain(messageText("en", "report.selectPlaceholder"));
   expect(host.querySelector('[data-page-field=tags] [role="group"]')?.textContent).toContain("Alpha");
   expect(checkbox(host, "Beta").checked).toBe(true);
   expect(checkbox(host, "Alpha").checked).toBe(false);

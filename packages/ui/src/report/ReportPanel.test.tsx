@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import "../input/focusGuard";
 import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -233,8 +234,8 @@ it("shows a failed page listing in the panel with its reason and Try again, and 
     </PlatformProvider>,
   ));
   const panel = container.querySelector(partSelector.emptyState)!;
-  expect(panel.querySelector("h2")?.textContent).toBe("Could not load the pages of this session");
-  expect(panel.textContent).toContain("Something unexpected went wrong.");
+  expect(panel.querySelector("h2")?.textContent).toBe(messageText("en", "report.listFailed"));
+  expect(panel.textContent).toContain(messageText("en", "error.unexpected.summary"));
   expect(container.querySelector("[role=alert]")).not.toBeNull();
   expect(errorAlerts.getSnapshot()).toEqual([]);
   const retry = [...panel.querySelectorAll("button")].find((button) => button.textContent === "Try again")!;
@@ -282,14 +283,14 @@ it("marks a failed refresh of the listed pages at the panel title with its reaso
   expect(mark).not.toBeNull();
   expect(container.querySelector(partSelector.alert)).toBeNull();
   expect(container.querySelector("[role=alert]")).toBeNull();
-  expect(container.textContent).not.toContain("Something unexpected went wrong.");
+  expect(container.textContent).not.toContain(messageText("en", "error.unexpected.summary"));
   const heading = container.querySelector("h2")!;
   expect(heading.textContent).toBe("Report");
   expect(heading.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(mark.closest("h2")).toBeNull();
   press(mark);
   const dialog = document.querySelector('[role="dialog"]')!;
-  expect(dialog.textContent).toContain("Something unexpected went wrong.");
+  expect(dialog.textContent).toContain(messageText("en", "error.unexpected.summary"));
   expect(popoverRetry()).toBeDefined();
   await act(async () => popoverRetry().click());
   expect(request).toHaveBeenCalledTimes(2);
@@ -301,7 +302,7 @@ it("says a failed refresh of the listed pages once through the panel's status re
   const request = vi.fn().mockRejectedValueOnce(new Error("Daemon busy")).mockResolvedValue({ type: "ack", id: null });
   const container = await renderListed(request);
   await act(() => vi.advanceTimersByTimeAsync(FIRST_WRITE_DELAY_MS));
-  expect(announcement(container)).toBe("Could not load the pages of this session");
+  expect(announcement(container)).toBe(messageText("en", "report.listFailed"));
   expect([...container.querySelectorAll('[role="status"]')].filter((region) => region.textContent)).toHaveLength(1);
 });
 
@@ -319,7 +320,7 @@ it("does not say the listing failure again when pages arrive after the whole car
   // A failure after that, with the pages in hand, is a new one.
   await act(async () => store.setState({ snapshotEpoch: store.getState().snapshotEpoch + 1 }));
   await act(() => vi.advanceTimersByTimeAsync(FIRST_WRITE_DELAY_MS));
-  expect(announcement(container)).toBe("Could not load the pages of this session");
+  expect(announcement(container)).toBe(messageText("en", "report.listFailed"));
 });
 
 /** Fake time the retried listing stays out for: past the status region's waits, so what it says of the earlier failure
@@ -378,7 +379,7 @@ it("keeps the mark while Try again's listing is out and across a second failure,
   await act(async () => finish(new Error("Daemon busy")));
   expect(container.querySelector(MARK)).toBe(mark);
   expect(container.querySelector("[role=alert]")).toBeNull();
-  expect(announcement(container)).toBe("Could not load the pages of this session");
+  expect(announcement(container)).toBe(messageText("en", "report.listFailed"));
 });
 
 const position = (container: HTMLElement) => container.querySelector("[dir=ltr]")?.textContent;
@@ -406,7 +407,7 @@ it("shows the empty panel once every page is deleted", async () => {
   const { container, remove } = renderReport(2);
   await remove("page-0", "page-1");
   expect(noteField(container)).toBeNull();
-  expect(container.textContent).toContain("No pages yet");
+  expect(container.textContent).toContain(messageText("en", "report.empty"));
 });
 
 const SURVEY: PageContent = { body: [{ type: "text", name: "note", label: "Note" }, { type: "submit", label: "Send" }] };
@@ -486,13 +487,13 @@ it("announces a new report once and a revision of the page in view separately", 
   const page = pageOf("page-1", "hub-session", SURVEY, 0);
   await act(async () => applyDaemonEvent(daemon.store, { type: "page_created", page }));
   expect(position(container)).toBe("1 / 2");
-  expect(await spoken()).toEqual(["A new report page is available."]);
+  expect(await spoken()).toEqual([messageText("en", "report.pageArrived")]);
   await click(container.querySelector('[aria-label="Next page"]'));
   expect(await spoken()).toEqual([]);
   const changed: PageContent = { title: "Correction", body: [{ type: "text", name: "note", label: "Note", default: "Replacement" }] };
   await act(async () => applyDaemonEvent(daemon.store, { type: "page_updated", page: { ...page, content: changed, content_revision: 1 } }));
   expect(noteField(container).value).toBe("Replacement");
-  expect(await spoken()).toEqual(["The report page was updated."]);
+  expect(await spoken()).toEqual([messageText("en", "report.pageUpdated")]);
 });
 
 it("keeps the announcement when paging through history and cancels it when the new page goes", async () => {
@@ -505,11 +506,11 @@ it("keeps the announcement when paging through history and cancels it when the n
   await push("c");
   await click(container.querySelector('[aria-label="Previous page"]'));
   await act(() => vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS));
-  expect(container.textContent).toContain("A new report page is available.");
+  expect(container.textContent).toContain(messageText("en", "report.pageArrived"));
   await push("d");
   await act(async () => applyDaemonEvent(daemon.store, { type: "pages_deleted", session_id: "s", pages: ["d"] }));
   await act(() => vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS));
-  expect(container.textContent).not.toContain("A new report page is available.");
+  expect(container.textContent).not.toContain(messageText("en", "report.pageArrived"));
 });
 
 it("puts the page's timestamp and its Submitted badge after the pager in the panel header", async () => {

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { act, createElement } from "react";
@@ -472,8 +473,8 @@ describe("restarting", () => {
       expect(underWay).toBe(false);
       const [alert] = errorAlerts.getSnapshot();
       onTestFinished(() => act(() => errorAlerts.acknowledge()));
-      expect(alert.title).toBe("Could not restart");
-      expect(alert.message).toBe("The app kept running instead of relaunching. Quit it and open it again.");
+      expect(alert.title).toBe(messageText("en", "exit.restartFailed.title"));
+      expect(alert.message).toBe(messageText("en", "exit.restartFailed"));
     });
 
     it("shows a refusal the shell gives as plain text, not as undefined", async () => {
@@ -493,9 +494,9 @@ describe("restarting", () => {
       const refused = mount([], { confirmQuit: async () => { throw new Error("ipc"); } });
       await act(async () => refused.hook().restartNow());
       onTestFinished(() => { act(() => errorAlerts.acknowledge()); act(() => errorAlerts.acknowledge()); });
-      expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual(["Could not restart"]);
+      expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual([messageText("en", "exit.restartFailed.title")]);
       act(() => refused.daemonExited("signal 9"));
-      expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual(["Could not restart", "The daemon exited unexpectedly"]);
+      expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual([messageText("en", "exit.restartFailed.title"), messageText("en", "exit.daemonExited.title")]);
     });
 
     it("does nothing without a shell, even where a page could restart a daemon", async () => {
@@ -575,8 +576,8 @@ describe("the daemon exiting by itself", () => {
     act(() => exited("signal 9"));
     const [alert] = errorAlerts.getSnapshot();
     onTestFinished(() => act(() => errorAlerts.acknowledge()));
-    expect(alert.title).toBe("The daemon exited unexpectedly");
-    expect(alert.message).toBe("The daemon runs your sessions and terminals, and the app cannot work without it. Restart the app to continue.");
+    expect(alert.title).toBe(messageText("en", "exit.daemonExited.title"));
+    expect(alert.message).toBe(messageText("en", "exit.daemonExited"));
     expect(alert.message).not.toContain("signal");
     expect(alert.details).not.toBeNull();
     expect(alert.classification.kind).toBe("unexpected");
@@ -665,7 +666,7 @@ describe("restarting the daemon a browser tab is served by", () => {
     await act(async () => refused.hook().requestRestart(null, "0.3.0"));
     onTestFinished(() => act(() => errorAlerts.acknowledge()));
     expect(errorAlerts.getSnapshot()).toHaveLength(1);
-    expect(errorAlerts.getSnapshot()[0]?.title).toBe("Cannot restart");
+    expect(errorAlerts.getSnapshot()[0]?.title).toBe(messageText("en", "exit.daemonRestartFailed.title"));
     expect(errorAlerts.getSnapshot()[0]?.classification.kind).toBe("actionable");
   });
 
@@ -745,7 +746,7 @@ describe("restarting the daemon a browser tab is served by", () => {
       const { hook, exit } = mountUnderShell(async () => { throw new CodedError("Shutting down.", "daemon_shutting_down", {}); }, clear);
       await act(async () => hook().requestRestart(null, "0.3.0", { daemonOnly: true }));
       onTestFinished(() => act(() => errorAlerts.acknowledge()));
-      expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual(["Cannot restart"]);
+      expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual([messageText("en", "exit.daemonRestartFailed.title")]);
       expect(exit.confirmQuit).not.toHaveBeenCalled();
     });
 

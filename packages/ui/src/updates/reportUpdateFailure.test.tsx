@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -24,7 +25,7 @@ function alertFor(failure: Parameters<typeof reportUpdateFailure>[0]) {
 
 it("words a remote daemon's refusal to replace its executable for the daemon's computer, with the path as a chip, no remedy and no raw text", () => {
   const { alert, container } = alertFor({ action: "install", reason: "notWritable", detail: "", path: "/opt/octoboard/octoboardd" });
-  expect(alert.title).toBe("Could not install the update");
+  expect(alert.title).toBe(messageText("en", "updates.error.install.title"));
   expect(alert.message).toContain("cannot replace");
   expect(alert.message).toContain("/opt/octoboard/octoboardd");
   expect(alert.message).toContain("update it on the daemon’s computer");
@@ -37,6 +38,6 @@ it("words a remote daemon's refusal to replace its executable for the daemon's c
 
 it("words the refusal with no path when the daemon names none", () => {
   const { alert, container } = alertFor({ action: "install", reason: "notWritable", detail: "" });
-  expect(alert.message).toBe("The user the daemon runs as cannot replace its own executable. The owner of its folder has to update it on the daemon’s computer.");
+  expect(alert.message).toBe(messageText("en", "updates.error.install.notWritableUnknown"));
   expect(container.textContent).toBe(alert.message);
 });

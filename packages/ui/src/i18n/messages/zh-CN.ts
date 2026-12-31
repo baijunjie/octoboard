@@ -4533,7 +4533,7 @@ export const zhCN: Translation<"other"> = {
   "scheduledTasks.new": "新建定时任务",
   "scheduledTasks.listFailedTitle": "无法读取定时任务",
   "scheduledTasks.empty": "还没有定时任务",
-  "scheduledTasks.empty.description": "你可以手动创建定时任务，也可以让智能体帮你创建。任务会按时启动会话并发送提示词。",
+  "scheduledTasks.empty.description": "你可以手动创建定时任务，也可以让智能体帮你创建。",
   "scheduledTasks.noWorkspaces": "请先添加一个工作区。定时任务会在工作区中启动会话。",
   "scheduledTasks.noWorkspaces.description": "定时任务会在工作区中启动会话。",
   "scheduledTasks.actionsLabel": "定时任务 {name} 的操作",

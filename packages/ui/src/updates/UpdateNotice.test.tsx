@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -116,7 +117,7 @@ it("tells the user a newer version is available and offers it without taking it"
   await find(store());
   const notice = container.querySelector<HTMLElement>("[data-region=update]")!;
   expect(notice.getAttribute("role")).toBe("region");
-  expect(textOf(notice)).toContain("Version 0.2.0 is available.");
+  expect(textOf(notice)).toContain(format("en", "updates.notice.available", { version: "0.2.0" }));
   expect(button(container, "Update")).toBeDefined();
   expect(updater.check).toHaveBeenCalledExactlyOnceWith("beta");
 });
@@ -159,7 +160,7 @@ it("downloads only when the user presses Update, with progress, and then asks fo
   expect(container.querySelector(partSelector.progressBarOutput)!.textContent).toBe("50%");
   expect(button(container, "Update")).toBeUndefined();
   await act(async () => fake.finish());
-  expect(textOf(container)).toContain("Version 0.2.0 is installed. It takes effect after the app restarts.");
+  expect(textOf(container)).toContain(format("en", "updates.notice.installed", { version: "0.2.0" }));
   expect(button(container, "Restart now")).toBeDefined();
   expect(button(container, "Later")).toBeDefined();
 });
@@ -174,8 +175,8 @@ async function installed(focusTerminal?: () => void) {
 }
 
 it.each([
-  ["installer", WINDOWS_HOST, "Version 0.2.0 is downloaded. It is installed when the app quits or restarts.", "An update is downloaded. It is installed when the app quits or restarts."],
-  ["in-place", MAC_HOST, "Version 0.2.0 is installed. It takes effect after the app restarts.", "An update is installed. It takes effect after the app restarts."],
+  ["installer", WINDOWS_HOST, format("en", "updates.notice.downloaded", { version: "0.2.0" }), format("en", "updates.notice.downloadedUnknown")],
+  ["in-place", MAC_HOST, format("en", "updates.notice.installed", { version: "0.2.0" }), format("en", "updates.notice.installedUnknown")],
 ])("words a finished download as the %s updater leaves it, with and without a known version", async (_updater, host, known, unknown) => {
   const fake = fakeUpdater();
   const withVersion = mount({ kind: "tauri", host, updater: fake.updater });
@@ -264,7 +265,7 @@ it("announces what it says only once the window is attended, then after the focu
   await act(() => vi.advanceTimersByTimeAsync(AFTER_FOCUS_MOVE_DELAY_MS - 1));
   expect(spoken()).toBe("");
   await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(spoken()).toBe("Version 0.2.0 is available.");
+  expect(spoken()).toBe(format("en", "updates.notice.available", { version: "0.2.0" }));
 });
 
 it("shows only the remedy for a generic installation failure", async () => {

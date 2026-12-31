@@ -2,6 +2,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { workspaceOf, SAMPLE, snapshotState } from "../../fixtures/builders";
 import { createFixtureDaemon } from "../../fixtures/fixtureDaemon";
 import type { ExtensionsFixture } from "../../fixtures/fixtureExtensions";
@@ -690,7 +691,7 @@ it("removes a marketplace once confirmed, keeping the plugins installed from it"
   await click(byLabel("More actions for ⁨acme-plugins⁩") ?? byLabel("More actions for acme-plugins"));
   await click([...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Remove"));
   await settle();
-  expect(strip(dialog()?.textContent)).toContain("The plugins installed from it stay");
+  expect(strip(dialog()?.textContent)).toContain(messageText("en", "settings.extensions.marketplace.remove.message"));
   await click(button(dialog()!, "Remove"));
   await settle();
   expect((await daemon.request({ type: "list_extension_marketplaces" })).marketplaces).toEqual([]);
@@ -1026,7 +1027,7 @@ it("keeps the edits and says the values were changed elsewhere when another clie
   await act(async () => dialog()!.querySelector("form")!.requestSubmit());
   await settle();
   expect(dialog()).toBeDefined();
-  expect(dialog()!.textContent).toContain("The MCP server’s values were changed elsewhere while you were editing.");
+  expect(dialog()!.textContent).toContain(messageText("en", "settings.extensions.pluginServer.changed"));
   expect(valueInput().value).toBe("mine");
   const held = (await daemon.request({ type: "list_extensions" })).extensions.find((pkg) => pkg.id === kit.id)!.plugin_servers![0]!;
   expect(held.variables).toEqual({ TOKEN: { kind: "plain", text: "theirs" } });
@@ -1078,7 +1079,7 @@ it("shows a server as testing in its details while the automatic test runs, as p
   const { container } = await opening({ packages: [connectorOf("down", unreachable)], testPending: true });
   await click(statusButton(container, "Unreachable"));
   const popover = document.body.querySelector<HTMLElement>("[data-status-mark-popover]")!;
-  expect(strip(popover.textContent)).toContain("Testing the connection…");
+  expect(strip(popover.textContent)).toContain(messageText("en", "settings.extensions.connection.testing"));
   expect(strip(popover.textContent)).not.toContain("connection refused");
   // The details opened on a test already running, so the line is plain text for a screen reader to read, not announced.
   const line = [...popover.querySelectorAll<HTMLElement>("section")].filter((section) => strip(section.textContent).includes("Testing the connection…")).at(-1)!;

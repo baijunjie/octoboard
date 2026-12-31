@@ -325,7 +325,8 @@ import Testing
       code: "account_being_removed", params: ["name": "W", "detail": "Permission denied (os error 13)"], message: "x")
     #expect(
       english.alertText(error, issueURL: "").hasPrefix(
-        english.message(error) + english.shared("common.sentenceSeparator") + "Access was denied."))
+        english.message(error) + english.shared("common.sentenceSeparator")
+          + english.shared("error.systemFailure.access")))
     let plain = DaemonError(code: "account_being_removed", params: ["name": "W"], message: "x")
     #expect(english.alertText(plain, issueURL: "") == english.message(plain))
   }

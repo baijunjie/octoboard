@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act } from "react";
 import { expect, it } from "vitest";
 
@@ -30,7 +31,7 @@ it("keeps the chips in place and follows the mentioned session's title in a read
 it("labels an unreadable message in a read-only preview and leaves its controlled row to show the reason", () => {
   const message = queuedMessage({ id: "m1", segments: [{ kind: "video", path: "/a.mp4" } as never] });
   const container = mountHost(<QueuedMessageExcerpt message={message} />);
-  expect(container.textContent).toBe("Unsupported content");
+  expect(container.textContent).toBe(messageText("en", "queue.editUnreadable.reason"));
   container.render(<QueuedMessageExcerpt message={message} controls />);
   expect(container.textContent).toBe("");
 });

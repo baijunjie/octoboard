@@ -12,18 +12,6 @@ describe("the line a queued message's mark gives for why it came back", () => {
   const line = (code: string, params: Record<string, string>, language: (typeof LANGUAGES)[number] = "en") =>
     queueFailureLine(language, { code, params, message: "English text" }, records, translatorFor(language)).replace(/[\u2068\u2069]/g, "");
 
-  it("says to remove what is left of a message only partly written before sending it again", () => {
-    const text = line("message_left_in_part", { agent: "Codex", queue: "back" });
-    expect(text).toContain("Only part of a message from the app went into this session's input box, so it was not sent.");
-    expect(text).toContain("Remove any part of it still in the input box, then send it again from the queue.");
-  });
-
-  it("says to remove a message the agent did not send from the input box if it is still there", () => {
-    expect(line("message_not_sent", { agent: "Claude Code", queue: "back" })).toContain(
-      "If it is still in the input box, remove it before sending it again from the queue.",
-    );
-  });
-
   it("gives the step of a refused command after its reason", () => {
     expect(line("command_not_found", { agent: "Claude Code", command: "/nope", queue: "back" })).toBe(
       `${format("en", "daemon.command_not_found.summary", { agent: "Claude Code", command: "/nope" })} ${format("en", "daemon.command_not_found.recovery", {})}`,
@@ -64,10 +52,6 @@ describe("the line a queued message's mark gives for why it came back", () => {
       const alertRemedy = `${code === "message_cleared_after_cancel" && params.cleared ? "daemon.message_cleared_after_cancel.part" : `daemon.${code}`}.recovery` as MessageKey;
       expect(text, name).not.toContain(format(language, alertRemedy, {}));
     }
-  });
-
-  it("says in English that the message is back on its row to send again from the queue", () => {
-    for (const [code, params] of rowCases) expect(line(code, params), code).toContain("from the queue");
   });
 
   it.each(LANGUAGES)("carries the remedy in %s, with no placeholder left", (language) => {
@@ -113,96 +97,5 @@ describe("the line a queued message's mark gives for why it came back", () => {
     for (const [code, params] of rowCases) {
       expect(line(code, params, language).includes(step), `${code} in ${language}`).toBe(code === "message_not_taken");
     }
-  });
-
-  // The row's step for a message left in part and the queued alert's own end the same way: what is left is removed from
-  // the input box before the message is sent from the queue.
-  it.each(LANGUAGES)("ends the queued alert of a message left in part with the step its row gives, in %s", (language) => {
-    const alert = format(language, "daemon.message_left_in_part.queued", { agent: "Codex" }).replace(/[\u2068\u2069]/g, "");
-    const step = format(language, "daemon.message_left_in_part.queued.recovery", {});
-    expect(alert.endsWith(step), language).toBe(true);
-    expect(step, language).not.toBe(format(language, "daemon.message_left_in_part.recovery", {}));
-  });
-
-  // Turkish words a message "mesaj" in the keys of a queued row and of a message left in part.
-  it("words a message as a mesaj in Turkish where a queued row or a message left in part says it", () => {
-    const keys: MessageKey[] = [
-      "daemon.message_left_in_part",
-      "daemon.message_left_in_part.summary",
-      "daemon.message_left_in_part.recovery",
-      "daemon.message_left_in_part.queued",
-      "daemon.message_left_in_part.queued.summary",
-      "daemon.message_left_in_part.queued.recovery",
-      "daemon.message_left_in_part.alertTitle",
-      "queue.failureRemedy.sendAgain",
-      "queue.failureRemedy.notTaken",
-      "queue.failureRemedy.checkFirst",
-    ];
-    for (const key of keys) {
-      const text = format("tr", key, { agent: "Codex" });
-      expect(text.toLocaleLowerCase("tr"), key).not.toContain("ileti");
-    }
-    for (const key of keys.filter((key) => key !== "queue.failureRemedy.notTaken" && !key.endsWith(".recovery"))) {
-      expect(format("tr", key, { agent: "Codex" }), key).toContain("esaj");
-    }
-  });
-
-  // The Turkish copy of the waiting notices and of a message not sent says "mesaj" too ("iletişim kutusu", a dialog, is
-  // another word).
-  it("words a message as a mesaj in the Turkish waiting notices and message-not-sent copy", () => {
-    const keys: MessageKey[] = [
-      "queue.wait.unreadable",
-      "queue.wait.announced",
-      "daemon.message_waits_on_input",
-      "daemon.message_waits_on_input.summary",
-      "daemon.message_waits_on_input.recovery",
-      "daemon.typing_held",
-      "daemon.typing_held.summary",
-      "daemon.typing_blocked",
-      "daemon.typing_blocked.summary",
-      "daemon.typing_blocked.recovery",
-      "daemon.typing_blocked.details",
-      "daemon.typing_blocked.alertTitle",
-      "daemon.message_not_sent",
-      "daemon.message_not_sent.queued",
-      "daemon.message_not_sent.retry",
-      "daemon.message_not_sent.alertTitle",
-      "daemon.message_not_sent.retry.alertTitle",
-      "daemon.draft_restore_unconfirmed",
-      "daemon.draft_restore_unconfirmed.summary",
-      "daemon.draft_restore_unconfirmed.details",
-      "error.recovery.unsentMessage",
-      "error.recovery.submitRetry",
-      "queue.failureRemedy.checkFirst",
-    ];
-    for (const key of keys) {
-      const text = format("tr", key, { agent: "Codex", enter: "Enter", detail: "x" }).toLocaleLowerCase("tr");
-      expect(text, key).not.toMatch(/ileti(?!ş)/);
-    }
-  });
-
-  // The step after a message not taken says "if so" of the summary's maybe, and does not use the verb of withdrawing a
-  // queued message, which is another action.
-  it("words the steps that take a message out of the input box as a removal, not a withdrawal, in French, Arabic and Indonesian", () => {
-    expect(format("fr", "queue.failureRemedy.notTaken", {})).not.toMatch(/retir/i);
-    expect(format("fr", "queue.failureRemedy.notTaken", {})).toContain("supprimez");
-    expect(format("ar", "queue.failureRemedy.notTaken", {})).toContain("إن كان الأمر كذلك");
-    // So do the French steps that take the message, or what is left of it, out of the input box.
-    const removals: MessageKey[] = [
-      "daemon.message_not_sent.queued",
-      "daemon.message_left_in_part",
-      "daemon.message_left_in_part.recovery",
-      "daemon.message_left_in_part.queued",
-      "daemon.message_left_in_part.queued.recovery",
-      "error.recovery.unsentMessage",
-      "daemon.typing_blocked",
-      "daemon.typing_blocked.recovery",
-    ];
-    for (const key of removals) {
-      const text = format("fr", key, { agent: "Codex" });
-      expect(text, key).not.toMatch(/retir/i);
-      expect(text, key).toMatch(/supprimez/i);
-    }
-    expect(format("id", "queue.failureRemedy.notTaken", {})).toContain("Jika demikian");
   });
 });

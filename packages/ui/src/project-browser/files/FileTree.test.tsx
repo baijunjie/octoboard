@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../../i18n/catalog";
 import { act, useState } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -194,7 +195,7 @@ it("opens the menu without opening the file, and gives directories actions while
   const withButton = rows.filter((row) => row.querySelector("button[aria-haspopup]"));
   expect(withButton).toEqual(rows.filter((row) => row.dataset.key !== "status:src"));
   act(() => withButton[0].querySelector<HTMLButtonElement>("button[aria-haspopup]")!.click());
-  expect(document.querySelector<HTMLElement>("[role=menuitem]")!.textContent).toBe("Copy relative path");
+  expect(document.querySelector<HTMLElement>("[role=menuitem]")!.textContent).toBe(messageText("en", "common.copyRelativePath"));
   expect(onOpenFile).not.toHaveBeenCalled();
 });
 
@@ -247,7 +248,7 @@ it.each(["file", "directory"] as const)("opens a %s row's context menu without a
   const container = render([node], { clipboard: { writeText: async () => {} }, onOpenFile, onExpandedChange });
   const row = container.querySelector<HTMLElement>("[role=row]")!;
   act(() => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 30, clientY: 40 })));
-  expect(document.querySelector<HTMLElement>("[role=menuitem]")!.textContent).toBe("Copy relative path");
+  expect(document.querySelector<HTMLElement>("[role=menuitem]")!.textContent).toBe(messageText("en", "common.copyRelativePath"));
   expect(onOpenFile).not.toHaveBeenCalled();
   expect(onExpandedChange).not.toHaveBeenCalled();
 });

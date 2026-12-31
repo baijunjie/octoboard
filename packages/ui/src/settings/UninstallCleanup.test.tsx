@@ -3,6 +3,7 @@ import "../input/focusGuard";
 import { act } from "react";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
+import { messageText } from "../i18n/catalog";
 import type { HostFacts, PlatformAdapter, ShellSystemChange, ShellSystemChangeResult, ShellSystemChangesCleared, ShellSystemChangesFailure, ShellSystemChangesListed, SystemChangesCapability } from "../platform";
 import type { ClientRequestBody, HostInfo } from "../protocol";
 import { AFTER_FOCUS_MOVE_DELAY_MS } from "../components/announce/StatusAnnouncer";
@@ -126,9 +127,7 @@ it("is one row that says what it is for and how many items are in effect, withou
   await settle();
   const said = container.textContent ?? "";
   expect(said).toContain("Clean up before uninstalling");
-  expect(said).toContain("Removes what the app’s features added outside its own folders, for when you are uninstalling");
-  // Said once: one item is undone at its own switch.
-  expect(said).toContain("To undo just one, turn off its own setting.");
+  expect(said).toContain(messageText("en", "settings.uninstall.row.description"));
   expect(said).toContain("4 items in effect");
   // Nothing of the items themselves is on the page.
   expect(container.querySelectorAll("ul, li")).toHaveLength(0);
@@ -160,7 +159,7 @@ it("says there is nothing to remove, and holds the action disabled without a rea
   const shell = shellWith([]);
   const { container } = mount({ shell });
   await settle();
-  expect(container.textContent).toContain("Nothing to remove.");
+  expect(container.textContent).toContain(messageText("en", "settings.uninstall.row.nothing"));
   const action = button(container, "Remove all")!;
   expect(action.disabled).toBe(true);
   await click(action);
@@ -232,11 +231,11 @@ it("marks a private key left behind and a login entry turned off in the system's
   await settle();
   // On the page they are only counted.
   expect(container.textContent).toContain("2 items in effect");
-  expect(container.textContent).not.toContain("Private key only");
+  expect(container.textContent).not.toContain(messageText("en", "settings.uninstall.item.deviceKey.privateOnly"));
   await open(container);
   const listed = foldedTexts("2 items will be removed");
   expect(listed[0]).toContain("dev@old.example");
-  expect(listed[0]).toContain("Private key only");
+  expect(listed[0]).toContain(messageText("en", "settings.uninstall.item.deviceKey.privateOnly"));
   expect(listed[1]).toContain("Launch at login");
   expect(listed[1]).toContain("Turned off, still there");
 });
@@ -249,9 +248,9 @@ it("asks first, in one sentence saying what the cleanup does and one line saying
   expect(shell.clearAll).not.toHaveBeenCalled();
   const asked = dialog()!.textContent ?? "";
   expect(asked).toContain("Remove all before uninstalling");
-  expect(asked).toContain("this removes what its features added outside the app’s own folders and turns those features off.");
+  expect(asked).toContain(messageText("en", "settings.uninstall.confirm.summary"));
   expect(asked).toContain("3 items will be removed");
-  expect(asked).toContain("The app’s own data and the conversation history that sharing moved are kept.");
+  expect(asked).toContain(messageText("en", "settings.uninstall.confirm.kept.sharing"));
   // What the row already says is not said again.
   expect(asked).not.toContain("A single one is undone");
   await click(button(dialog()!, "Cancel"));
@@ -287,8 +286,8 @@ it("speaks of sharing's history only when an account shares, and says what happe
   const { container } = mount({ shell });
   await settle();
   await open(container);
-  expect(dialog()!.textContent).toContain("The app’s own data is kept.");
-  expect(dialog()!.textContent).not.toContain("conversation history");
+  expect(dialog()!.textContent).toContain(messageText("en", "settings.uninstall.confirm.kept"));
+  expect(dialog()!.textContent).not.toContain(messageText("en", "settings.uninstall.confirm.kept.sharing"));
   expect(dialog()!.textContent).not.toContain("idle sessions");
   await click(button(dialog()!, "Cancel"));
   shell.add(SHARING);
@@ -329,7 +328,7 @@ it("lists a connector's secrets by the connector and how many items they are, an
   await click(button(dialog()!, "Remove all"));
   await settle();
   expect(dialog()!.textContent).toContain("1 item could not be removed");
-  expect(dialog()!.textContent).toContain("The system’s credential store could not remove the connector’s secrets.");
+  expect(dialog()!.textContent).toContain(messageText("en", "daemon.connector_secret_failed.removing"));
 });
 
 it("gives the secrets file's refusal as the reason a connector's secrets stay, worded as a removal", async () => {
@@ -377,7 +376,7 @@ it("closes the dialog when the read it opens with finds nothing left to remove",
   await open(container);
   expect(dialog()).toBeNull();
   expect(shell.clearAll).not.toHaveBeenCalled();
-  expect(container.textContent).toContain("Nothing to remove.");
+  expect(container.textContent).toContain(messageText("en", "settings.uninstall.row.nothing"));
 });
 
 it("clears everything on confirming, says so, and folds the removed items away under their count", async () => {
@@ -388,7 +387,7 @@ it("clears everything on confirming, says so, and folds the removed items away u
   expect(shell.clearAll).toHaveBeenCalledTimes(1);
   const said = dialog()!.textContent ?? "";
   expect(said).toContain("Result of the cleanup");
-  expect(said).toContain("Everything was removed.");
+  expect(said).toContain(messageText("en", "settings.uninstall.done.all"));
   expect(said).not.toContain("could not be removed");
   expect(said).not.toContain("Not removed");
   const count = fold("4 removed")!;
@@ -409,7 +408,7 @@ it("clears everything on confirming, says so, and folds the removed items away u
   expect(button(dialog()!, "Remove all")).toBeUndefined();
   await click(button(dialog()!, "Close"));
   expect(dialog()).toBeNull();
-  expect(container.textContent).toContain("Nothing to remove.");
+  expect(container.textContent).toContain(messageText("en", "settings.uninstall.row.nothing"));
   expect(button(container, "Remove all")!.disabled).toBe(true);
 });
 
@@ -455,7 +454,7 @@ it("shows the items that were not removed open, each with what stays, and the re
   expect(shown(open[1])).toHaveLength(3);
   expect(shown(open[1])[2]).toContain("so it is still in that list. Remove it in");
   expect(shown(open[1])[2]).toContain("Login Items");
-  expect(shown(open[2])).toEqual(["Not removed", "Command-line tool/usr/local/bin/octoboardd", "The link could not be removed.", "The system did not allow the change to /usr/local/bin/octoboardd, so it was left as it was."]);
+  expect(shown(open[2])).toEqual(["Not removed", "Command-line tool/usr/local/bin/octoboardd", messageText("en", "settings.uninstall.result.reason.commandLine"), "The system did not allow the change to /usr/local/bin/octoboardd, so it was left as it was."]);
   expect(shown(open[3])[2]).toContain("cannot be changed while 1 of its sessions is working");
   for (const entry of open) {
     expect(entry.className).toContain("panel-edge");
@@ -474,7 +473,7 @@ it("shows the items that were not removed open, each with what stays, and the re
   // Both parts of the key: its line on the server, by its mark and its file, and its private key.
   expect(open[0].textContent).toContain("the line marked Octoboard on Desk may still be in ~/.ssh/authorized_keys for dev there");
   expect(open[0].textContent).toContain("did not remove the private key kept for dev on build.example");
-  expect(said).not.toContain("The private key was removed from this computer.");
+  expect(said).not.toContain(messageText("en", "remoteDaemons.deviceKey.left.privateKeyRemoved"));
   // Details keep only the rest: the system's own words.
   expect(disclosureIn(open[1])!.textContent).not.toContain("Remove it in");
   expect(disclosureIn(open[2])!.textContent).not.toContain("did not allow the change");
@@ -519,8 +518,8 @@ it("writes the remedy of an account that still shares under its reason, and keep
   const entry = dialog()!.querySelector("ul > li")!;
   const shown = [...entry.children].filter((part) => disclosureIn(part) === null).map((part) => part.textContent);
   expect(shown[2]).toContain("is not a directory the daemon can reach");
-  expect(shown[3]).toBe("Recreate it, or point the account at a different directory.");
-  expect(disclosureIn(entry)?.textContent ?? "").not.toContain("Recreate it");
+  expect(shown[3]).toBe(messageText("en", "daemon.config_dir_unreachable.recovery"));
+  expect(disclosureIn(entry)?.textContent ?? "").not.toContain(messageText("en", "daemon.config_dir_unreachable.recovery"));
 });
 
 it("says the private key went where only the key's line stays on the server, and nothing of the line where it was never there", async () => {
@@ -537,12 +536,12 @@ it("says the private key went where only the key's line stays on the server, and
   await removeAll(container);
   const said = dialog()!.textContent ?? "";
   expect(said).toContain("may still be in the authorized keys of dev there");
-  expect(said).toContain("The private key was removed from this computer.");
+  expect(said).toContain(messageText("en", "remoteDaemons.deviceKey.left.privateKeyRemoved"));
   expect(said).toContain("did not remove the private key kept for dev on old.example");
   // The qualifier stays on the line of the private key left behind.
-  expect(said).toContain("Private key only");
+  expect(said).toContain(messageText("en", "settings.uninstall.item.deviceKey.privateOnly"));
   // No line was installed for the private key left behind, so none is said to have been removed.
-  expect(said).not.toContain("The line was removed from the server.");
+  expect(said).not.toContain(messageText("en", "settings.uninstall.result.deviceKey.lineRemoved"));
 });
 
 it("shows a key whose removal left the server's file incomplete as not removed, naming the copy the server kept", async () => {
@@ -559,9 +558,9 @@ it("shows a key whose removal left the server's file incomplete as not removed, 
   const said = dialog()!.textContent ?? "";
   expect(said).toContain("1 item could not be removed.");
   expect(said).not.toContain("0 removed");
-  expect(said).toContain("The server’s authorized keys may be incomplete.");
+  expect(said).toContain(messageText("en", "settings.uninstall.result.reason.fileIncomplete"));
   expect(said).toContain("~/.ssh/authorized_keys.octoboard");
-  expect(said).not.toContain("The line was removed from the server.");
+  expect(said).not.toContain(messageText("en", "settings.uninstall.result.deviceKey.lineRemoved"));
 });
 
 it("says the application failed when its clearing does not answer, without claiming anything was removed", async () => {
@@ -570,10 +569,10 @@ it("says the application failed when its clearing does not answer, without claim
   await settle();
   await removeAll(container);
   const said = dialog()!.textContent ?? "";
-  expect(said).toContain("Could not confirm that everything was removed.");
+  expect(said).toContain(messageText("en", "settings.uninstall.done.unknown"));
   expect(said).not.toContain("could not be removed.");
   expect(said).toContain("Could not remove what the app added on this computer");
-  expect(said).not.toContain("Everything was removed.");
+  expect(said).not.toContain(messageText("en", "settings.uninstall.done.all"));
   expect(dialog()!.querySelectorAll("ul")).toHaveLength(0);
   expect(said).not.toContain("the shell did not answer");
 });
@@ -588,7 +587,7 @@ it("shows what was removed beside the parts that failed as a whole, a feature of
   await removeAll(container);
   const said = dialog()!.textContent ?? "";
   // No item is known to be left, and not everything is known to have gone.
-  expect(said).toContain("Could not confirm that everything was removed.");
+  expect(said).toContain(messageText("en", "settings.uninstall.done.unknown"));
   expect(said).not.toContain("could not be removed.");
   expect(foldedTexts("1 removed")).toEqual(["RemovedLaunch at login"]);
   // An alert per part for what did not answer, which does not claim that nothing was removed.
@@ -603,7 +602,7 @@ it("says on the row that not everything could be read, and shows the daemon's fa
   const shell = shellWith([LOGIN], { listFailed: [DAEMON_DOWN] });
   const { container } = mount({ shell });
   await settle();
-  expect(container.textContent).toContain("Could not read everything that is in effect.");
+  expect(container.textContent).toContain(messageText("en", "settings.uninstall.row.unread"));
   // The alert itself is in the dialog, not on the page.
   expect(container.textContent).not.toContain("Could not read what the daemon added");
   expect(button(container, "Remove all")!.disabled).toBe(false);
@@ -629,7 +628,7 @@ it("shows a feature of the application that could not tell over the count of the
   const shell = shellWith([LOGIN, SHARING], { listFailed: [{ kind: "device_key", detail: "the saved daemons could not be read" }] });
   const { container } = mount({ shell });
   await settle();
-  expect(container.textContent).toContain("Could not read everything that is in effect.");
+  expect(container.textContent).toContain(messageText("en", "settings.uninstall.row.unread"));
   await open(container);
   const said = dialog()!.textContent ?? "";
   expect(said).toContain("Could not read what the app added on this computer");
@@ -670,7 +669,7 @@ it("counts nothing of a part whose read fails after a clearing, instead of what 
   expect(dialog()!.textContent).toContain("1 removed, 1 could not be removed.");
   expect(dialog()!.textContent).toContain("Work");
   await click(button(dialog()!, "Close"));
-  expect(container.textContent).toContain("Could not read everything that is in effect.");
+  expect(container.textContent).toContain(messageText("en", "settings.uninstall.row.unread"));
   expect(container.textContent).not.toContain("item in effect");
 });
 
@@ -687,7 +686,7 @@ it("in a browser on a daemon that runs on its own, the row says uninstalling it 
   await settle();
   const said = container.textContent ?? "";
   expect(said).toContain("Clean up before uninstalling");
-  expect(said).toContain("from this server cleans up first. Run this on the server itself; it is not run from a browser.");
+  expect(said).toContain(messageText("en", "settings.uninstall.elsewhere.server"));
   expect(said).toContain("octoboardd uninstall");
   expect(said).not.toContain("in effect");
   // The copy button is the only control: nothing is listed, read or cleared from a browser.
@@ -699,7 +698,7 @@ it("in a browser on a desktop application's own daemon, the row only says where 
   const { container, sent } = mount({ applicationDaemon: true });
   await settle();
   expect(container.textContent).toContain("Clean up before uninstalling");
-  expect(container.textContent).toContain("This cleanup is run where");
+  expect(container.textContent).toContain(messageText("en", "settings.uninstall.elsewhere"));
   expect(container.textContent).not.toContain("in effect");
   expect(container.textContent).not.toContain("octoboardd");
   expect(container.querySelectorAll("button")).toHaveLength(0);
@@ -710,9 +709,7 @@ it("in a remote device's window, the row says to clean up in this computer's own
   const { container, sent } = mount({ kind: "tauri" });
   await settle();
   expect(container.textContent).toContain("Clean up before uninstalling");
-  expect(container.textContent).toContain("This window shows a remote device.");
-  expect(container.textContent).toContain("open Settings in its own window here");
-  expect(container.textContent).toContain("A daemon on a server is cleaned up when it is uninstalled, on that server.");
+  expect(container.textContent).toContain(messageText("en", "settings.uninstall.elsewhere.remote"));
   expect(container.textContent).not.toContain("octoboardd");
   expect(container.querySelectorAll("button")).toHaveLength(0);
   expect(sent).toHaveLength(0);
@@ -733,7 +730,7 @@ it("holds the row's action, with no status, until the shell has first answered",
   await settle();
   expect(button(container, "Remove all")!.disabled).toBe(true);
   expect(container.textContent).not.toContain("in effect");
-  expect(container.textContent).not.toContain("Nothing to remove.");
+  expect(container.textContent).not.toContain(messageText("en", "settings.uninstall.row.nothing"));
   await act(async () => answer({ changes: [LOGIN], failed: [] }));
   expect(button(container, "Remove all")!.disabled).toBe(false);
   expect(container.textContent).toContain("1 item in effect");
@@ -751,7 +748,7 @@ it("opens the confirmation in the field the word is typed into, and moves focus 
   expect(dialog()!.textContent).toContain("Result of the cleanup");
   // On the result's first line, which is read with the dialog's title; never behind it on the section, as nothing is
   // left once the row is read again.
-  await vi.waitFor(() => expect(document.activeElement?.textContent).toBe("Everything was removed."));
+  await vi.waitFor(() => expect(document.activeElement?.textContent).toBe(messageText("en", "settings.uninstall.done.all")));
   expect(dialog()!.contains(document.activeElement)).toBe(true);
 });
 
@@ -887,8 +884,8 @@ it("says, with the daemon unread, that Remove all still clears what it added, an
   await open(container);
   const said = dialog()!.textContent ?? "";
   expect(said).toContain("These items are not listed below, and Remove all still tries to remove them.");
-  expect(said).toContain("An account that is sharing stops sharing, and its idle sessions are restarted; their conversations continue.");
-  expect(said).toContain("The app’s own data and the conversation history that sharing moved are kept.");
+  expect(said).toContain(messageText("en", "settings.uninstall.confirm.sessions.unread"));
+  expect(said).toContain(messageText("en", "settings.uninstall.confirm.kept.sharing"));
   // Said once, not as a mark on a line: no line stands for the daemon's accounts.
   expect(said.match(/idle sessions/g)).toHaveLength(1);
   expect(folded("1 item will be removed").flatMap((line) => [...line.querySelectorAll("button")])).toHaveLength(0);
@@ -905,7 +902,7 @@ it("says nothing of clearing what could not be read where nothing is listed, as 
   shell.list.mockRejectedValue(new Error("the shell did not answer"));
   await open(container);
   expect(dialog()!.textContent).not.toContain("still tries to remove them");
-  expect(dialog()!.textContent).toContain("The app’s own data is kept.");
+  expect(dialog()!.textContent).toContain(messageText("en", "settings.uninstall.confirm.kept"));
 });
 
 it("offers one Try again for both parts that could not be read, on the last alert", async () => {
@@ -957,7 +954,7 @@ it("closes the dialog when Try again finds nothing left, and puts focus on the s
   await click(button(dialog()!, "Try again"));
   await settle();
   expect(dialog()).toBeNull();
-  expect(container.textContent).toContain("Nothing to remove.");
+  expect(container.textContent).toContain(messageText("en", "settings.uninstall.row.nothing"));
   await vi.waitFor(() => expect(document.activeElement).toBe(entry));
 });
 
@@ -1084,7 +1081,7 @@ it("says a listed item could not be removed only where one was left, a part that
   await removeAll(container);
   const said = dialog()!.textContent ?? "";
   expect(said).toContain("1 item could not be removed.");
-  expect(said).not.toContain("Could not confirm that everything was removed.");
+  expect(said).not.toContain(messageText("en", "settings.uninstall.done.unknown"));
   expect(said).toContain("Could not remove what the daemon added");
 });
 
@@ -1101,5 +1098,5 @@ it("distinguishes a failed removal of Direct keys from a failed read", async () 
   const { container } = mount({ shell: shellWith([change], { results: [refused] }) });
   await settle();
   await removeAll(container);
-  expect(dialog()?.textContent).toContain("Could not remove direct connection keys.");
+  expect(dialog()?.textContent).toContain(messageText("en", "daemon.direct_key_unavailable.removing"));
 });

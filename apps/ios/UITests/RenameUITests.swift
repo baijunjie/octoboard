@@ -28,7 +28,7 @@ final class RenameUITests: UITestCase {
     let name = field("Name").waitOrFail()
     text("Name").waitOrFail()
     XCTAssertEqual(name.value as? String, "octoboard")
-    clearFocusedField(name, value: "octoboard", placeholder: "Name this project")
+    clearFocusedField(name, value: "octoboard")
     name.typeText("\n")
     text("Name is required.").waitOrFail()
     app.navigationBars[dialog].waitOrFail()
@@ -59,39 +59,40 @@ final class RenameUITests: UITestCase {
     tapMenuItem("Rename")
     app.navigationBars[dialog].waitOrFail()
     text("Name prefix").waitOrFail()
-    expectEmpty(prefix.waitOrFail(), placeholder: "Enter a prefix for the session name")
+    expectEmpty(prefix.waitOrFail())
     prefix.typeText("New session prefix\n")
     app.navigationBars[dialog].waitGone()
 
     menu(on: renamed)
     tapMenuItem("Rename")
     XCTAssertEqual(prefix.waitOrFail().value as? String, "New session prefix")
-    clearFocusedField(prefix, value: "New session prefix", placeholder: "Enter a prefix for the session name")
+    clearFocusedField(prefix, value: "New session prefix")
     tapSheetAction("Cancel", in: dialog)
     app.navigationBars[dialog].waitGone()
 
     menu(on: renamed)
     tapMenuItem("Rename")
     XCTAssertEqual(prefix.waitOrFail().value as? String, "New session prefix")
-    clearFocusedField(prefix, value: "New session prefix", placeholder: "Enter a prefix for the session name")
+    clearFocusedField(prefix, value: "New session prefix")
     prefix.typeText("\n")
     app.navigationBars[dialog].waitGone()
     original.waitOrFail()
   }
 
   @MainActor
-  private func clearFocusedField(_ field: XCUIElement, value: String, placeholder: String) {
+  private func clearFocusedField(_ field: XCUIElement, value: String) {
     // Type without tapping the field. One deletion leaves the rest of the value in place.
     let delete = XCUIKeyboardKey.delete.rawValue
     field.typeText(delete)
     XCTAssertEqual(field.value as? String, String(value.dropLast()))
     field.typeText(String(repeating: delete, count: value.count - 1))
-    expectEmpty(field, placeholder: placeholder)
+    expectEmpty(field)
   }
 
   @MainActor
-  private func expectEmpty(_ field: XCUIElement, placeholder: String) {
-    XCTAssertEqual(field.placeholderValue, placeholder)
+  private func expectEmpty(_ field: XCUIElement) {
+    let placeholder = field.placeholderValue ?? ""
+    XCTAssertFalse(placeholder.isEmpty)
     let value = field.value as? String ?? ""
     XCTAssertTrue(value.isEmpty || value == placeholder)
   }

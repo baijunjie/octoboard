@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { messageText } from "../../i18n/catalog";
 import { partSelector } from "../../primitives";
 import type { AccountLogin, AccountTrashOutcome, Session } from "../../protocol";
 import { CodedError } from "../../errors/codedError";
@@ -127,7 +128,7 @@ describe("an account's actions menu", () => {
     const { container } = mount();
     const dialog = () => document.querySelector('[role="dialog"]')!;
     expect(request).not.toHaveBeenCalled();
-    expect(dialog().textContent).toContain("Waiting for you to authorize in your browser");
+    expect(dialog().textContent).toContain(messageText("en", "settings.accounts.login.waiting"));
     expect(dialog().querySelector('a[href="https://claude.test/authorize"]')?.textContent).toContain("Open the page again");
     expect([...dialog().querySelectorAll("[data-inline-reference]")].map((chip) => chip.textContent?.replace(/[\u2068\u2069]/g, ""))).toEqual(["Claude Code", "claude-work"]);
     await act(async () => buttonNamed(dialog(), "Cancel login")!.click());
@@ -161,9 +162,9 @@ describe("an account's actions menu", () => {
     act(() => vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS - 1));
     expect(said()).toBe("");
     act(() => vi.advanceTimersByTime(1));
-    expect(said()).toBe("Waiting for the sign-in program to respond…");
+    expect(said()).toBe(messageText("en", "settings.accounts.login.waitingForCli"));
     set({ accountLogins: [{ agent: "claude", account: "claude-work", status: "waiting", authorization_url: null, device_code: null, opened_by_agent: false, failure: null }] });
-    expect(said()).toBe("Waiting for you to authorize in your browser…");
+    expect(said()).toBe(messageText("en", "settings.accounts.login.waiting"));
     set({ accountLogins: [{ agent: "claude", account: "claude-work", status: "waiting", authorization_url: null, device_code: "ABCD-1234", opened_by_agent: false, failure: null }] });
     expect(said()).toBe("Confirm this code in your browser: ABCD-1234");
     expect([...dialog.querySelectorAll('[role="status"]:not([aria-hidden])')]).toEqual([region]);
@@ -395,7 +396,7 @@ describe("an account's actions menu", () => {
     expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain("already running");
     set({ accountLogins: [{ agent: "claude", account: "claude-work", status: "waiting", authorization_url: null, device_code: null, opened_by_agent: false, failure: null }] });
     await act(async () => {});
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Waiting for you to authorize");
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(messageText("en", "settings.accounts.login.waiting"));
     set({ accountLogins: [] });
     await act(async () => {});
     expect(document.querySelector('[role="dialog"]')).toBeNull();
@@ -528,7 +529,7 @@ describe("an account's actions menu", () => {
     const { container } = mount();
     await openRemoval(container);
     await act(async () => trashOption().click());
-    expect(removeDialog().textContent).toContain("The account’s directory does not exist, so there is nothing to move.");
+    expect(removeDialog().textContent).toContain(messageText("en", "settings.accounts.removeTrashHintMissing"));
     expect(removeDialog().textContent).not.toContain("moved to the Trash, so");
     expect(removeDialog().querySelector('[role="alert"]')).toBeNull();
     expect(removeHeld()).toBe(false);
@@ -830,7 +831,7 @@ it.each([
   const dialogs = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')];
   if (addAgent) {
     expect(dialogs).toHaveLength(1);
-    expect(dialogs[0]!.textContent).toContain("Only an installed agent can be added.");
+    expect(dialogs[0]!.textContent).toContain(messageText("en", "settings.addAgent.description"));
   } else {
     expect(dialogs).toHaveLength(0);
   }
@@ -845,11 +846,11 @@ it.each([false, true])("keeps an active login for navigation requesting Add agen
   const { navigate, store } = mount();
   await act(async () => {});
   const dialog = document.querySelector('[role="dialog"]')!;
-  expect(dialog.textContent).toContain("Waiting for you to authorize");
+  expect(dialog.textContent).toContain(messageText("en", "settings.accounts.login.waiting"));
   navigate(addAgent);
   await act(async () => {});
   expect(dialog.isConnected).toBe(true);
-  expect(dialog.textContent).toContain("Waiting for you to authorize");
+  expect(dialog.textContent).toContain(messageText("en", "settings.accounts.login.waiting"));
   expect(store.getState().accountLogins).toEqual([login]);
   expect(request).not.toHaveBeenCalledWith(expect.objectContaining({ type: "cancel_account_login" }));
 });

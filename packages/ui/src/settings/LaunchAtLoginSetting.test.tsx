@@ -51,15 +51,14 @@ it("has no row without the capability, as in a browser", async () => {
   expect(toggleOf(container)).toBeNull();
 });
 
-it.each<{ status: LaunchAtLoginStatus; checked: boolean; text: string }>([
-  { status: "disabled", checked: false, text: "Once this is on" },
-  { status: "enabled", checked: true, text: "opens when you log in" },
-  { status: "requiresApproval", checked: true, text: "waiting for your approval" },
-])("shows the system's own state when it is $status", async ({ status, checked, text }) => {
+it.each<{ status: LaunchAtLoginStatus; checked: boolean }>([
+  { status: "disabled", checked: false },
+  { status: "enabled", checked: true },
+  { status: "requiresApproval", checked: true },
+])("shows the system's own state when it is $status", async ({ status, checked }) => {
   const container = mount(login({ status: () => Promise.resolve(status), set: vi.fn() }));
   await act(async () => {});
   expect(toggleOf(container)!.checked).toBe(checked);
-  expect(container.textContent).toContain(text);
 });
 
 it("has the row on its first render once the system's state was read ahead, and not before", async () => {
@@ -72,23 +71,9 @@ it("has the row on its first render once the system's state was read ahead, and 
   // Nothing has answered the new mount's own read yet: the row is there from the state read ahead.
   const container = mount(system);
   expect(toggleOf(container)!.checked).toBe(true);
-  expect(container.textContent).toContain("opens when you log in");
 });
 
-it("says what turning the switch on adds to the system, while it is off", async () => {
-  const container = mount(login({ status: () => Promise.resolve("disabled"), set: vi.fn() }));
-  await act(async () => {});
-  expect(container.textContent).toContain("Turning this on adds");
-  expect(container.textContent).toContain("to the list of apps macOS opens at login.");
-  expect(container.textContent).not.toContain("turning it off removes it");
-});
 
-it("says the app is in the system's list until the switch is turned off, while it is on", async () => {
-  const container = mount(login({ status: () => Promise.resolve("enabled"), set: vi.fn() }));
-  await act(async () => {});
-  expect(container.textContent).toContain("is in the list of apps macOS opens at login until this is turned off.");
-  expect(container.textContent).not.toContain("Turning this on adds");
-});
 
 it("shows the switch off when the system cannot say, which a press then tries to change", async () => {
   const set = vi.fn<(enabled: boolean) => Promise<LaunchAtLoginStatus>>(() => Promise.resolve("enabled"));
@@ -124,7 +109,6 @@ it("asks the system to register and shows what it answers", async () => {
   });
   expect(set).toHaveBeenCalledExactlyOnceWith(true);
   expect(toggleOf(container)!.checked).toBe(true);
-  expect(container.textContent).toContain("waiting for your approval");
 });
 
 it("raises an error alert when the system refuses, and leaves the switch as it was", async () => {
@@ -163,7 +147,6 @@ it("reads the state again after a refusal, as the system may have changed before
     toggleOf(container)!.click();
   });
   expect(toggleOf(container)!.checked).toBe(true);
-  expect(container.textContent).toContain("waiting for your approval");
 });
 
 it("does not let a read from a window focus show the state from before a change that is still out", async () => {

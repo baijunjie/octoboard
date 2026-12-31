@@ -2,6 +2,7 @@
 // The Remote devices page in the application's own window, through the paths that cross `App`'s own state: the rail's
 // button, what the page takes the place of, how it is left, where focus goes, the narrow window's drawer, and what the
 // shell hands the page.
+import { messageText } from "./i18n/catalog";
 import React, { act } from "react";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
@@ -259,7 +260,7 @@ it("brings the page back for a failure of a connection started on it after it wa
   await leavePage();
   await act(async () => finish({ outcome: "auth_failed", detail: "denied" }));
   expect(page()).not.toBeNull();
-  expect(errorAlerts.getSnapshot()[0].title).toBe("Could not sign in");
+  expect(errorAlerts.getSnapshot()[0].title).toBe(messageText("en", "remoteDaemons.error.authFailed.title"));
 });
 
 
@@ -300,7 +301,7 @@ it("keeps Back, Forward and the sidebar's toggle in the top bar, and names the p
   await showPage();
   expect(topBarButton("Back")).not.toBeNull();
   expect(topBarButton("Forward")).not.toBeNull();
-  expect(topBarButton("Hide remote devices")).not.toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.devices.hide"))).not.toBeNull();
   const trail = topBar().textContent!;
   expect(trail).toContain("Remote devices");
   expect(trail).toContain("Keyed");
@@ -311,7 +312,7 @@ it("names only the page in the breadcrumb while a new device is being added, and
   await mountDesktop();
   await showPage();
   await pressElement(document.querySelector("[data-region=sidebar] [aria-label='Add remote device']") as HTMLElement);
-  expect(heading()).toBe("Add remote device");
+  expect(heading()).toBe(messageText("en", "remoteDaemons.add"));
   expect(topBar().textContent).toContain("Remote devices");
   expect(topBar().textContent).not.toContain("Keyed");
 });
@@ -321,7 +322,7 @@ it("names only the page in the breadcrumb when no device is saved", async () => 
   await mountDesktop();
   await showPage();
   expect(topBar().textContent).toContain("Remote devices");
-  expect(heading()).toBe("No remote devices yet");
+  expect(heading()).toBe(messageText("en", "remoteDaemons.empty"));
 });
 
 it("lists the devices in the sidebar in place of the sessions, which come back when the page is left", async () => {
@@ -570,22 +571,22 @@ it("gives a window with no workspace and no device saved the compact empty row, 
   saved = [];
   await mountDesktop(1400, DESKTOP, noWorkspaces);
   await showPage();
-  expect(heading()).toBe("No remote devices yet");
+  expect(heading()).toBe(messageText("en", "remoteDaemons.empty"));
   const emptyRow = [...sidebar()!.querySelectorAll<HTMLElement>("button")].find((one) => one.textContent?.includes("No remote devices yet"))!;
   expect(emptyRow).toBeDefined();
   await pressElement(emptyRow);
-  expect(heading()).toBe("Add remote device");
-  expect([...sidebar()!.querySelectorAll("button")].some((one) => one.textContent?.includes("No remote devices yet"))).toBe(true);
+  expect(heading()).toBe(messageText("en", "remoteDaemons.add"));
+  expect([...sidebar()!.querySelectorAll("button")].some((one) => one.textContent?.includes(messageText("en", "remoteDaemons.empty")))).toBe(true);
 });
 
 it("docks, hides and shows the device sidebar of a window with no workspace as it does a workspace's", async () => {
   await mountDesktop(1400, DESKTOP, noWorkspaces);
   await showPage();
-  expect(topBarButton("Hide remote devices")).not.toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.devices.hide"))).not.toBeNull();
   await pressElement(topBarButton("Hide remote devices"));
-  expect(topBarButton("Show remote devices")).not.toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.devices.show"))).not.toBeNull();
   await pressElement(topBarButton("Show remote devices"));
-  expect(topBarButton("Hide remote devices")).not.toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.devices.hide"))).not.toBeNull();
 });
 
 it("has the device sidebar of a narrow window with no workspace as a drawer", async () => {
@@ -597,14 +598,14 @@ it("has the device sidebar of a narrow window with no workspace as a drawer", as
   expect(sidebarRows().map((one) => one.textContent)).toEqual(["Keyed", "Second box"]);
   await pressElement(deviceRow("Second box"));
   expect(heading()).toBe("Second box");
-  expect(topBarButton("Show remote devices")).not.toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.devices.show"))).not.toBeNull();
 });
 
 /** Has the narrow window's drawer open, whether its toggle is named for the sessions or for the devices. */
 async function openDrawer() {
   const show = topBarButton("Show sessions") ?? topBarButton("Show remote devices");
   if (show) await pressElement(show);
-  expect(topBarButton("Hide sessions") ?? topBarButton("Hide remote devices")).not.toBeNull();
+  expect(topBarButton("Hide sessions") ?? topBarButton(messageText("en", "titleBar.devices.hide"))).not.toBeNull();
 }
 
 it("leaves a narrow window's open drawer open when the rail's button inside it is pressed, now listing the devices, and closes it when one is chosen", async () => {
@@ -615,26 +616,26 @@ it("leaves a narrow window's open drawer open when the rail's button inside it i
   expect(sidebarRows().some((one) => one.textContent?.includes("Website"))).toBe(true);
   await pressElement(remoteButton());
   expect(page()).not.toBeNull();
-  expect(topBarButton("Hide remote devices")).not.toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.devices.hide"))).not.toBeNull();
   expect(sidebarRows().map((one) => one.textContent)).toEqual(["Keyed", "Second box"]);
   // Back, Forward and the sidebar's toggle stay in the top bar.
   expect(topBarButton("Back")).not.toBeNull();
   expect(topBarButton("Forward")).not.toBeNull();
   await pressElement(deviceRow("Second box"));
   expect(heading()).toBe("Second box");
-  expect(topBarButton("Show remote devices")).not.toBeNull();
-  expect(topBarButton("Hide remote devices")).toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.devices.show"))).not.toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.devices.hide"))).toBeNull();
 });
 
 it("closes a narrow window's drawer when a new device's form is asked for", async () => {
   await mountDesktop(390);
   await openDrawer();
   await pressElement(remoteButton());
-  expect(topBarButton("Hide remote devices")).not.toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.devices.hide"))).not.toBeNull();
   await pressElement(document.querySelector("[data-region=sidebar] [aria-label='Add remote device']") as HTMLElement);
-  expect(heading()).toBe("Add remote device");
-  expect(topBarButton("Show remote devices")).not.toBeNull();
-  expect(topBarButton("Hide remote devices")).toBeNull();
+  expect(heading()).toBe(messageText("en", "remoteDaemons.add"));
+  expect(topBarButton(messageText("en", "titleBar.devices.show"))).not.toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.devices.hide"))).toBeNull();
 });
 
 const pressFocusKey = (code: "ArrowRight" | "ArrowLeft") => act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { code, key: code, altKey: true, metaKey: true, ctrlKey: false, bubbles: true, cancelable: true })));
@@ -644,7 +645,7 @@ it("reads the list of devices once at start, and raises one alert where that rea
   listRead.mockRejectedValueOnce(new Error("store unreadable"));
   await mountDesktop();
   expect(listRead).toHaveBeenCalledTimes(1);
-  expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual(["Could not read the remote devices"]);
+  expect(errorAlerts.getSnapshot().map((alert) => alert.title)).toEqual([messageText("en", "remoteDaemons.listFailedTitle")]);
 });
 
 it("makes saving a new device one step of Back and Forward: Back returns to the device before it", async () => {
@@ -710,10 +711,10 @@ it("names the drawer's scrim for the devices while they are listed, and for the 
   const scrim = (name: string) => document.querySelector(`[aria-label="${name}"]`);
   await openDrawer();
   expect(scrim("Close sessions")).not.toBeNull();
-  expect(scrim("Close remote devices")).toBeNull();
+  expect(scrim(messageText("en", "app.closeDevices"))).toBeNull();
   await pressElement(remoteButton());
-  expect(topBarButton("Hide remote devices")).not.toBeNull();
-  expect(scrim("Close remote devices")).not.toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.devices.hide"))).not.toBeNull();
+  expect(scrim(messageText("en", "app.closeDevices"))).not.toBeNull();
   expect(scrim("Close sessions")).toBeNull();
 });
 
@@ -783,7 +784,7 @@ it("goes back from the page to what the window says of the daemon", async () => 
   expect(page()).not.toBeNull();
   await pressBack();
   expect(page()).toBeNull();
-  expect(windowText()).toContain("The daemon is not answering.");
+  expect(windowText()).toContain(messageText("en", "app.daemonNotAnswering"));
 });
 
 it("connects to a device from the page whatever the daemon's state", async () => {
@@ -799,7 +800,7 @@ it("keeps what a connection asked of the owner when the daemon's state turns to 
   await showPage();
   await pressElement([...page()!.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.getAttribute("aria-label")?.replace(/[\u2068\u2069]/g, "") === "Connect to Keyed"));
   const dialog = modal();
-  expect(dialog!.textContent).toContain("Enter private key passphrase");
+  expect(dialog!.textContent).toContain(messageText("en", "remoteDaemons.secret.passphrase.title"));
   await act(async () => daemon.store.setState({ connectionState: "incompatible" }));
   expect(modal()).toBe(dialog);
   expect(page()).not.toBeNull();
@@ -807,7 +808,7 @@ it("keeps what a connection asked of the owner when the daemon's state turns to 
 
 it("shows the window's daemon alone, with no rail, where there is no Remote devices page", async () => {
   mountOffline({ connectionState: "incompatible" }, { platform: { kind: "browser", host: BROWSER_HOST } });
-  expect(windowText()).toContain("The app and its daemon are different versions");
+  expect(windowText()).toContain(messageText("en", "connection.incompatible.title"));
   expect(document.querySelector("[data-region=rail]")).toBeNull();
 });
 
@@ -914,9 +915,9 @@ it("keeps the focus in the first field of a new device's form added from the nar
   await openDrawer();
   await pressElement(remoteButton());
   await pressElement(addButton());
-  expect(heading()).toBe("Add remote device");
+  expect(heading()).toBe(messageText("en", "remoteDaemons.add"));
   // The drawer has closed, and the form's opening field (its name), which the drawer kept its autofocus from, has the focus.
-  expect(topBarButton("Show remote devices")).not.toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.devices.show"))).not.toBeNull();
   expect(document.activeElement).toBe(field("Name"));
 });
 
@@ -926,7 +927,7 @@ it("makes the status a place Back returns to, and has no place before it", async
   await showPage();
   expect((topBarButton("Back") as HTMLButtonElement).disabled).toBe(false);
   await pressBack();
-  expect(windowText()).toContain("The daemon is not answering.");
+  expect(windowText()).toContain(messageText("en", "app.daemonNotAnswering"));
   expect((topBarButton("Back") as HTMLButtonElement).disabled).toBe(true);
   await pressForward();
   expect(page()).not.toBeNull();
@@ -939,7 +940,7 @@ it("replaces the status with where the window is once the daemon can be used, ra
   await pressElement(row(fix.title));
   expect((topBarButton("Back") as HTMLButtonElement).disabled).toBe(false);
   await pressBack();
-  expect(windowText()).not.toContain("Connecting to the daemon");
+  expect(windowText()).not.toContain(messageText("en", "app.connecting"));
   expect(railWorkspace(main.name)).toBeDefined();
   expect((topBarButton("Back") as HTMLButtonElement).disabled).toBe(true);
 });
@@ -953,7 +954,7 @@ it("passes over the status, and the page opened over it, when moving Back after 
   expect((topBarButton("Back") as HTMLButtonElement).disabled).toBe(false);
   await pressBack();
   expect(page()).toBeNull();
-  expect(windowText()).not.toContain("Connecting to the daemon");
+  expect(windowText()).not.toContain(messageText("en", "app.connecting"));
 });
 
 it("keeps the devices sidebar mounted, its rows and the focus on one, when the daemon turns unusable under the page", async () => {

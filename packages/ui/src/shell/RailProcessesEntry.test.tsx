@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act, createElement } from "react";
 import { getInteractionModality } from "react-aria/private/interactions/useFocusVisible";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -173,8 +174,8 @@ it("warns that the counts may be out of date when a refresh fails, and keeps the
   await advance(0);
   answer.failing = true;
   await advance(POLL_MS.live);
-  expect(panel()!.textContent).toContain("Could not refresh the list");
-  expect(panel()!.textContent).toContain("The counts shown may be out of date.");
+  expect(panel()!.textContent).toContain(messageText("en", "processes.refreshFailedTitle"));
+  expect(panel()!.textContent).toContain(messageText("en", "processes.global.refreshFailed"));
   expect(panel()!.querySelectorAll("li button")).toHaveLength(2);
 });
 
@@ -197,7 +198,7 @@ it("announces a refresh failure that arrives while the popover is open, and not 
   await advance(POLL_MS.background);
   press(button(container), "touch");
   await advance(0);
-  expect(panel()!.textContent).toContain("Could not refresh the list");
+  expect(panel()!.textContent).toContain(messageText("en", "processes.refreshFailedTitle"));
   expect(panel()!.querySelector("[role=alert]")).toBeNull();
 
   press(document.querySelector("[data-rail-processes-panel] li button")!, "touch");
@@ -208,10 +209,10 @@ it("announces a refresh failure that arrives while the popover is open, and not 
   await advance(POLL_MS.background);
   press(button(container), "touch");
   await advance(0);
-  expect(panel()!.textContent).not.toContain("Could not refresh the list");
+  expect(panel()!.textContent).not.toContain(messageText("en", "processes.refreshFailedTitle"));
   answer.failing = true;
   await advance(POLL_MS.live);
-  expect(panel()!.querySelector("[role=alert]")?.textContent).toContain("Could not refresh the list");
+  expect(panel()!.querySelector("[role=alert]")?.textContent).toContain(messageText("en", "processes.refreshFailedTitle"));
 });
 
 const details = () => document.querySelector<HTMLElement>("[data-details-popover]");

@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { format, messageText } from "../../i18n/catalog";
 import { servedAgents } from "../../agents/agents";
 import { providerLabel } from "../../agents/providers";
 import { t } from "../../i18n/language";
@@ -97,9 +98,9 @@ it("says what is missing or ill-formed under each field at submit, and sends not
   await click(button(dialog, "Add environment variable"));
   type(inputLabelled("Environment variable name", entryRow(dialog, "New entry")), "1BAD");
   await submit(dialog);
-  expect(dialog.textContent).toContain("This name belongs to the app’s own server.");
-  expect(dialog.textContent).toContain("Enter the command to run.");
-  expect(dialog.textContent).toContain("Use letters, digits and underscores, not starting with a digit.");
+  expect(dialog.textContent).toContain(messageText("en", "settings.extensions.connector.nameReserved"));
+  expect(dialog.textContent).toContain(messageText("en", "settings.extensions.connector.commandRequired"));
+  expect(dialog.textContent).toContain(messageText("en", "settings.extensions.connector.entry.variableInvalid"));
   expect(sent).toEqual([]);
 });
 
@@ -211,7 +212,7 @@ it("leaves OAuth off, and its switch unavailable, for a remote server over SSE",
   await click(tab(dialog, "Sign-in"));
   const oauth = dialog.querySelector<HTMLInputElement>('input[aria-label="Sign in with OAuth"]')!;
   expect(oauth.getAttribute("aria-disabled")).toBe("true");
-  expect(dialog.textContent).toContain("Only a server over Streamable HTTP can sign in with OAuth.");
+  expect(dialog.textContent).toContain(messageText("en", "settings.extensions.connector.oauth.sseUnavailable"));
   await submit(dialog);
   expect((sent.at(-1) as { server: object }).server).not.toHaveProperty("oauth");
 });
@@ -357,39 +358,36 @@ it("says in the help beside the values what each kind of value is for, with the 
   const { dialog } = mount({ kind: "new" });
   await click(button(dialog, "Add environment variable"));
   // Nothing on a row says what the kinds are for.
-  expect(noteStarting(dialog, "For a value that is not private.")).toBeUndefined();
+  expect(noteStarting(dialog, messageText("en", "settings.extensions.connector.kind.plain.description"))).toBeUndefined();
   const { popover } = await helpPopover(dialog, "About environment variables");
-  const paragraph = (start: string) => [...popover.querySelectorAll("p")].find((note) => note.textContent?.startsWith(start))!;
-  expect(paragraph("For a value that is not private.").textContent).toBe("For a value that is not private. It is sent as typed and shown here.");
-  const reference = paragraph("For a value you already keep in your login shell");
-  expect(reference.textContent).toContain("It is read when a session starts, so it is never stored.");
-  expect(reference.textContent).toContain("Write it as ${NAME}, as in ${LOG_LEVEL}.");
+  expect(popover.textContent).toContain(messageText("en", "settings.extensions.connector.kind.plain.description"));
+  const reference = [...popover.querySelectorAll("p")].find((note) => references(note).includes("${LOG_LEVEL}"))!;
   expect(references(reference)).toEqual(["${NAME}", "${LOG_LEVEL}"]);
-  expect(paragraph("For a token, password or key.").textContent).toBe("For a token, password or key. It is kept in the system’s credential store or, where the system has none or it refuses, in plain text in the app’s secrets file, which only you can read. It is sent as typed and never shown again.");
+  expect(popover.textContent).toContain(messageText("en", "settings.extensions.connector.kind.secret.description"));
 });
 
 it("gives a header's reference the example of a header in the help, and notes that a header's value is sent as typed", async () => {
   const { dialog } = mount({ kind: "new", name: "api", server: { type: "remote", url: "https://mcp.example.com/mcp", transport: "streamable_http", headers: { Authorization: { kind: "env", text: "Bearer ${API_TOKEN}" } } } });
   const { popover } = await helpPopover(dialog, "About headers");
-  const headersNote = noteStarting(popover, "A header’s value is sent exactly as typed")!;
-  expect(headersNote.textContent).toBe("A header’s value is sent exactly as typed, so a token usually needs its scheme in front, as in Bearer <token> for an Authorization header.");
+  const headersNote = [...popover.querySelectorAll("p")].find((note) => references(note).includes("Bearer <token>"))!;
   expect(references(headersNote)).toEqual(["Bearer <token>", "Authorization"]);
-  expect(references(noteStarting(popover, "For a value you already keep")!)).toEqual(["${NAME}", "Bearer ${API_TOKEN}"]);
+  const environmentNote = [...popover.querySelectorAll("p")].find((note) => references(note).includes("Bearer ${API_TOKEN}"))!;
+  expect(references(environmentNote)).toEqual(["${NAME}", "Bearer ${API_TOKEN}"]);
 });
 
 it("has no header note on a local command, whose entries are environment variables", async () => {
   const { dialog } = mount({ kind: "new" });
   const { popover } = await helpPopover(dialog, "About environment variables");
-  expect(popover.textContent).not.toContain("A header’s value is sent exactly as typed");
+  expect(references(popover)).not.toContain("Bearer <token>");
 });
 
 it("says in the OAuth help, in either state of the switch, what it does and that it is not for a token, and asks for a client ID only while on", async () => {
   const { dialog } = mount({ kind: "new", name: "atlas", server: { type: "remote", url: "https://atlas.example.com/mcp", transport: "streamable_http", headers: {} } });
   await click(tab(dialog, "Sign-in"));
-  const automatic = "After you create the connector, the app checks whether the server requires OAuth and turns this on if it does. You still choose when to sign in.";
-  const off = "The server’s definition goes to each agent as it is. If the server needs a sign-in, each agent signs in on its own, per account, and some agents cannot.";
-  const tokenNote = "Not for a server that gave you a token or API key: leave this off and send it in an Authorization header as a Secret.";
-  const clientNote = "Usually leave blank. Enter one only when the server’s operator asked you to register an app and gave you a client ID.";
+  const automatic = messageText("en", "settings.extensions.connector.oauth.description.auto");
+  const off = messageText("en", "settings.extensions.connector.oauth.description.off");
+  const tokenNote = format("en", "settings.extensions.connector.oauth.tokenNote", { header: "Authorization", secret: messageText("en", "settings.extensions.connector.kind.secret") });
+  const clientNote = messageText("en", "settings.extensions.connector.oauth.clientIdDescription");
   const switchOf = () => dialog.querySelector<HTMLInputElement>('input[aria-label="Sign in with OAuth"]')!;
   expect(switchOf().checked).toBe(false);
   expect(dialog.textContent).not.toContain(off);
@@ -405,10 +403,9 @@ it("says in the OAuth help, in either state of the switch, what it does and that
   const open = await helpPopover(dialog, "About OAuth sign-in");
   expect(open.popover.textContent).not.toContain(automatic);
   expect(open.popover.textContent).not.toContain(off);
-  expect(open.popover.textContent).toContain("The app signs in to this server once, in your browser.");
-  expect(open.popover.textContent).toContain("Once the connector is saved, sign in from its row.");
+  expect(open.popover.textContent).toContain(messageText("en", "settings.extensions.connector.oauth.description.on"));
   expect(open.popover.textContent).toContain(tokenNote);
-  expect(references(noteStarting(open.popover, "Not for a server that gave you a token")!)).toEqual(["Authorization", "Secret"]);
+  expect(references(open.popover)).toEqual(expect.arrayContaining(["Authorization", messageText("en", "settings.extensions.connector.kind.secret")]));
   expect(open.popover.textContent).toContain(clientNote);
   await open.close();
   expect(inputLabelled("Client ID", dialog).placeholder).toBe("Registered automatically");

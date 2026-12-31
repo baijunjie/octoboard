@@ -3,6 +3,7 @@
 // leaving the Scheduled tasks page (the Remote devices page's own are in `App.remoteDevices.test.tsx`): what asks, what
 // never does, what keeps the page for a change nobody asked about, and where focus goes. The guard's own rules are in
 // `components/dialog/unsavedChangesGuard.test.ts` and `UnsavedChanges.test.tsx`.
+import { messageText } from "./i18n/catalog";
 import { act } from "react";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
@@ -312,7 +313,7 @@ it("returns focus to the drawer control that was pressed when Keep editing is an
   await mountWindow({ width: 390 });
   await pressElement(topBarButton("Show sessions"));
   await pressElement(tasksButton());
-  expect(topBarButton("Hide scheduled tasks")).not.toBeNull();
+  expect(topBarButton(messageText("en", "titleBar.scheduledTasks.hide"))).not.toBeNull();
   type(prompt(), "Not saved");
   await act(async () => {});
   const target = sidebarRow(CLEANUP.launch.title!)!;
@@ -343,5 +344,5 @@ it("opens a connection's question over the Scheduled tasks page without leaving 
   expect(prompt().value).toBe("Not saved");
   const question = [...document.body.querySelectorAll<HTMLElement>("[role=dialog], [role=alertdialog]")].at(-1);
   expect(question?.textContent).toContain("No daemon is running on");
-  expect(question?.textContent).not.toContain("have not been saved");
+  expect(question?.textContent).not.toContain(messageText("en", "unsavedChanges.message"));
 });

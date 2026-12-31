@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -185,17 +186,17 @@ it("marks an account that was never read as unavailable on its name line and say
   expect(container.textContent).not.toContain("took too long");
   press(mark);
   expect(dialog()?.getAttribute("aria-label")).toBe("Usage unavailable");
-  expect(plain(dialog() as HTMLElement)).toContain("Claude Code took too long to report its usage.");
+  expect(plain(dialog() as HTMLElement)).toContain(format("en", "daemon.quota_timed_out", { agent: "Claude Code" }));
 });
 
 it("tells an account that is not signed in, or whose directory is missing, to log in and not that reading failed", () => {
-  for (const code of ["quota_not_signed_in", "quota_config_dir_missing"]) {
+  for (const code of ["quota_not_signed_in", "quota_config_dir_missing"] as const) {
     const unavailable = { code, params: { agent: "Claude Code", dir: "/home/dev/.claude-work" }, message: "raw text" };
     const container = mount(<AccountQuotaSummary quota={quota({ windows: [], unavailable })} />);
     const recovery = container.querySelector("span.block")!;
-    expect(recovery.textContent).toBe("Log in to use this account.");
-    expect(container.querySelector("span")?.textContent).toBe("Not logged in yet.");
-    expect(recovery.previousElementSibling?.textContent).toBe("Not logged in yet.");
+    expect(recovery.textContent).toBe(format("en", `daemon.${code}.recovery`));
+    expect(container.querySelector("span")?.textContent).toBe(format("en", `daemon.${code}.summary`));
+    expect(recovery.previousElementSibling?.textContent).toBe(format("en", `daemon.${code}.summary`));
     expect(container.textContent).not.toContain("Usage unavailable");
   }
 });

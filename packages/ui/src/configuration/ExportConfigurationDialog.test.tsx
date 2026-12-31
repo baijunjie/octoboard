@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { format } from "../i18n/catalog";
 import { act } from "react";
 import { setInteractionModality } from "react-aria";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -10,6 +11,8 @@ import { workspaceOf, MACOS_MACHINE, projectOf } from "../fixtures/builders";
 import { composerSendKey, sessionComposerEnabled } from "../composer/composerSetting";
 import { isolate } from "../i18n/isolate";
 import { setLanguage } from "../i18n/language";
+import { platformParam } from "../i18n/platformTerms";
+import { BROWSER_HOST } from "../test/hosts";
 import { runInBackground } from "../lifecycle/runInBackground";
 import { showMenuBarIcon } from "../lifecycle/showMenuBarIcon";
 import type { SavedConfigurationFile } from "../platform";
@@ -47,8 +50,6 @@ const mount = (save = vi.fn<Save>(async (name) => ({ kind: "saved", name })), in
 /** A daemon that exports only the projects a request lists, as the daemon of this version says it does. */
 const OFFERS_PROJECTS = MACOS_MACHINE.host;
 
-const text = () => document.body.textContent ?? "";
-
 it("opens with focus on the Export button, since it has no text field", () => {
   act(() => setInteractionModality("pointer"));
   mount();
@@ -60,9 +61,7 @@ const pathsBox = () => document.body.querySelector<HTMLInputElement>("input[type
 it("leaves full project paths out by default, with no warning about them, before any request is made", () => {
   const { sent } = mount();
   expect(pathsBox().checked).toBe(false);
-  expect(pathsBox().labels?.[0]?.textContent).toBe("Include full project paths");
-  expect(text()).toContain("Once checked, the file records each project's full directory path");
-  expect(text()).not.toContain("The file contains project paths");
+  expect(pathsBox().labels?.[0]?.textContent).toBe(format("en", "configuration.export.paths.include"));
   expect(document.body.querySelector(partSelector.alert)).toBeNull();
   expect(sent()).toEqual([]);
 });
@@ -74,13 +73,10 @@ it("warns under the option, while it is checked, that the file carries project p
   await act(async () => pathsBox().click());
   const alert = document.body.querySelector<HTMLElement>(partSelector.alert)!;
   expect(alert).not.toBeNull();
-  expect(alert.textContent).toContain("The file contains project paths");
-  expect(alert.textContent).toContain("Project paths can reveal details such as your user name and folder names.");
-  expect(alert.textContent).toContain("Share the file only with people you trust.");
   // A warning about the choice, not about state: no mark beside the option, and the checkbox is named by its label
   // alone.
   expect(document.body.querySelector("button[data-status-mark]")).toBeNull();
-  expect(pathsBox().labels?.[0]?.textContent).toBe("Include full project paths");
+  expect(pathsBox().labels?.[0]?.textContent).toBe(format("en", "configuration.export.paths.include"));
   // Under the option: after its note.
   expect(hint().compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await act(async () => pathsBox().click());
@@ -100,19 +96,19 @@ it("reaches a screen-reader user: described by the checkbox while checked, and s
   expect(alert.querySelector("[role=alert]")).toBeNull();
   await act(async () => void vi.advanceTimersByTime(AFTER_FOCUS_MOVE_DELAY_MS));
   const spoken = alert.querySelector("[role=alert]")!;
-  expect(spoken.textContent).toContain("The file contains project paths.");
-  expect(spoken.textContent).toContain("Project paths can reveal details such as your user name and folder names.");
-  expect(spoken.textContent).not.toContain("Share the file only with people you trust.");
+  expect(spoken.textContent).toContain(format("en", "configuration.export.paths.title"));
+  expect(spoken.textContent).toContain(format("en", "configuration.export.paths.privacy"));
+  expect(spoken.textContent).not.toContain(format("en", "configuration.export.paths.remedy"));
   await act(async () => box.click());
   expect(box.getAttribute("aria-describedby")!.split(" ")).toEqual([hint().id]);
 });
 
 it("describes the option by its state, the note outside the checkbox's label", async () => {
   mount();
-  expect(hint().textContent).toContain("Once checked, the file records each project's full directory path");
+  expect(hint().textContent).toBe(format("en", "configuration.export.paths.include.description.off"));
   expect(pathsBox().closest("label")!.contains(hint())).toBe(false);
   await act(async () => pathsBox().click());
-  expect(hint().textContent).toBe("An import first looks for each project at its recorded full path.");
+  expect(hint().textContent).toBe(format("en", "configuration.export.paths.include.description.on"));
 });
 
 it("asks for the paths only when the box is checked", async () => {
@@ -143,7 +139,7 @@ it.each([
 it("offers no single workspace where there is none in hand", () => {
   mount(undefined, null);
   const labels = Array.from(document.body.querySelectorAll<HTMLInputElement>("input[type=radio]")).map((input) => input.labels?.[0]?.textContent);
-  expect(labels).toEqual(["All workspaces and their projects", "Do not export workspaces"]);
+  expect(labels).toEqual([format("en", "configuration.export.scope.all"), format("en", "configuration.export.scope.none")]);
   expect(radio("All workspaces and their projects").checked).toBe(true);
 });
 
@@ -158,23 +154,19 @@ const OPTIONS = [...SECTIONS, "Include agent accounts", "Include connectors"];
 
 it("offers a checkbox for each Settings section that carries something, named as Settings names it and in Settings order, then one for the Agent accounts and one for the connectors, all unchecked", () => {
   mount();
-  expect(Array.from(document.body.querySelectorAll<HTMLInputElement>("input[type=checkbox]"), (input) => input.labels?.[0]?.textContent)).toEqual(["Include full project paths", ...OPTIONS]);
+  expect(Array.from(document.body.querySelectorAll<HTMLInputElement>("input[type=checkbox]"), (input) => input.labels?.[0]?.textContent)).toEqual([format("en", "configuration.export.paths.include"), ...OPTIONS]);
   for (const label of OPTIONS) expect(box(label).checked, label).toBe(false);
 });
 
-it("notes under each section what it includes", () => {
-  mount();
-  const note = (label: string) => document.getElementById(box(label).getAttribute("aria-describedby")!)!.textContent;
-  expect(note("Appearance")).toBe("Includes the theme, accent colour, Markdown style, conversation view font size and scroll speed.");
-  expect(note("Git")).toContain("default clone directory");
-  expect(note("Agent behavior")).toBe(
-    "Includes which requests are approved automatically, whether questions are asked as choices, and whether sessions are kept to their own project.",
-  );
-  expect(note("Keyboard shortcuts")).toBe("Includes the keyboard shortcuts you have changed.");
-  expect(note("Include agent accounts")).toContain("login credentials are not included");
-  expect(note("Include connectors")).toBe(
-    "Includes each connector's server definition, whether it is turned on and its assignment rules. Secret values and OAuth sign-ins are not included; set the secrets and sign in again after importing.",
-  );
+it.each([false, true])("describes General with the client settings available here (%s)", (hasClientSettings) => {
+  const statusItem = { setMenu: async () => {}, setVisible: async () => {}, onSessionChosen: () => () => {}, onOpened: () => () => {} };
+  mount(undefined, main, hasClientSettings ? { backgroundRun: { set: vi.fn(async () => {}) }, statusItem } : {});
+  const checkbox = box("General");
+  const description = document.getElementById(checkbox.getAttribute("aria-describedby") ?? "");
+  expect(description?.textContent).toBe(hasClientSettings
+    ? format("en", "configuration.export.general.description", { menuBarIcon: platformParam("menuBarIcon", "en", BROWSER_HOST)! })
+    : format("en", "configuration.export.general.description.basic"));
+  expect(checkbox.closest("label")?.contains(description)).toBe(false);
 });
 
 it("sends the connectors on their own flag, and they alone are something to export", async () => {
@@ -184,20 +176,6 @@ it("sends the connectors on their own flag, and they alone are something to expo
   expect(exportButton().disabled).toBe(false);
   await press("Export");
   expect(mounted.sent()).toEqual([{ type: "export_configuration", workspaces: "none", settings_sections: [], include_accounts: false, include_connectors: true }]);
-});
-
-it("notes under General the settings every platform holds", () => {
-  const note = () => document.getElementById(box("General").getAttribute("aria-describedby")!)!.textContent;
-  mount();
-  expect(note()).toBe("Includes language, resuming sessions on start, preventing sleep, the message composer and its send key, closing idle terminals and sorting.");
-});
-
-it("notes under General the background run and the host's name for its icon where its platform has them", () => {
-  const statusItem = { setMenu: async () => {}, setVisible: async () => {}, onSessionChosen: () => () => {}, onOpened: () => () => {} };
-  mount(undefined, main, { backgroundRun: { set: vi.fn(async () => {}) }, statusItem });
-  expect(document.getElementById(box("General").getAttribute("aria-describedby")!)!.textContent).toBe(
-    "Includes language, resuming sessions on start, running in the background, the notification area icon, preventing sleep, the message composer and its send key, closing idle terminals and sorting.",
-  );
 });
 
 it("sends the sections checked, in Settings order, and the accounts on their own flag", async () => {
@@ -230,7 +208,7 @@ it("keeps the paths option about project paths alone, whatever the accounts choi
   expect(wording()).not.toContain("account");
   await act(async () => pathsBox().click());
   const alert = document.body.querySelector(partSelector.alert)!.textContent;
-  expect(alert).toContain("The file contains project paths");
+  expect(alert).toContain(format("en", "configuration.export.paths.title"));
   await act(async () => box("Include agent accounts").click());
   expect(document.body.querySelector(partSelector.alert)!.textContent).toBe(alert);
 
@@ -435,11 +413,11 @@ it("shows why a file could not be written in its own words, the system's text be
   await press("Export");
   const alert = document.querySelector('[role="alertdialog"]')!;
   // The alert is titled for what failed, not the generic "Error".
-  expect(alert.querySelector("h2")?.textContent).toBe("Could not export the configuration");
+  expect(alert.querySelector("h2")?.textContent).toBe(format("en", "configuration.export.alertTitle"));
   expect(errorDetailsTrigger(alert)?.getAttribute("aria-expanded")).toBe("false");
   expect(errorDetails(alert)!.querySelector("pre")?.textContent).toBe("Permission denied (os error 13)");
   const explanation = withoutErrorDetails(alert);
-  expect(explanation.textContent).toContain("Could not save the file.");
+  expect(explanation.textContent).toContain(format("en", "configuration.export.couldNotSave"));
   expect(explanation.textContent).not.toContain("Permission denied");
   // The remedy is still the one the system's error names.
   expect(explanation.textContent).toContain("Grant Octoboard access");

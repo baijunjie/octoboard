@@ -124,12 +124,12 @@ describe("what a newer daemon sends that this build does not know", () => {
       }
     };
     // Wanted unknown: no item, whether or not there is a current value.
-    expect(gitWorkflowValues(t, workflow).map((value) => value.item)).not.toContain("Where sessions develop");
+    expect(gitWorkflowValues(t, workflow).map((value) => value.item)).not.toContain(format("en", "settings.gitWorkflow.development.label"));
     expect(gitWorkflowValues(t, workflow).map((value) => value.item)).not.toContain("Delivery");
-    expect(gitWorkflowValues(t, workflow, { ...workflow, development: "branch", delivery: "merge" }).map((value) => value.item)).not.toContain("Where sessions develop");
+    expect(gitWorkflowValues(t, workflow, { ...workflow, development: "branch", delivery: "merge" }).map((value) => value.item)).not.toContain(format("en", "settings.gitWorkflow.development.label"));
     // Current unknown: the wanted choice alone, without "(now …)".
     const against = gitWorkflowValues(t, { ...workflow, development: "branch", delivery: "merge" }, workflow);
-    expect(against.map((value) => value.item)).toEqual(["Where sessions develop", "Delivery"]);
+    expect(against.map((value) => value.item)).toEqual([format("en", "settings.gitWorkflow.development.label"), "Delivery"]);
     for (const value of against) expect(text(value.value)).not.toMatch(/now/i);
     // Both known: the change with what it is now.
     const known = gitWorkflowValues(t, { ...workflow, development: "branch", delivery: "merge" }, { ...workflow, development: "worktree", delivery: "ask" });

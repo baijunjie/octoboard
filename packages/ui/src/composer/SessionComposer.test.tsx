@@ -166,7 +166,7 @@ describe("SessionComposer sending", () => {
     const { button, rerender } = setUp();
     expect(button("Send")?.getAttribute("aria-disabled") ?? (button("Send")?.disabled ? "true" : null)).toBe("true");
     rerender(sessionWith({ send_mode: "manual" }));
-    expect(button("Add to queue")).toBeDefined();
+    expect(button(format("en", "composer.queue"))).toBeDefined();
   });
 
   it("sends a lone slash command as a command", async () => {
@@ -193,7 +193,7 @@ describe("SessionComposer sending", () => {
     type(field(), "keep me");
     await click(button("Send"));
     expect(composerDraft(daemon.store, "s").text).toBe("keep me");
-    expect(errorAlerts.getSnapshot()[0]?.title).toBe("Could not send the message");
+    expect(errorAlerts.getSnapshot()[0]?.title).toBe(format("en", "composer.sendFailedTitle"));
   });
 
   it("marks the current mode in the menu and sets the session's default from the picked mode", async () => {
@@ -236,16 +236,16 @@ describe("SessionComposer state", () => {
   it("explains on the Send button that sending resumes a session with no process", async () => {
     const { container, field } = setUp({ session: sessionWith({ status: "interrupted" }) });
     type(field(), "wake up");
-    expect(container.textContent).not.toContain("The session is not running.");
-    expect(await sendTooltip(container)).toContain("The session is not running.");
+    expect(container.textContent).not.toContain(format("en", "composer.noProcess"));
+    expect(await sendTooltip(container)).toContain(format("en", "composer.noProcess"));
   });
 
   it("explains on the Send button that the agent waits on the user, and queues what would be sent now", async () => {
     const { container, button, field, sent } = setUp({ session: sessionWith({ status: "waiting_user", send_mode: "now" }) });
     expect(container.textContent).not.toContain("The agent is waiting for your answer");
-    expect(button("Add to queue")).toBeDefined();
+    expect(button(format("en", "composer.queue"))).toBeDefined();
     type(field(), "my answer");
-    expect(await sendTooltip(container)).toContain("The message goes out after you answer.");
+    expect(await sendTooltip(container)).toContain(format("en", "composer.waitingUser.send"));
     await click(button("Add to queue"));
     expect(sent).toEqual([{ type: "create_queued_message", session: "s", segments: [{ kind: "text", text: "my answer" }], mode: "when_idle" }]);
   });
@@ -260,15 +260,15 @@ describe("SessionComposer state", () => {
   it("says a message goes out after the answer only where it is queued When idle", async () => {
     const idle = setUp({ session: sessionWith({ status: "waiting_user", send_mode: "when_idle" }) });
     type(idle.field(), "answer");
-    expect(await sendTooltip(idle.container)).toContain("The message goes out after you answer.");
+    expect(await sendTooltip(idle.container)).toContain(format("en", "composer.waitingUser.send"));
   });
 
   it("words the wait plainly on the Send button where the message is queued Manual", async () => {
     const { container, field } = setUp({ session: sessionWith({ status: "waiting_user", send_mode: "manual" }) });
     type(field(), "later");
     const tooltip = await sendTooltip(container);
-    expect(tooltip).toContain("The agent is waiting for your answer in the conversation view.");
-    expect(tooltip).not.toContain("goes out after you answer");
+    expect(tooltip).toContain(format("en", "composer.waitingUser"));
+    expect(tooltip).not.toContain(format("en", "composer.waitingUser.send"));
   });
 
   it("shows text appended from elsewhere in the editor on screen, and holds it while none is", () => {
@@ -286,7 +286,7 @@ describe("SessionComposer state", () => {
     const labelledBy = field().getAttribute("aria-labelledby");
     const name = field().getAttribute("aria-label") ?? labelledBy?.split(" ").map((id) => document.getElementById(id)?.textContent).join(" ");
     expect(name).toBe("Message");
-    expect(field().querySelector(".cm-placeholder")?.textContent).toBe("Write a message for the agent");
+    expect(field().querySelector(".cm-placeholder")?.textContent).toBe(format("en", "composer.placeholder"));
   });
 
   it("puts focus in the text area once the message it sent leaves the button with nothing to send", async () => {
@@ -312,8 +312,8 @@ describe("SessionComposer state", () => {
     const { sent, field, button } = setUp({ session: sessionWith({ send_mode: "at_noon" as never }) });
     const trigger = modeButton();
     expect(trigger.querySelector("svg.lucide-sliders-horizontal")).not.toBeNull();
-    expect(visibleText(trigger)).toBe("When to send");
-    expect(modeButtonName()).toBe("When to send");
+    expect(visibleText(trigger)).toBe(format("en", "composer.mode.label"));
+    expect(modeButtonName()).toBe(format("en", "composer.mode.label"));
     await click(trigger);
     expect(modeChoices()).toEqual([["Send now", "false"], ["When idle", "false"], ["Manual", "false"]]);
     press(modeItems()[0]!, { key: "Escape" });
@@ -781,7 +781,7 @@ describe("SessionComposer toolbar labels", () => {
     layOutToolbar({ width });
     setUp({ session: sessionWith({ send_mode: "at_noon" as never }) });
     expect(visibleText(modeButton())).toBe(text);
-    expect(modeButtonName()).toBe("When to send");
+    expect(modeButtonName()).toBe(format("en", "composer.mode.label"));
     expect(await tooltipOf(modeButton())).toBe(tooltip);
   });
 
@@ -821,7 +821,7 @@ describe("SessionComposer editor height", () => {
     const { container, field } = setUp();
     const separator = handle(container);
     expect(separator.getAttribute("aria-orientation")).toBe("horizontal");
-    expect(separator.getAttribute("aria-label")).toBe("Resize message composer");
+    expect(separator.getAttribute("aria-label")).toBe(format("en", "composer.resize"));
     expect(separator.getAttribute("aria-valuenow")).toBe(String(COMPOSER_DEFAULT_HEIGHT));
     expect(separator.getAttribute("aria-valuemin")).toBe(String(COMPOSER_MIN_HEIGHT));
     expect(Number(separator.getAttribute("aria-valuemax"))).toBe(Math.floor(window.innerHeight / 2));
@@ -1192,7 +1192,7 @@ describe("the waiting-for-you announcement", () => {
     rerender(sessionWith({ status: "waiting_user" }));
     expect(spoken(container)).toBe("");
     wait();
-    expect(spoken(container)).toBe("The agent is waiting for your answer in the conversation view.");
+    expect(spoken(container)).toBe(format("en", "composer.waitingUser"));
   });
 
   it("holds it while the composer is out of reach, and says it once it is exposed", () => {
@@ -1202,6 +1202,6 @@ describe("the waiting-for-you announcement", () => {
     expect(spoken(container)).toBe("");
     rerender(sessionWith({ status: "waiting_user" }), true);
     wait();
-    expect(spoken(container)).toBe("The agent is waiting for your answer in the conversation view.");
+    expect(spoken(container)).toBe(format("en", "composer.waitingUser"));
   });
 });

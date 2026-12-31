@@ -2,6 +2,7 @@
 import { act } from "react";
 import { expect, it, vi } from "vitest";
 
+import { messageText } from "../i18n/catalog";
 import { LanguageProvider } from "../i18n/react";
 import { DEFAULT_SETTINGS } from "../store";
 import { mountHost } from "../test/mountHost";
@@ -21,7 +22,7 @@ it("shows the session-request, resume-request, branch-claim, skill-and-plugin-ch
     </LanguageProvider>,
     { daemon: testDaemon({ state: { settings }, request }) },
   );
-  expect(container.textContent).toContain("Choose what sessions may do without asking you first, and how they ask you.");
+  expect(container.textContent).toContain(messageText("en", "settings.agentPermissions.lead"));
   const [sessions, resumes, claims, extensions, switches, handoffs, scheduledTasks, questions, ownProject] = [...container.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
   expect(container.textContent!.indexOf("Automatically approve session requests")).toBeLessThan(
     container.textContent!.indexOf("Automatically approve resume requests"),

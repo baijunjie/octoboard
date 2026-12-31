@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { messageText } from "../i18n/catalog";
 import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -410,7 +411,7 @@ describe("Quote", () => {
     expect(controller.quoteBlock).toHaveBeenLastCalledWith("s-1");
     expect(controller.quote).not.toHaveBeenCalled();
     expect(errorAlerts.getSnapshot()).toHaveLength(1);
-    expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: "Could not quote the selection", message });
+    expect(errorAlerts.getSnapshot()[0]).toMatchObject({ title: messageText("en", "common.quoteFailed"), message });
   });
 
   it("is offered what the program last copied while the terminal has nothing selected", async () => {

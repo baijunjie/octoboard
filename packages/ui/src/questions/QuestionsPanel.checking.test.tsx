@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // A press on Submit while the patterns of the text fields are being tested: the tests run apart from the panel
 // (`patternCheck.ts`), so each waits here until the test settles it.
+import { messageText } from "../i18n/catalog";
 import "../input/focusGuard";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
@@ -46,7 +47,7 @@ it("enables a form whose value did not match again, with the value kept and the 
   expect(panel.submits()).toHaveLength(0);
   expect(field().disabled).toBe(false);
   expect(field().value).toBe("12");
-  expect(fieldError("e")).toBe("The value does not match the format this field asks for.");
+  expect(fieldError("e")).toBe(messageText("en", "report.invalid.pattern"));
 });
 
 it("says apart from a mismatch that a value could not be checked in time, and sends once a later test matches", async () => {

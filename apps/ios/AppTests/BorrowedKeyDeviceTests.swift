@@ -127,23 +127,26 @@ import Testing
 
   @Test func aLockedFileIsToldWithoutAskingForItsLockToBeDeleted() {
     let l = Localizer(language: "en")
-    let lock = KeyFileLock(folder: "~/.ssh/authorized_keys.octoboard-lock")
+    let folder = "~/.ssh/authorized_keys.octoboard-lock"
+    let lock = KeyFileLock(folder: folder)
     let line = DeviceKeyRemoval.Line.leftOnHost(mark: "m", file: "f", detail: "")
     let texts = [
       l.keyNotAddedText(KeyNotAddedNotice(device: away, borrowed: true, lock: lock)),
       l.keyNotAddedText(KeyNotAddedNotice(device: away, borrowed: false, lock: lock)),
       l.keyRemovalText(DeviceKeyRemoval.Outcome(line: line, lock: lock), device: away),
     ]
+    let lockBody = l.app("devices.keyFile.locked.body", l.isolated("\(away.user)@\(away.host)"))
+    let leftover = l.app("devices.keyFile.locked.leftover", l.isolated(folder))
     for text in texts {
-      #expect(text.contains("were locked for another change"))
-      #expect(text.contains("Make sure that nobody is adding or removing a key"))
-      #expect(text.contains("octoboard-lock"))
+      let paragraphs = text.components(separatedBy: "\n\n")
+      #expect(paragraphs.contains(lockBody))
+      #expect(paragraphs.contains(leftover))
     }
-    // A Windows host leaves no lock behind.
+    // The Windows outcome reports the contention without asking anyone to check an on-disk lock.
     let windows = l.keyNotAddedText(KeyNotAddedNotice(device: away, borrowed: true, lock: KeyFileLock(folder: nil)))
-    #expect(windows.contains("were locked for another change"))
-    #expect(!windows.contains("cut off"))
-    #expect(!l.keyNotAddedText(KeyNotAddedNotice(device: away, borrowed: true)).contains("locked"))
+    let next = l.app("devices.borrow.notAdded.body", l.isolated("\(away.user)@\(away.host)"))
+    #expect(windows.components(separatedBy: "\n\n") == [lockBody, next])
+    #expect(l.keyNotAddedText(KeyNotAddedNotice(device: away, borrowed: true)) == next)
   }
 
   @Test func theFormNamesWhatKeepsTheKeyFromBeingUsed() throws {

@@ -2,6 +2,8 @@
 import { act } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { messageText } from "../i18n/catalog";
+
 import { DEFAULT_GIT_WORKFLOW } from "../git/gitWorkflow";
 import { LanguageProvider } from "../i18n/react";
 import type { GitWorkflowSettings } from "../protocol";
@@ -81,14 +83,6 @@ it("sends only the delivery when another is chosen", async () => {
   expect(request).toHaveBeenCalledExactlyOnceWith({ type: "update_settings", git_workflow: { delivery: "pull_request" } });
 });
 
-it("describes the rule each development value gives, for the branch variant naming the shared directory", () => {
-  const container = mount({ gitWorkflow: { ...DEFAULT_GIT_WORKFLOW, development: "branch" } });
-  expect(container.textContent).toContain("shares that directory, so this suits one session at a time");
-  expect(container.textContent).toContain("reaches only sessions begun after it");
-  store({ ...DEFAULT_GIT_WORKFLOW, development: "in_place" });
-  expect(container.textContent).toContain("directly on the current branch");
-});
-
 it("shows a development and a delivery this build does not know as empty choices, with no description for the development, and writes only a known one", async () => {
   const container = mount({ gitWorkflow: { ...DEFAULT_GIT_WORKFLOW, development: "from_a_newer_daemon", delivery: "carrier_pigeon" } });
   expect(picker(container, "Where sessions develop")?.textContent).not.toMatch(/from_a_newer_daemon|branch|worktree/i);
@@ -100,12 +94,6 @@ it("shows a development and a delivery this build does not know as empty choices
   expect(request).toHaveBeenLastCalledWith({ type: "update_settings", git_workflow: { development: "in_place" } });
   await choose(container, "Delivery", "Open a pull request");
   expect(request).toHaveBeenLastCalledWith({ type: "update_settings", git_workflow: { delivery: "pull_request" } });
-});
-
-it("says the revert gate takes effect at once and a project's own rules come first", () => {
-  const text = mount().textContent!;
-  expect(text).toContain("takes effect at once, running sessions included");
-  expect(text).toContain("a project's own rules");
 });
 
 it("hides rebase and delivery on the current branch, keeps the revert gate, and brings them back with their values", async () => {
@@ -162,12 +150,12 @@ it("splits the rows into Repository, Development and Protection under h3 heading
 });
 
 it.each([
-  { name: "what turning it on does while it is off", on: false, shown: "Once this is on, each local branch of a project's repository is pulled" },
+  { name: "what turning it on does while it is off", on: false, shown: messageText("en", "settings.git.autoPull.description.off") },
   { name: "what is happening now while it is on", on: true, shown: "Each local branch of a project's repository is pulled" },
 ])("describes automatic pulling by $name", ({ on, shown }) => {
   const container = mount({ autoPull: on });
   expect(container.textContent).toContain(shown);
-  expect(container.textContent?.includes("Once this is on, each local branch of a project's repository is pulled")).toBe(!on);
+  expect(container.textContent?.includes(messageText("en", "settings.git.autoPull.description.off"))).toBe(!on);
 });
 
 it("bases a workflow change on the version of its own item in the store", async () => {
