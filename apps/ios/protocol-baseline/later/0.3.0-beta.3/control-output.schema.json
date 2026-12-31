@@ -5942,6 +5942,9 @@
               "description": "For the extension library actions: what the call asks for (see `ExtensionAsked`).\nLeft out for every other action.",
               "$ref": "#/$defs/ExtensionAsked"
             },
+            "migration": {
+              "$ref": "#/$defs/ProjectMigration"
+            },
             "prompt": {
               "type": "string",
               "description": "The text the requesting agent wrote for the request, verbatim: for `start`, its brief\nas handed to the new session; for `handoff`, its note to the receiving session; for\n`create_scheduled_task`, the task's prompt; for `update_scheduled_task`, the new\nprompt when the call changes it. Left out where there is none (the other actions, and\na tool call that carries no such text)."
@@ -6024,6 +6027,27 @@
         {
           "type": "object",
           "properties": {
+            "dialog": {
+              "type": "string"
+            },
+            "choice": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "client_dialog_answered"
+            }
+          },
+          "required": [
+            "type",
+            "dialog",
+            "choice"
+          ],
+          "description": "An external application answered the dialog one client published under `dialog`, for the\nuser. Broadcast; only the client that shows that dialog acts on it, by pressing the button\n`choice` names if the dialog still stands as it was published."
+        },
+        {
+          "type": "object",
+          "properties": {
             "id": {
               "type": [
                 "string",
@@ -6073,6 +6097,10 @@
             "directory_exists": {
               "type": "boolean",
               "description": "Whether the local directory exists; absent for a remote repository probe."
+            },
+            "migration": {
+              "type": "string",
+              "description": "The destination classification, only for a project migration inspection."
             },
             "type": {
               "type": "string",
@@ -13072,6 +13100,26 @@
       ],
       "description": "A project's choice of account for one agent; `ProjectAccount` with the account named rather\nthan numbered."
     },
+    "ProjectMigration": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "destination": {
+          "type": "string"
+        },
+        "check": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "destination",
+        "check"
+      ],
+      "description": "The paths and inspection result to show before executing an agent's migration request."
+    },
     "ProjectSource": {
       "oneOf": [
         {
@@ -15216,7 +15264,7 @@
         {
           "type": "string",
           "const": "checked_out",
-          "description": "A branch checked out in a worktree that stays."
+          "description": "A branch checked out in a worktree that does not go without asking. A merged one goes all the\nsame once every worktree holding it is forced."
         },
         {
           "type": "string",
@@ -15318,6 +15366,11 @@
     },
     "SessionRequestAction": {
       "oneOf": [
+        {
+          "type": "string",
+          "const": "migrate_project",
+          "description": "Change the project directory as described in `migration`."
+        },
         {
           "type": "string",
           "const": "start",

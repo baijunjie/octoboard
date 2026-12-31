@@ -581,6 +581,53 @@
       ],
       "description": "The change a `read_project_change` reads: its group and its two sides, as the listing gave them."
     },
+    "ClientDialogChoice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "What `client_dialog_answered` names the button by."
+        },
+        "label": {
+          "type": "string",
+          "description": "The button's label as the client shows it."
+        },
+        "effect": {
+          "$ref": "#/$defs/ClientDialogEffect"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "effect"
+      ],
+      "description": "One button of a published dialog."
+    },
+    "ClientDialogEffect": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "dismiss",
+          "description": "Closes the dialog without doing what it asks about."
+        },
+        {
+          "type": "string",
+          "const": "confirm",
+          "description": "Does what the dialog asks about."
+        },
+        {
+          "type": "string",
+          "const": "destroy",
+          "description": "Does what the dialog asks about, which destroys something or ends something running."
+        },
+        {
+          "type": "string",
+          "const": "other",
+          "description": "A way out that is neither."
+        }
+      ],
+      "description": "What pressing a button of a published dialog does."
+    },
     "ComparedChangeRef": {
       "type": "object",
       "properties": {
@@ -2388,6 +2435,21 @@
             "project": {
               "type": "string"
             },
+            "path": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Reassociate with an existing directory. The path cannot be cleared."
+            },
+            "move_from": {
+              "type": "string",
+              "description": "Explicit approval to move this exact source folder to an absent path."
+            },
+            "migration_check": {
+              "type": "string",
+              "description": "The migration result the user confirmed. A different result requires a fresh decision."
+            },
             "name": {
               "type": "string"
             },
@@ -2476,6 +2538,10 @@
             "project": {
               "type": "string"
             },
+            "expected_path": {
+              "type": "string",
+              "description": "The path the user confirmed, to prevent a stale removal after migration."
+            },
             "stop_sessions": {
               "type": "boolean",
               "description": "Ends the project's running sessions first, as `archive_session` does, instead of\nrefusing while there are any. Absent is false."
@@ -2530,6 +2596,10 @@
           "properties": {
             "path": {
               "type": "string"
+            },
+            "migration_project": {
+              "type": "string",
+              "description": "Inspect a migration destination for this project instead of detecting an agent."
             },
             "type": {
               "type": "string",
@@ -6527,6 +6597,9 @@
             "project": {
               "type": "string"
             },
+            "expected_path": {
+              "type": "string"
+            },
             "type": {
               "type": "string",
               "const": "restore_project_changes"
@@ -6537,6 +6610,64 @@
             "project"
           ],
           "description": "Discards this project's staged and unstaged tracked changes against HEAD, including\nstaged additions. Untracked files, ignored files and submodules are preserved. Requires\nclient confirmation. Answered with `ack` after Git exits; commits and branch stay put."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "dialog": {
+              "type": "string"
+            },
+            "client": {
+              "type": "string",
+              "description": "What the client calls itself, to tell the user's devices apart."
+            },
+            "title": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string",
+              "description": "The dialog's text and the state of its options, as shown."
+            },
+            "local_only": {
+              "type": "boolean",
+              "description": "The dialog can be confirmed only on the device."
+            },
+            "choices": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ClientDialogChoice"
+              }
+            },
+            "type": {
+              "type": "string",
+              "const": "publish_client_dialog"
+            }
+          },
+          "required": [
+            "type",
+            "dialog",
+            "client",
+            "title",
+            "choices"
+          ],
+          "description": "Lends a blocking dialog this client shows to the external applications that act for the user\n(`list_pending_actions` of the external MCP server), until the client withdraws it, its\nconnection ends or it is answered. Answered with `ack`. An answer arrives as\n`client_dialog_answered`, and the client still decides whether to act on it. `dialog` is a\nfresh random id: contents that change are withdrawn and published under a new one, so that\nan answer never lands on text its author did not read. With `local_only` only the choices\nthat dismiss the dialog are offered. Refused with `client_dialog_refused` for an id\nalready published, contents over the limits, or a connection with too many dialogs."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "dialog": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "withdraw_client_dialog"
+            }
+          },
+          "required": [
+            "type",
+            "dialog"
+          ],
+          "description": "Takes back a dialog this connection published. Answered with `ack`, also for one already\ngone."
         },
         {
           "type": "object",
@@ -6975,7 +7106,7 @@
         {
           "type": "string",
           "const": "checked_out",
-          "description": "A branch checked out in a worktree that stays."
+          "description": "A branch checked out in a worktree that does not go without asking. A merged one goes all the\nsame once every worktree holding it is forced."
         },
         {
           "type": "string",
