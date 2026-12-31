@@ -13,7 +13,7 @@ Use this guide to find the running services, deploy a change from `main`, or inv
 | MCP TCP ingress | Coolify on the VPS | TCP 443 through Traefik to port 9443 inside Docker | Coolify → Octoboard → production → ingress application → Deployment Logs |
 | MCP WebSocket relay | Coolify on the VPS | WSS on TCP 8443 | Same environment → relay application → Deployment Logs |
 | MCP signer and verification bridge | VPS host, outside the application containers | `octoboard-mcp-signer.service` and `octoboard-mcp-bridge.service` | Host systemd journal |
-| Health checks for all four endpoints | VPS host | `octoboard-health@<name>.timer` | Host systemd journal and Healthchecks.io → Octoboard |
+| MCP ingress and relay health checks | VPS host | `octoboard-health@<name>.timer` | Host systemd journal and Healthchecks.io → Octoboard |
 
 This table describes the hosted layout. Verify the active origin, revision and state owner before changing a
 deployment. Keep host addresses, dashboard identifiers, credentials and notification recipients in private
@@ -69,31 +69,29 @@ operator configuration. Update this guide when the placement, triggers or checks
 
 ## Healthchecks.io
 
-Go to **Healthchecks.io → Octoboard → Checks**. In **Integrations**, check that the verified email integration
-is ready to deliver, covers all four checks and has both down and recovery notifications enabled.
+Only the MCP ingress and relay send scheduled heartbeats. Direct and Push use the manual deployment checks
+[described above](#direct-and-push-on-workers). Go to **Healthchecks.io → Octoboard → Checks**. In
+**Integrations**, check that the verified email integration is ready to deliver, covers both MCP checks
+and has both down and recovery notifications enabled.
 
-Each systemd timer starts a separate one-shot service about once a minute. It sends an empty HTTPS GET to its
-own private ping URL only after a successful probe. A failed probe or a failed delivery leaves the heartbeat
-missing. With **Period 1 minute** and **Grace Time 4 minutes**, a check goes down about five minutes after
-its last success. A new check needs its first signal. See [check states](https://healthchecks.io/docs/)
+Each systemd timer starts a separate one-shot service every five minutes (`OnUnitActiveSec=5min`). It sends
+an empty HTTPS GET to its own private ping URL only after a successful probe. A failed probe or a failed
+delivery leaves the heartbeat missing. With **Period 5 minutes** and **Grace Time 5 minutes**, a check goes
+down about ten minutes after its last success. A new check needs its first signal. See [check states](https://healthchecks.io/docs/)
 and the [ping API](https://healthchecks.io/docs/http_api/).
 
 | Check | Timer instance | Expected result |
 | --- | --- | --- |
-| Direct | `direct` | Plain HTTPS GET to `/v1` without a WebSocket upgrade returns HTTP 400 and JSON `{"v":1,"error":"invalid"}`. |
-| Push | `push` | HTTPS GET to the POST-only `/v1/pair` returns HTTP 405 and JSON `{"error":"method_not_allowed"}`. |
 | MCP Ingress 443 | `ingress` | Ingress and Traefik are healthy, the passthrough labels and wildcard DNS match, the signer runs, the wildcard certificate is unexpired and the signing channel completes verified TLS on 443. |
 | MCP Relay 8443 | `relay` | Relay is healthy, an ordinary HTTPS GET to `/` returns HTTP 400 with `Cache-Control: no-store`, and the active verification bridge has an established connection to port 8443. |
 
-The expected refusals exercise each handler without opening a session, creating a pairing or sending a push.
-The two Worker probes together cost about 2,880 HTTP requests per day at this interval. They check TLS,
-routing and the response contract. Direct in drain can still pass. Push in drain rejects pairing and fails this
-check. Neither probe confirms storage availability, peer connectivity or APNs delivery. A local MCP check can
-pass while an inbound firewall blocks clients. Use the service-specific checks above for end-to-end verification.
+The relay expects a WebSocket upgrade, so a plain GET deliberately exercises its rejection path.
+A local MCP check can pass while an inbound firewall blocks clients. Use the
+[external client checks](mcp-relay.md#client-verification) for end-to-end verification.
 
 The ingress probe closes the signing channel after verifying TLS. It supplies no device proof and exercises
 no signing operation. The [signer counters](mcp-signer.md#private-configuration) count this incomplete exchange
-as `failed`, normally about once per minute. Compare the timer timestamps with changes in that counter.
+as `failed`, normally about once every five minutes. Compare the timer timestamps with changes in that counter.
 Investigate additional failures and capacity refusals separately.
 
 ### Find a failure
@@ -104,15 +102,15 @@ the timers. Compose health checks only test local sockets.
 
 ```sh
 systemctl list-timers --all 'octoboard-health*'
-systemctl cat octoboard-health@direct.timer octoboard-health@direct.service
+systemctl cat octoboard-health@ingress.timer octoboard-health@ingress.service
 journalctl -u 'octoboard-health@*' --since '15 minutes ago' --no-pager
-/usr/local/sbin/octoboard-health direct --probe
+/usr/local/sbin/octoboard-health ingress --probe
 ```
 
-Replace `direct` with the affected instance. `--probe` performs the checks without sending a heartbeat.
+For the relay, replace `ingress` with `relay`. `--probe` performs the checks without sending a heartbeat.
 The timer runs `--send`. A successful run logs `ok --send`. A one-shot service can be inactive between checks.
 
-- **All four stop together.** Check VPS power, outbound connectivity, DNS, the timers and the Healthchecks.io
+- **Both checks stop together.** Check VPS power, outbound connectivity, DNS, the timers and the Healthchecks.io
   delivery path first. Direct and Push can keep serving on Cloudflare during a VPS outage.
 - **One check stops.** Look for `Failed at` in its journal. Compare the named stage with the table. If a probe
   passes but delivery fails, check outbound HTTPS and the matching private ping configuration. Never paste
@@ -130,22 +128,20 @@ restore it. Preserve the following files in a protected operator backup before r
 | `/usr/local/sbin/octoboard-health` | Root-owned executable probe script, mode 0700 |
 | `/etc/systemd/system/octoboard-health@.service` and `octoboard-health@.timer` in the same directory | Service and timer templates |
 | `/etc/octoboard-health/checks` | Private `ingress` and `relay` ping IDs |
-| `/etc/octoboard-health/workers` | Private `direct` and `push` ping IDs |
 
 1. Restore the script and units from the trusted host or backup. Check Python 3.12, systemd, Docker CLI,
    OpenSSL, `ss` and the system CA store. Review the configured container names, IP, DNS, TLS names,
    certificate paths, service names, router labels, origins and ports against the new deployment.
-2. Keep `/etc/octoboard-health` root-only (0700) and both files root-owned (0600). Each file has two lines,
+2. Keep `/etc/octoboard-health` root-only (0700) and its `checks` file root-owned (0600). Use two lines,
    one instance name and its private UUID per line, separated by whitespace. If replacing checks, create
    separate checks with the settings above, assign the verified integration and store the IDs privately.
-3. Run `systemctl daemon-reload`, then run `--probe` for all four instances. Resolve failures before switching.
+3. Run `systemctl daemon-reload`, then run `--probe` for both MCP instances. Resolve failures before switching.
    Stop and disable the old timers at cutover. Two senders sharing one check can conceal a failed replacement.
 4. On the new host run the following commands. Confirm that each timer is enabled, at least two successive
    runs succeed in the journal and each Last Ping advances on the dashboard.
 
 ```sh
-systemctl enable --now octoboard-health@direct.timer octoboard-health@push.timer \
-  octoboard-health@ingress.timer octoboard-health@relay.timer
+systemctl enable --now octoboard-health@ingress.timer octoboard-health@relay.timer
 systemctl list-timers --all 'octoboard-health*'
 ```
 
