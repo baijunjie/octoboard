@@ -10,11 +10,18 @@ import { TEST_PROVIDERS } from "./testProviders";
 
 /** A `Daemon` over a store that starts at `state` (with the providers a daemon serves, unless it names its own), whose requests are rejected unless the test gives
  * its own `request` (a plain handler, see `looseRequestSender`), and whose other members do nothing. `overrides`
- * replace members as they are. */
-export function testDaemon({ state, request = () => Promise.reject(new Error("no daemon")), ...overrides }: { state?: Partial<State>; request?: RequestHandler } & Partial<Omit<Daemon, "request">> = {}): Daemon {
+ * replace members as they are. What a dialog on screen sends of itself (`publish_client_dialog`, `withdraw_client_dialog`)
+ * is acknowledged without reaching `request`, so that a test counting its requests sees only those of what it tests;
+ * with `lentDialogs` they reach it too. */
+export function testDaemon({ state, request = () => Promise.reject(new Error("no daemon")), lentDialogs = false, ...overrides }: { state?: Partial<State>; request?: RequestHandler; lentDialogs?: boolean } & Partial<Omit<Daemon, "request">> = {}): Daemon {
   return {
     store: createStateStore({ providers: TEST_PROVIDERS, agentAvailability: availabilityOf(state?.providers ?? TEST_PROVIDERS), ...state }),
-    request: looseRequestSender(request),
+    // A proxy, so that a test's mock still reads as one at `daemon.request`.
+    request: looseRequestSender(new Proxy(request, {
+      apply: (target, self, [body]: [ClientRequestBody]) => !lentDialogs && (body.type === "publish_client_dialog" || body.type === "withdraw_client_dialog")
+        ? Promise.resolve({ type: "ack", id: null })
+        : Reflect.apply(target, self, [body]),
+    })),
     showNotice: () => {},
     onNotification: () => () => {},
     onImportProgress: () => () => {},
@@ -22,6 +29,7 @@ export function testDaemon({ state, request = () => Promise.reject(new Error("no
     onMemoryChange: () => () => {},
     onExtensionChange: () => () => {},
     onScheduledTaskRun: () => () => {},
+    onClientDialogAnswered: () => () => {},
     dismissTrustPrompt: () => {},
     reconnect: () => {},
     terminalUrl: () => "",

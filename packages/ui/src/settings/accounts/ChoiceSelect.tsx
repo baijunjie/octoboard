@@ -68,6 +68,7 @@ export function ChoiceSelect({ agent, descriptor, choices, defaultValue, label, 
       />
       {confirming !== undefined && (
         <ConfirmDialog
+          lending="local"
           title={copy.text(`confirm.${confirming}.title`) ?? choiceLabel(confirming)}
           message={<p>{copy.node(`confirm.${confirming}.consequence`) ?? copy.node(`confirm.${confirming}.message`) ?? <Message id="settings.accounts.setting.confirmMessage" params={{ setting: <InlineReference dir="auto" wrap>{heading}</InlineReference>, choice: <InlineReference dir="auto" wrap>{choiceLabel(confirming)}</InlineReference>, agent: <ProviderName agent={agent} /> }} />}</p>}
           confirmLabel={choiceLabel(confirming)}

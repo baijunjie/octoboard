@@ -85,11 +85,11 @@ An approval applies the checked change. Success returns `project`, `path` and a 
 directory. A refusal, withdrawal or timeout leaves the project and files alone. See "How a request ends"
 in `docs/product/session-requests.md`.
 
-An external app can decide a pending request as the user (see "Session tools" in
-`docs/product/external-mcp.md`). For `action: "migrate_project"`, review `migration.source`,
-`migration.destination` and `migration.check` from `list_session_requests`. Confirm the intended project
-with the user if the URLs differ or its identity is unknown. Call `answer_session_request` with that
-`request_id` and `approve` set to `true` or `false`. The first answer consumes the request. An answer
-to a request already answered can return `session_request_answered`. A withdrawn or expired request
-returns `session_request_not_waiting`. Neither the external nor the session MCP tool `update_project`
+An external app can answer the pending request as the user, but cannot start a migration (see "Answering an action"
+in `docs/product/external-mcp-pending-actions.md`). `list_pending_actions` lists it as a `session_request` whose
+`details` have `action` `migrate_project` and `migration` with `source`, `destination` and `check`. Its `effect`
+says whether approving moves the files, copies them or changes only the stored path. Confirm the intended project
+with the user if the URLs differ or its identity is unknown. Answer with `answer_pending_action` and the `choice`
+`approve` or `decline`. The first answer consumes the request. An answer to a request already answered, withdrawn or
+expired does nothing and says it is no longer pending. Neither the external nor the session MCP tool `update_project`
 can change a project's directory.

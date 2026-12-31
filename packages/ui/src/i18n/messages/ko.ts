@@ -816,6 +816,7 @@ export const ko: Translation<"other"> = {
   "daemon.no_merge_base": "{left}과(와) {right}에 공통 커밋이 없어 비교할 수 없습니다.",
   "daemon.no_merge_base_shallow": "{left}과(와) {right}의 공통 커밋을 찾지 못했습니다. 이 저장소는 얕은 복제이므로 공통 커밋을 보여 줄 이력이 없을 수 있습니다.",
   "daemon.invalid_change": "이 변경 사항에는 읽을 수 있는 내용이 없습니다.",
+  "daemon.client_dialog_refused": "이 {appWindow}의 대화상자를 다른 앱에 게시하지 못했습니다.",
   "daemon.clean_filtered": "{path}이(가) {filter} clean 필터를 거치므로 이 변경 사항의 원본 내용을 읽을 수 없습니다.",
   "daemon.git_failed": "{git}에서 읽지 못했습니다: {detail}",
   "daemon.terminal_input_lost": "모든 입력을 수신하기 전에 터미널 연결이 끊어졌습니다. 계속하기 전에 터미널의 입력 줄을 확인해 주세요.",

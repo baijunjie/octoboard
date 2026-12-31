@@ -353,6 +353,8 @@ Only a wait that ends with the same revision sets `timed_out` to true. Deleting 
 during the wait ends the call with an error.
 
 Terminal output, history entries, process changes and branch changes alone do not wake a wait.
+For an external MCP client, a change to the session's `pending_actions` does (see "The list of pending actions" in
+`docs/product/external-mcp-pending-actions.md`).
 Even on timeout, check `recent_output` or call `read_session_history` to follow work within a turn.
 
 `get_session` returns the session's most recent output in `recent_output`, with terminal escape sequences and
@@ -466,9 +468,9 @@ And each record carries what tells sessions apart and what an owner decides on:
 
 - `display_title`, the full name the user's session list shows (see "Displayed names" in
   `docs/product/session-titles.md`), so a session the user calls by that name can be matched to a record.
-- `agent_session_id`, the agent's own id of the conversation, `null` until the agent has reported one. It is what
-  `request_resume_session` takes as its `conversation` (see `docs/product/requests-to-resume-a-conversation.md`), which
-  the tool's description still says to use only when the user asked for that conversation.
+- `agent_session_id` (`conversation` for an external MCP client), the agent's own id of the conversation, `null` until
+  the agent has reported one. It is what `request_resume_session` takes as its `conversation` (see
+  `docs/product/requests-to-resume-a-conversation.md`), which the tool's description still says to use only when the user asked for that conversation.
 - `origin` is `session` when another session called `open_session`. It is `user` when the user opened
   the session in the app or through external MCP, or approved `request_session` or
   `request_resume_session`. A session that takes another's place in a handoff carries the original's.

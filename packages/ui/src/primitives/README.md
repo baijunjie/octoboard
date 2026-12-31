@@ -60,7 +60,8 @@ application writes such a part itself (a tag drawn outside a tag group, a group'
   filters out of item props) and its description link (`patchItemAria` links a description that arrives after the item
   mounted), `activateMenuItem` (runs an item as its keyboard activation does), `useTabPanelLink`
   (makes an element of the caller's own the panel of a tab, under the ids react-aria gave the tab),
-  `settleUnknownModality` (reads react-aria's private interaction modality to settle an unknown one) and
+  `settleUnknownModality` (reads react-aria's private interaction modality to settle an unknown one),
+  `pressByScript` (presses a button by script and keeps the pointer's modality) and
   `scrollTreeAndRender` (scrolls a `Tree` by script and has its virtualizer render the rows in view at once).
 - **The library's DOM markers and states are read through the layer.** `itemKeyOf` / `itemKeySelector` (a collection
   item's key), `topLayerProps` / `closestTopLayer` / `clearTopLayer` and `liveAnnouncerProps` (what a modal's hiding of

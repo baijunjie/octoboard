@@ -7,6 +7,8 @@ import { FadedScroller, useFadeRegion } from "../scroll/scrollFade";
 import { useT } from "../../i18n/react";
 import type { AcknowledgementView } from "../alerts/errorAlerts";
 import { dialogAround } from "./dialogElement";
+import { dialogChoice, type DialogLending } from "./dialogSnapshot";
+import { useLentDialog } from "./lentDialog";
 import { ErrorAlertBody, alertTitle } from "./ErrorAlertBody";
 import { useEscapeWhileTooltipOpen } from "./useEscapeWhileTooltipOpen";
 import { useHeightMotion } from "./useHeightMotion";
@@ -80,6 +82,9 @@ let openDialogs = 0;
  * `TextInput` mark that control with `openingFocus`, which is where focus comes back to when an
  * acknowledged alert leaves it nowhere to return (`focusAfterLoss`); a field built from HeroUI's own
  * parts marks itself.
+ *
+ * Every dialog is lent to the external applications that act for the user while it is the one on top (`useLentDialog`,
+ * as `lending` says); a button one of them may press is marked with `dialogChoice`.
  */
 function DialogFrame({
   title,
@@ -104,7 +109,11 @@ function DialogFrame({
   topLayerAtMount,
   fullScreen = false,
   describedBy,
+  lending = "title",
 }: {
+  /** How much of the dialog an external application is lent: its title alone unless the caller says more
+   * (`DialogLending`), so that a form is closed, with what was typed into it, only by the person at the device. */
+  lending?: DialogLending;
   /** Text, or an element for a title that needs markup of its own (a file name kept left to right). */
   title: string | React.ReactElement;
   /** Controls beside the title, outside the heading's accessible name. */
@@ -225,6 +234,7 @@ function DialogFrame({
   // together with the title; react-aria only wires up a `slot="description"` Text, which this body
   // is not.
   const bodyId = useId();
+  useLentDialog(dialog, lending, bodyId, busy, resetKey);
   // The body's scroll container is reachable from the keyboard while it scrolls: a dialog whose
   // controls are all in the footer (a long message, a page of text) has nothing in the body to
   // take focus, and the arrow keys and Page Down would otherwise move nothing. It is named by the
@@ -331,7 +341,7 @@ function DialogFrame({
       <span ref={markerRef} hidden />
       {/* Named explicitly so it always matches the tooltip. */}
       <Tooltip content={t("common.close")}>
-        <ModalCloseButton label={t("common.close")} className={fullScreen ? "top-2 end-3" : undefined} />
+        <ModalCloseButton label={t("common.close")} data-dialog-close className={fullScreen ? "top-2 end-3" : undefined} />
       </Tooltip>
       {onSubmit ? (
       // A key held down repeats: the press that opened the dialog (a menu item takes Enter and
@@ -417,6 +427,9 @@ export function Dialog({ failure, ...props }: DialogFrameProps & {
   return (
     <DialogFrame
       failing
+      // A failure is only acknowledged, whatever its dialog asked; one that shows the user's own unsent text is not
+      // acknowledged for them.
+      lending={props.lending === "local" ? "local" : failure.attached ? "readable" : "confirmable"}
       size={props.size}
       fullScreen={props.fullScreen}
       alert={props.alert}
@@ -427,7 +440,7 @@ export function Dialog({ failure, ...props }: DialogFrameProps & {
       onClose={acknowledge}
       headerLeading={<ModalStatusIcon status="danger" />}
       title={alertTitle(t, failure)}
-      footer={<Button ref={acknowledgeRef} {...openingFocus(!focusesItself)} variant="danger" onPress={acknowledge}>{t("error.acknowledge")}</Button>}
+      footer={<Button ref={acknowledgeRef} {...openingFocus(!focusesItself)} {...dialogChoice("acknowledge", "dismiss")} variant="danger" onPress={acknowledge}>{t("error.acknowledge")}</Button>}
       describedBy={failure.attached ? descriptionId : undefined}
     >
       <ErrorAlertBody alert={failure} descriptionId={failure.attached ? descriptionId : undefined} />

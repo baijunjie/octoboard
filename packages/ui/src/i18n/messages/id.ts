@@ -802,6 +802,7 @@ export const id: Translation<"other"> = {
   "daemon.no_merge_base": "{left} dan {right} tidak memiliki commit bersama, sehingga tidak ada titik awal perbandingan.",
   "daemon.no_merge_base_shallow": "Tidak ditemukan commit bersama antara {left} dan {right}. Repositori ini adalah klon dangkal, sehingga riwayat yang memuatnya mungkin tidak tersedia.",
   "daemon.invalid_change": "Perubahan ini tidak merujuk apa pun yang dapat dibaca.",
+  "daemon.client_dialog_refused": "Dialog di jendela ini tidak dapat dipublikasikan ke aplikasi lain.",
   "daemon.clean_filtered": "{path} melewati filter clean {filter}, sehingga konten asal perubahan ini tidak dapat dibaca.",
   "daemon.git_failed": "{git} tidak dapat membaca ini: {detail}",
   "daemon.terminal_input_lost": "Terminal terputus sebelum menerima semua teks yang diketik. Periksa baris input terminal sebelum melanjutkan.",

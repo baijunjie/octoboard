@@ -249,6 +249,10 @@ async fn handle_control(
                     }
                     None => {}
                 }
+                let in_order = matches!(
+                    kind.as_deref(),
+                    Some("publish_client_dialog" | "withdraw_client_dialog")
+                );
                 let state = state.clone();
                 let outbound = outbound.clone();
                 let slot = if matches!(principal, Principal::Paired(_)) {
@@ -263,7 +267,7 @@ async fn handle_control(
                 let caller = caller.clone();
                 let dispatch = admission.grant.clone();
                 let mut delivery = admission.clone();
-                tokio::spawn(async move {
+                let handled = async move {
                     let _slot = slot;
                     let (reply, followup) = answered(request_id(&text), async move {
                         if let Some(grant) = dispatch {
@@ -300,7 +304,13 @@ async fn handle_control(
                     if let Some(followup) = followup {
                         followup.start();
                     }
-                });
+                };
+                // A withdrawal must not overtake the publication it follows. Neither takes long.
+                if in_order {
+                    handled.await;
+                } else {
+                    tokio::spawn(handled);
+                }
             }
             Ok(Message::Close(_)) => break,
             // Control is text-only; binary frames and pings are not ours to interpret. They, and
@@ -314,6 +324,7 @@ async fn handle_control(
     }
 
     gone.cancel();
+    state.client_dialogs.connection_ended();
     forwarder.abort();
     drop(conversations);
     lane.close();

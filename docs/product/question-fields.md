@@ -162,7 +162,7 @@ card's fields are disabled as they are while the answers are being sent.
 
 ## Checking the answers in the daemon
 
-`submit_question_set` checks the answers again, whatever window sent them, and refuses them with `unreadable_request`,
+`submit_question_set` checks the answers again, whatever window or external app sent them, and refuses them with `unreadable_request`,
 leaving the set pending, unless:
 
 - every key names a field of the set, with a string, a number, a boolean or a list of strings as its kind takes;

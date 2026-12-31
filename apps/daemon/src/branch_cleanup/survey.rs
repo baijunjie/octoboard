@@ -185,6 +185,7 @@ pub(super) fn item_of(
         tip: None,
         detail: None,
         cause: None,
+        deletable_once_free: false,
     }
 }
 
@@ -464,6 +465,8 @@ pub(super) fn survey(
             .iter()
             .any(|state| *state != Some(SessionBranchState::Removable) && !refused(state));
         let merged = is_merged(git, &bound.repo, &name);
+        let deletable_once_free =
+            merged && !holder_states.is_empty() && holder_states.iter().all(Option::is_some);
         let state = if stays {
             SessionBranchState::CheckedOut
         } else if !merged {
@@ -476,6 +479,7 @@ pub(super) fn survey(
         branches.push(BranchSurvey {
             item: SessionBranchItem {
                 tip: tip(git, &bound.repo, &name),
+                deletable_once_free,
                 ..item_of(
                     &bound.repo,
                     SessionBranchKind::Branch,

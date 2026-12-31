@@ -1,30 +1,40 @@
 //! The requests over real processes: a stand-in agent whose shell commands each start a
 //! terminal session of their own, as an agent CLI's do.
 
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::{
     long_running, ASK_AFTER, ASK_AFTER_OVERRIDE, COUNT_WAIT_OVERRIDE, LIST_FLOOR_OVERRIDE,
 };
+use crate::coordinator::account_switch::switch_session_account_with;
 use crate::coordinator::handle;
+use crate::coordinator::handoff::{handoff_session_with, Handoff};
+use crate::coordinator::launch::LaunchEdit;
 use crate::platform::proc::ProcessIdentity;
 use crate::processes::ledger::AGENT_CONSOLE_OVERRIDE;
 #[cfg(unix)]
 use crate::protocol::UnkeepableReason;
 use crate::protocol::{
-    error_code, AgentId, CodedError, Event, ProcessTarget, ProcessTree, RequestBody, SessionStatus,
+    error_code, Account, AgentId, CodedError, Event, ProcessTarget, ProcessTree, RequestBody, Role,
+    SessionStatus,
 };
 use crate::state::AppState;
 #[cfg(windows)]
 use crate::test_support::fixture::Steps;
 use crate::test_support::{
-    assert_stops_running, code_of, is_running, kill, project_session, stand_in_starting,
-    wait_for_pid, workspace_with_project_and_accounts, Background, KillOnDrop, StandIn, PATIENCE,
+    assert_stops_running, code_of, is_running, kill, project_session, running_leaving_one,
+    stand_in_launch, stand_in_launch_echoing, stand_in_starting, stops_running, wait_for_pid,
+    within, workspace_with_project_and_accounts, Background, KillOnDrop, Launched, StandIn,
+    PATIENCE,
 };
 #[cfg(unix)]
 use crate::test_support::{detached_sleep_in, perl_write};
+use serde_json::{json, Value};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
 
 /// A stand-in agent for session `id` (with a stored record) that runs, in the background, one
 /// command per file in `pid_files`: a process in a terminal session of its own that writes its pid
@@ -1208,4 +1218,351 @@ async fn a_count_that_waits_too_long_for_another_answers_with_the_last_counts_or
     release.send(()).unwrap();
     holder.join().unwrap();
     second.await.unwrap();
+}
+
+// What a connector's confirmations say of these trees. Here rather than beside the external tools'
+// other tests: how long a tree must have run before an archive or a move shows it is overridden
+// for this module's threads alone, so the connector is served on the test's own.
+
+/// The external MCP endpoint, as a connector reaches it.
+struct Connector {
+    port: u16,
+    token: String,
+}
+
+impl Connector {
+    async fn to(state: &Arc<AppState>) -> Self {
+        let manage = |body| crate::mcp::external::manage(state, None, body);
+        manage(RequestBody::SetExternalMcp { enabled: true })
+            .await
+            .unwrap();
+        let name = "Connector".to_string();
+        let Event::ExternalMcpStatus {
+            address, secret, ..
+        } = manage(RequestBody::IssueExternalMcpToken { name })
+            .await
+            .unwrap()
+        else {
+            panic!("an MCP settings reply");
+        };
+        let port = address
+            .as_deref()
+            .and_then(|address| address.strip_prefix("http://127.0.0.1:"))
+            .and_then(|address| address.strip_suffix("/mcp"))
+            .and_then(|port| port.parse().ok())
+            .expect("a loopback endpoint");
+        Self {
+            port,
+            token: secret.expect("a new token"),
+        }
+    }
+
+    /// The answer of a tool call, or the `error` it was refused with.
+    async fn call(&self, name: &str, arguments: Value) -> Result<Value, Value> {
+        let body = json!({
+            "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": name, "arguments": arguments },
+        })
+        .to_string();
+        let request = format!(
+            "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\
+             Content-Type: application/json\r\nAccept: application/json, text/event-stream\r\n\
+             MCP-Protocol-Version: 2025-06-18\r\nAuthorization: Bearer {}\r\n\
+             Content-Length: {}\r\n\r\n{body}",
+            self.port,
+            self.token,
+            body.len()
+        );
+        let response = tokio::time::timeout(PATIENCE, async {
+            let mut stream = TcpStream::connect(("127.0.0.1", self.port)).await.unwrap();
+            stream.write_all(request.as_bytes()).await.unwrap();
+            let mut response = String::new();
+            stream.read_to_string(&mut response).await.unwrap();
+            response
+        })
+        .await
+        .expect("the MCP response arrived");
+        let (_, body) = response.split_once("\r\n\r\n").expect("an HTTP response");
+        let result = serde_json::from_str::<Value>(body).expect(&response)["result"].clone();
+        let text = result["content"][0]["text"].as_str().expect(body);
+        let mut answer: Value = serde_json::from_str(text).expect(text);
+        if result["isError"] == true {
+            Err(answer["error"].take())
+        } else {
+            Ok(answer)
+        }
+    }
+
+    /// The details of the confirmation a guarded call is answered with, and its id.
+    async fn asked(&self, name: &str, arguments: Value) -> (Value, String) {
+        let mut answer = self.call(name, arguments).await.expect(name);
+        assert_eq!(
+            answer["status"], "confirmation_required",
+            "{name}: {answer}"
+        );
+        let id = answer["action"]["action_id"].as_str().unwrap().to_string();
+        (answer["action"]["details"].take(), id)
+    }
+
+    async fn confirm(&self, action_id: &str) {
+        let arguments = json!({ "action_id": action_id, "choice": "confirm" });
+        let done = self.call("answer_pending_action", arguments).await;
+        assert_eq!(done.unwrap()["status"], "done");
+    }
+}
+
+/// Whether each process of a confirmation's list `field` would stop, and can be kept.
+fn outcomes(details: &Value, field: &str) -> BTreeMap<String, (Value, Value)> {
+    details[field]
+        .as_array()
+        .unwrap_or_else(|| panic!("no {field}: {details}"))
+        .iter()
+        .map(|process| {
+            let id = process["process"].as_str().unwrap().to_string();
+            (
+                id,
+                (process["stops"].clone(), process["can_be_kept"].clone()),
+            )
+        })
+        .collect()
+}
+
+fn outcome(stops: bool, can_be_kept: bool) -> (Value, Value) {
+    (json!(stops), json!(can_be_kept))
+}
+
+fn tree_of(trees: &[ProcessTree], pid: i32) -> String {
+    let prefix = format!("{pid}:");
+    let tree = trees.iter().find(|tree| tree.id.starts_with(&prefix));
+    tree.unwrap_or_else(|| panic!("no tree of {pid}: {trees:?}"))
+        .id
+        .clone()
+}
+
+#[tokio::test]
+async fn a_connectors_confirmation_stops_every_tree_but_a_kept_one_that_can_be_kept() {
+    let (state, dir) = workspace_with_project_and_accounts("process-connector-keep");
+    let (live, pids) = agent_with(&state, "s1", &[&dir.join("one"), &dir.join("two")]);
+    crate::coordinator::exit_watch::watch_exit(&state, (*live).clone());
+    let _guard = KillOnDrop(pids.clone());
+    ASK_AFTER_OVERRIDE.set(Some(Duration::ZERO));
+    let trees = sleeping_trees_when(&state, session_s1, 2).await;
+    let (kept, shared) = (tree_of(&trees, pids[0]), tree_of(&trees, pids[1]));
+    // The second shares its agent's console, so it ends with the agent whatever keeps it.
+    let on_console = ProcessIdentity::parse(&shared).unwrap();
+    AGENT_CONSOLE_OVERRIDE.lock().unwrap().push(on_console);
+    let connector = Connector::to(&state).await;
+    let archive = |keep: &[&str]| json!({ "session": "s1", "keep_processes": keep });
+
+    let refused = connector
+        .call("archive_session", archive(&[&kept, &shared]))
+        .await
+        .expect_err("an unkeepable tree");
+    assert_eq!(refused["code"], "process_shares_agent_console", "{refused}");
+    let refused = connector
+        .call("archive_session", archive(&["1:2"]))
+        .await
+        .expect_err("an unknown tree");
+    assert!(
+        refused["message"].as_str().unwrap().contains("1:2"),
+        "{refused}"
+    );
+    let waiting = connector.call("list_pending_actions", json!({})).await;
+    assert_eq!(waiting.unwrap()["actions"], json!([]));
+
+    let (details, _) = connector.asked("archive_session", archive(&[])).await;
+    assert_eq!(
+        outcomes(&details, "processes"),
+        BTreeMap::from([
+            (kept.clone(), outcome(true, true)),
+            (shared.clone(), outcome(true, false)),
+        ])
+    );
+    let (details, _) = connector
+        .asked(
+            "delete_project",
+            json!({ "project": "project-1", "stop_sessions": true }),
+        )
+        .await;
+    let removal = outcomes(&details, "processes");
+    assert!(removal.contains_key(&kept) && removal.contains_key(&shared));
+    assert!(
+        removal.values().all(|(stops, _)| *stops == true),
+        "{details}"
+    );
+
+    let (details, action) = connector.asked("archive_session", archive(&[&kept])).await;
+    assert_eq!(
+        outcomes(&details, "processes"),
+        BTreeMap::from([
+            (kept.clone(), outcome(false, true)),
+            (shared.clone(), outcome(true, false)),
+        ])
+    );
+    assert!(is_running(pids[0]) && is_running(pids[1]));
+    // The stand-in's console takes nothing with it, so from here the tree is stopped as any other.
+    AGENT_CONSOLE_OVERRIDE
+        .lock()
+        .unwrap()
+        .retain(|shared| *shared != on_console);
+    connector.confirm(&action).await;
+    assert!(stops_running(&state, pids[1]).await);
+    assert!(is_running(pids[0]), "the kept tree was stopped");
+}
+
+#[tokio::test]
+async fn a_connectors_confirmation_says_a_hub_sessions_tree_stops_though_named_to_keep() {
+    let (state, dir) = workspace_with_project_and_accounts("process-connector-hub-keep");
+    let (_hub, hub_pid) = workspace_agent(&state, &dir.join("hub-child"));
+    let (live, pids) = agent_with(&state, "s1", &[&dir.join("one")]);
+    crate::coordinator::exit_watch::watch_exit(&state, (*live).clone());
+    let _guard = KillOnDrop(vec![hub_pid, pids[0]]);
+    state
+        .store
+        .set_binding("s1", None, "hub", Role::Worker, false, false)
+        .unwrap()
+        .expect("bound");
+    ASK_AFTER_OVERRIDE.set(Some(Duration::ZERO));
+    let of_hub = tree_of(&sleeping_trees_when(&state, session_hub, 1).await, hub_pid);
+    let of_project = tree_of(&sleeping_trees_when(&state, session_s1, 1).await, pids[0]);
+    let connector = Connector::to(&state).await;
+
+    let (details, action) = connector
+        .asked(
+            "archive_session",
+            json!({ "session": "hub", "keep_processes": [of_hub, of_project] }),
+        )
+        .await;
+    assert_eq!(
+        outcomes(&details, "processes"),
+        BTreeMap::from([
+            (of_hub, outcome(true, true)),
+            (of_project, outcome(false, true)),
+        ])
+    );
+    connector.confirm(&action).await;
+    assert!(stops_running(&state, hub_pid).await);
+    assert!(
+        is_running(pids[0]),
+        "the project session's tree was stopped"
+    );
+}
+
+fn session_s() -> ProcessTarget {
+    ProcessTarget::Session {
+        session_id: "s".to_string(),
+    }
+}
+
+fn listed(details: &Value, field: &str) -> Vec<String> {
+    outcomes(details, field).into_keys().collect()
+}
+
+fn running_under(state: &Arc<AppState>, session: &str) -> Vec<String> {
+    let trees = state
+        .process_ledger
+        .trees_of_sessions(&[session.to_string()], Duration::ZERO);
+    trees.into_iter().map(|tree| tree.id).collect()
+}
+
+// The confirmed moves are made here with stand-ins for the agents, which answering the
+// confirmations would launch for real.
+#[tokio::test]
+async fn a_connectors_confirmation_of_a_move_lists_the_trees_that_then_go_with_the_session() {
+    let (state, dir) = workspace_with_project_and_accounts("process-connector-moves");
+    std::fs::create_dir_all(dir.join("no-such-project")).unwrap();
+    std::fs::create_dir_all(dir.join("claude-b")).unwrap();
+    state
+        .store
+        .insert_account(&Account {
+            id: "claude-b".to_string(),
+            agent: AgentId::CLAUDE,
+            name: "claude-b".to_string(),
+            config_dir: dir.join("claude-b").to_string_lossy().into_owned(),
+            share_default_config: false,
+            share_default_config_incomplete: false,
+            disabled: false,
+            versions: Default::default(),
+        })
+        .unwrap();
+    let mut session = project_session("s", AgentId::CLAUDE, SessionStatus::Idle);
+    session.account_id = Some("claude-a".to_string());
+    session.has_conversation = true;
+    state.store.insert_session(&session).unwrap();
+    let (_first, child) = running_leaving_one(&state, &dir, "s");
+    let _guard = KillOnDrop(vec![child]);
+    ASK_AFTER_OVERRIDE.set(Some(Duration::ZERO));
+    let tree = tree_of(&sleeping_trees_when(&state, session_s, 1).await, child);
+    let connector = Connector::to(&state).await;
+    let started = Arc::new(Mutex::new(Vec::<StandIn>::new()));
+    let launches = Arc::new(Mutex::new(Vec::<Launched>::new()));
+
+    let (details, _) = connector
+        .asked(
+            "switch_session_account",
+            json!({ "session": "s", "account": "claude-b" }),
+        )
+        .await;
+    assert_eq!(
+        listed(&details, "processes_carried_over"),
+        std::slice::from_ref(&tree)
+    );
+    switch_session_account_with(
+        &state,
+        "s",
+        Some(Some("claude-b".to_string())),
+        None,
+        None,
+        LaunchEdit::default(),
+        || Ok(HashMap::new()),
+        stand_in_launch(&started, &launches, || {}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(running_under(&state, "s"), std::slice::from_ref(&tree));
+    assert!(is_running(child));
+
+    let (details, _) = connector
+        .asked(
+            "handoff_session",
+            json!({ "session": "s", "agent": "codex" }),
+        )
+        .await;
+    assert_eq!(
+        listed(&details, "processes_moving"),
+        std::slice::from_ref(&tree)
+    );
+    let moved = handoff_session_with(
+        &state,
+        Handoff {
+            session: "s".to_string(),
+            agent: AgentId::CODEX,
+            account: None,
+            model: None,
+            effort: None,
+            compatibility: Default::default(),
+            title: None,
+            note: None,
+            asked_by: None,
+            terminal_appearance: None,
+        },
+        stand_in_launch_echoing(&started, &launches, "handoff-input-ready", || {}),
+    )
+    .await
+    .unwrap();
+    // The trees go over once the original's process has ended.
+    let (watched, receiving) = (state.clone(), moved.receiving.id.clone());
+    let went = within(PATIENCE, move || {
+        watched.process_ledger.tick_now();
+        running_under(&watched, &receiving) == [tree.as_str()]
+    })
+    .await;
+    assert!(
+        went,
+        "{:?} under the receiving session, {:?} under the original",
+        running_under(&state, &moved.receiving.id),
+        running_under(&state, "s")
+    );
+    assert!(running_under(&state, "s").is_empty());
+    assert!(is_running(child));
 }

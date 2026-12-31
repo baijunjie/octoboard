@@ -132,17 +132,29 @@ pub(crate) fn owner_refusal(
 /// write; refused ([`error_code::SESSION_CHANGING`]) when a launch, a resume, a handoff, a transfer
 /// of branches, a switch or another binding change of it is under way.
 fn claim_for_binding(state: &Arc<AppState>, session_id: &str) -> Result<crate::state::LaunchClaim> {
-    state.begin_switch(session_id).map_err(|_| {
-        CodedError::raised(
-            error_code::SESSION_CHANGING,
-            format!(
-                "`{session_id}` is being started, resumed, handed off, switched to another \
-                 account, having its branches transferred or having its owner changed, so its \
-                 owner cannot change now: look again once that is done"
-            ),
-            &[("session", session_id)],
-        )
-    })
+    state
+        .begin_switch(session_id)
+        .map_err(|_| session_changing(session_id))
+}
+
+/// Refuses as a binding change of the session would for a claim on it, taking none: for a caller
+/// that is to ask the user about the change first.
+pub(crate) fn refuse_if_claimed(state: &AppState, session_id: &str) -> Result<()> {
+    state
+        .refuse_if_claimed(session_id)
+        .map_err(|_| session_changing(session_id))
+}
+
+fn session_changing(session_id: &str) -> anyhow::Error {
+    CodedError::raised(
+        error_code::SESSION_CHANGING,
+        format!(
+            "`{session_id}` is being started, resumed, handed off, switched to another \
+             account, having its branches transferred or having its owner changed, so its \
+             owner cannot change now: look again once that is done"
+        ),
+        &[("session", session_id)],
+    )
 }
 
 /// Refuses ([`error_code::SESSION_OWNER_CHANGING`]) when `owner_id`, the owner a binding change
@@ -167,28 +179,14 @@ fn refuse_if_owner_claimed(state: &Arc<AppState>, session_id: &str, owner_id: &s
     Ok(())
 }
 
-/// Binds the unbound project session `session_id` to `owner_id`, at its own request or the user's,
-/// and tells every client. Bound to a hub session it stays a coordinator, keeping the sessions
-/// it started and the tools it drives them with; bound to a project session it becomes a worker,
-/// which only one with no sessions of its own may (see [`owner_refusal`]).
-///
-/// Refused, with nothing changed, for a session or an owner under a claim (see
-/// [`claim_for_binding`], [`refuse_if_owner_claimed`]), a hub session
-/// ([`error_code::HUB_SESSION_NEVER_BOUND`]), an archived one
-/// ([`error_code::SESSION_ARCHIVED`]), a session that is already bound
-/// ([`error_code::SESSION_ALREADY_BOUND`]), and an owner [`owner_refusal`] refuses, or that stopped
-/// being able to own the session while the binding was being made, the owner being looked at but
-/// not claimed ([`error_code::OWNER_CANNOT_OWN`]). Returns the session as it is now bound, the
-/// owner as it was checked, and whether the session has a process to be told in; one that has none
-/// (only the user binds a session that is not running) is left owed the notice for its next
-/// launch, decided while the claim is held and recorded by the binding write itself.
-pub fn bind_session(
+/// Refuses a binding [`bind_session`] would refuse as the sessions now stand, for it and for a
+/// caller that is to ask the user about the binding first. Returns the owner.
+pub(crate) fn check_binding(
     state: &Arc<AppState>,
-    session_id: &str,
+    session: &Session,
     owner_id: &str,
-) -> Result<(Session, Session, bool)> {
-    let _claim = claim_for_binding(state, session_id)?;
-    let session = state.session_record(session_id)?;
+) -> Result<Session> {
+    let session_id = session.id.as_str();
     let params = [("session", session_id), ("owner", owner_id)];
     if session.kind == SessionKind::Hub {
         return Err(CodedError::raised(
@@ -219,13 +217,40 @@ pub fn bind_session(
     }
     refuse_if_owner_claimed(state, session_id, owner_id)?;
     let owner = state.session_record(owner_id)?;
-    if let Some(reason) = owner_refusal(state, &session, &owner)? {
+    if let Some(reason) = owner_refusal(state, session, &owner)? {
         return Err(CodedError::raised(
             error_code::OWNER_CANNOT_OWN,
             reason,
             &params,
         ));
     }
+    Ok(owner)
+}
+
+/// Binds the unbound project session `session_id` to `owner_id`, at its own request or the user's,
+/// and tells every client. Bound to a hub session it stays a coordinator, keeping the sessions
+/// it started and the tools it drives them with; bound to a project session it becomes a worker,
+/// which only one with no sessions of its own may (see [`owner_refusal`]).
+///
+/// Refused, with nothing changed, for a session or an owner under a claim (see
+/// [`claim_for_binding`], [`refuse_if_owner_claimed`]), a hub session
+/// ([`error_code::HUB_SESSION_NEVER_BOUND`]), an archived one
+/// ([`error_code::SESSION_ARCHIVED`]), a session that is already bound
+/// ([`error_code::SESSION_ALREADY_BOUND`]), and an owner [`owner_refusal`] refuses, or that stopped
+/// being able to own the session while the binding was being made, the owner being looked at but
+/// not claimed ([`error_code::OWNER_CANNOT_OWN`]). Returns the session as it is now bound, the
+/// owner as it was checked, and whether the session has a process to be told in; one that has none
+/// (only the user binds a session that is not running) is left owed the notice for its next
+/// launch, decided while the claim is held and recorded by the binding write itself.
+pub fn bind_session(
+    state: &Arc<AppState>,
+    session_id: &str,
+    owner_id: &str,
+) -> Result<(Session, Session, bool)> {
+    let _claim = claim_for_binding(state, session_id)?;
+    let session = state.session_record(session_id)?;
+    let owner = check_binding(state, &session, owner_id)?;
+    let params = [("session", session_id), ("owner", owner_id)];
     // Under a hub session it stays the coordinator it is; under a project session it becomes
     // a worker, which may then have no sessions of its own.
     let to_hub = owner.kind == SessionKind::Hub;
@@ -372,6 +397,42 @@ pub fn transfer_session(
     Ok((bound, owner, running))
 }
 
+/// Refuses a release [`release_session`] would refuse as the session now stands, for it and for a
+/// caller that is to ask the user about the release first. Returns the owner it is bound to.
+pub(crate) fn check_release<'a>(
+    state: &Arc<AppState>,
+    session: &'a Session,
+    owner_id: Option<&str>,
+) -> Result<&'a str> {
+    let session_id = session.id.as_str();
+    if session.kind == SessionKind::Hub {
+        return Err(CodedError::raised(
+            error_code::HUB_SESSION_NEVER_BOUND,
+            format!(
+                "`{session_id}` is a hub session, which is never bound, so it has no owner \
+                 to be released from"
+            ),
+            &[("session", session_id)],
+        ));
+    }
+    let Some(current) = session.bound_to.as_deref() else {
+        return Err(CodedError::raised(
+            error_code::SESSION_NOT_BOUND,
+            format!("`{session_id}` is not bound to any owner, so there is nothing to release"),
+            &[("session", session_id)],
+        ));
+    };
+    if let Some(owner) = owner_id.filter(|owner| *owner != current) {
+        return Err(CodedError::raised(
+            error_code::SESSION_NOT_BOUND_TO_OWNER,
+            format!("`{session_id}` is not bound to `{owner}`, so it is not its to release"),
+            &[("session", session_id), ("owner", owner)],
+        ));
+    }
+    refuse_if_owner_claimed(state, session_id, current)?;
+    Ok(current)
+}
+
 /// What [`release_session`] did.
 #[derive(Debug)]
 pub struct Released {
@@ -407,31 +468,7 @@ pub fn release_session(
 ) -> Result<Released> {
     let _claim = claim_for_binding(state, session_id)?;
     let session = state.session_record(session_id)?;
-    if session.kind == SessionKind::Hub {
-        return Err(CodedError::raised(
-            error_code::HUB_SESSION_NEVER_BOUND,
-            format!(
-                "`{session_id}` is a hub session, which is never bound, so it has no owner \
-                 to be released from"
-            ),
-            &[("session", session_id)],
-        ));
-    }
-    let Some(current) = session.bound_to.as_deref() else {
-        return Err(CodedError::raised(
-            error_code::SESSION_NOT_BOUND,
-            format!("`{session_id}` is not bound to any owner, so there is nothing to release"),
-            &[("session", session_id)],
-        ));
-    };
-    if let Some(owner) = owner_id.filter(|owner| *owner != current) {
-        return Err(CodedError::raised(
-            error_code::SESSION_NOT_BOUND_TO_OWNER,
-            format!("`{session_id}` is not bound to `{owner}`, so it is not its to release"),
-            &[("session", session_id), ("owner", owner)],
-        ));
-    }
-    refuse_if_owner_claimed(state, session_id, current)?;
+    let current = check_release(state, &session, owner_id)?;
     let running = owner_notices::is_running(state, &session);
     let released = state
         .store

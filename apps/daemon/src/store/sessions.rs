@@ -91,6 +91,12 @@ pub(super) const SESSION_COLUMNS: &str =
                                observed_model, observed_effort, last_turn_abnormal, compatibility,
                                record_roots, send_mode, status_changed_at, default_title";
 
+/// The session `?1` while it is unused (see `Store::delete_session_if_unused`), `?2` being the
+/// origin of one the user opened.
+const UNUSED_SESSION: &str = "id = ?1 AND has_conversation = 0
+    AND (bound_to IS NULL OR origin = ?2)
+    AND NOT EXISTS (SELECT 1 FROM sessions WHERE bound_to = ?1)";
+
 impl Store {
     pub(crate) fn session_working_directory(&self, session: &Session) -> Result<PathBuf> {
         match &session.project_id {
@@ -948,18 +954,21 @@ impl Store {
         Ok(self
             .lock()
             .query_row(
-                &format!(
-                    "DELETE FROM sessions
-                     WHERE id = ?1 AND has_conversation = 0
-                       AND (bound_to IS NULL OR origin = ?2)
-                       AND NOT EXISTS (SELECT 1 FROM sessions WHERE bound_to = ?1)
-                     RETURNING {SESSION_COLUMNS}"
-                ),
+                &format!("DELETE FROM sessions WHERE {UNUSED_SESSION} RETURNING {SESSION_COLUMNS}"),
                 params![id, enum_to_text(&Origin::User)],
                 read_session,
             )
             .optional()?
             .flatten())
+    }
+
+    /// Whether [`Self::delete_session_if_unused`] would delete the session.
+    pub fn is_session_unused(&self, id: &str) -> Result<bool> {
+        Ok(self.lock().query_row(
+            &format!("SELECT EXISTS (SELECT 1 FROM sessions WHERE {UNUSED_SESSION})"),
+            params![id, enum_to_text(&Origin::User)],
+            |row| row.get(0),
+        )?)
     }
 
     pub fn get_session(&self, id: &str) -> Result<Option<Session>> {

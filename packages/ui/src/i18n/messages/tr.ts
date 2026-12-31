@@ -820,6 +820,7 @@ export const tr: Translation<"one" | "other"> = {
   "daemon.no_merge_base": "{left} ve {right} ortak bir işlemeye sahip olmadığından karşılaştırma başlatılamaz.",
   "daemon.no_merge_base_shallow": "{left} ve {right} için ortak işleme bulunamadı. Bu depo sığ bir klon olduğundan ortak işlemeyi gösterecek geçmiş eksik olabilir.",
   "daemon.invalid_change": "Bu değişiklik okunabilir bir öğe belirtmiyor.",
+  "daemon.client_dialog_refused": "Bu pencerenin bir iletişim kutusu diğer uygulamalara yayımlanamadı.",
   "daemon.clean_filtered": "{path}, {filter} temizleme filtresinden geçtiğinden bu değişikliğin oluşturulduğu içerik okunamıyor.",
   "daemon.git_failed": "{git} bunu okuyamadı: {detail}",
   "daemon.terminal_input_lost": "Yazılanların tamamı alınmadan terminalin bağlantısı kesildi. Devam etmeden önce terminalin giriş satırını kontrol edin.",

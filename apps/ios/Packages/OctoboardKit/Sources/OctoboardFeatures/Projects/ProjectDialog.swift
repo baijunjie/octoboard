@@ -131,6 +131,7 @@ struct ProjectDialog: View {
       }
     }
     .dialogFailure($failure)
+    .lendingForm(l.shared(editing == nil ? "dialog.project.add" : "dialog.project.edit"), on: client)
     .task(id: detectionKey) { await detect() }
     .onChange(of: editing.flatMap { client.store.projects[$0.id] }) { _, stored in
       guard let stored else { return }

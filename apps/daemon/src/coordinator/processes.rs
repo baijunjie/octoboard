@@ -303,26 +303,25 @@ pub async fn keep(state: &Arc<AppState>, ids: Vec<String>) -> Result<Vec<String>
             .keep_trees(&ids, &projects, &session_projects)
     })
     .await?;
-    kept.map_err(|Unkeepable { reason, pid, name }| {
-        let (code, message) = match reason {
-            UnkeepableReason::AgentConsole => (
-                error_code::PROCESS_SHARES_AGENT_CONSOLE,
-                "This process shares the agent's own conversation view, so it ends with the \
-                 session and cannot be kept. Start it in a window of its own to keep it running.",
-            ),
-            UnkeepableReason::AgentCommandGroup => (
-                error_code::PROCESS_IN_AGENT_COMMAND_GROUP,
-                "This process runs inside one of the agent's running commands, so it ends with \
-                 the session and cannot be kept. Start it detached from the agent, in a new \
-                 session (for example with `setsid`), to keep it running.",
-            ),
-        };
-        CodedError::raised(
-            code,
-            message,
-            &[("pid", &pid.0.to_string()), ("name", &name)],
-        )
-    })
+    kept.map_err(|Unkeepable { reason, pid, name }| unkeepable(reason, &pid.0.to_string(), &name))
+}
+
+/// The refusal to keep a tree for `reason`, naming its process `pid`, `name`.
+pub(crate) fn unkeepable(reason: UnkeepableReason, pid: &str, name: &str) -> anyhow::Error {
+    let (code, message) = match reason {
+        UnkeepableReason::AgentConsole => (
+            error_code::PROCESS_SHARES_AGENT_CONSOLE,
+            "This process shares the agent's own conversation view, so it ends with the \
+             session and cannot be kept. Start it in a window of its own to keep it running.",
+        ),
+        UnkeepableReason::AgentCommandGroup => (
+            error_code::PROCESS_IN_AGENT_COMMAND_GROUP,
+            "This process runs inside one of the agent's running commands, so it ends with \
+             the session and cannot be kept. Start it detached from the agent, in a new \
+             session (for example with `setsid`), to keep it running.",
+        ),
+    };
+    CodedError::raised(code, message, &[("pid", pid), ("name", name)])
 }
 
 /// [`keep`] for the trees a user chose to keep when ending `session`'s process: logs the ones that

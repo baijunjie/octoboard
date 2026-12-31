@@ -52,6 +52,7 @@ struct BindSessionSheet: View {
       .textInputAutocapitalization(.never)
       .autocorrectionDisabled()
     }
+    .lendingForm(l.shared("dialog.bindSession.title"), on: client)
     .presentationDetents([.medium, .large])
     .onChange(of: note, initial: true) { _, note in
       if let note { AccessibilityNotification.Announcement(note).post() }
@@ -105,22 +106,24 @@ struct BindSessionSheet: View {
       .contentShape(Rectangle())
     }
     .accessibilityLabel(l.shared("sidebar.session.bindOwnerName", l.isolated(title), l.isolated(detail)))
-    .confirmationDialog(
+    .lentConfirmationDialog(
       l.shared("dialog.bindSession.title"),
       isPresented: Binding(
         get: { selected == owner.id }, set: { if !$0, selected == owner.id { selected = nil } }),
-      titleVisibility: .visible
+      on: client
     ) {
-      Button(l.shared("dialog.bindSession.confirm")) { bind(to: owner) }
-      Button(l.shared("common.cancel"), role: .cancel) {}
-    } message: {
-      if let session = client.store.sessions[sessionID] {
-        Text(
-          verbatim: [
+      LentDialog(
+        message: client.store.sessions[sessionID].map { session in
+          [
             l.shared("dialog.bindSession.subject", l.isolated(SessionFormat.title(session)), l.isolated(title)),
             l.shared(owner.kind == .hub ? "dialog.bindSession.hub" : "dialog.bindSession.project"),
-          ].joined(separator: "\n\n"))
-      }
+          ].joined(separator: "\n\n")
+        },
+        subject: owner.id,
+        buttons: [
+          LentButton(label: l.shared("dialog.bindSession.confirm"), effect: .confirm) { bind(to: owner) },
+          .dismiss(l.shared("common.cancel")),
+        ])
     }
   }
 

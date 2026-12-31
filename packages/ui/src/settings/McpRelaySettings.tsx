@@ -161,7 +161,7 @@ function Relay({ status, enabled, update }: Omit<Management, "internet"> & {
           unavailable={busy || (!status.enabled && unavailable)} onChange={(on) => change(on).catch(alertAppDataFailure(failed))} />
       </div>
     </SettingRow>
-    {approval && <ConfirmDialog destructive title={t("settings.externalMcp.confirmInternet")} errorTitle={failed} errorRecovery={appDataRecovery}
+    {approval && <ConfirmDialog lending="local" destructive title={t("settings.externalMcp.confirmInternet")} errorTitle={failed} errorRecovery={appDataRecovery}
       message={<>
         <p>{t("settings.externalMcp.internetRisk")}</p>
         <p>{t("settings.externalMcp.tokenLifetime")}</p>

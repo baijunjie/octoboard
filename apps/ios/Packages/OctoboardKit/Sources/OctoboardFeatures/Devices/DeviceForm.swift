@@ -134,6 +134,7 @@ struct DeviceForm: View {
   /// Saves the device, with what the user confirmed where the change gives its key up, or the key a new device borrows.
   var onSave: (Device, KeyGiveUp?, BorrowedKey?) -> Void
   var onCancel: () -> Void
+  @Environment(\.localizer) private var l
 
   var body: some View {
     NavigationStack {
@@ -141,6 +142,7 @@ struct DeviceForm: View {
         if let attach { DirectAttach(changed: draft.hasChanges, action: attach).disabled(draft.hasChanges) }
       }
     }
+    .lendingForm(draft.base != nil ? l.app("devices.editTitle") : l.shared("remoteDaemons.add"), on: nil)
   }
 }
 
@@ -235,39 +237,49 @@ struct DeviceEditor<Header: View>: View {
         if method == .scan {
           ScanView(
             canImportLink: true, onDetails: applyDetails, onManual: { importing = .link },
-            onCancel: { importing = nil })
+            onCancel: { importing = nil }
+          )
+          .lendingForm(l.app("devices.scanQR"), on: nil)
         } else {
           PasteView(onDetails: applyDetails, onCancel: { importing = nil })
+            .lendingForm(l.app("devices.importFromLink"), on: nil)
         }
       }
       .appAccent()
     }
-    .alert(
-      l.app("devices.deviceKey.turnOff.title"), isPresented: $confirmingKeyOff, presenting: savedDevice
+    .lentAlert(
+      l.app("devices.deviceKey.turnOff.title"), isPresented: $confirmingKeyOff, on: nil, presenting: savedDevice
     ) { device in
-      Button(l.shared("remoteDaemons.deviceKey.turnOff.confirm"), role: .destructive) {
-        saved?.setDeviceKey(device, enabled: false)
-      }
-      Button(l.shared("common.cancel"), role: .cancel) {}
-    } message: { device in
-      Text(
-        verbatim: [
+      LentDialog(
+        message: [
           l.app("devices.deviceKey.turnOff.subject", l.isolated(device.displayName)),
           l.app(
             device.authenticationWithoutDeviceKey == .privateKeyText
               ? "devices.deviceKey.turnOff.message.keyText" : "devices.deviceKey.turnOff.message"),
           saved?.sharesAccount(device) == true ? l.app("devices.borrow.othersKeep") : nil,
-        ].compactMap { $0 }.joined(separator: "\n\n"))
+        ].compactMap { $0 }.joined(separator: "\n\n"),
+        buttons: [
+          LentButton(
+            label: l.shared("remoteDaemons.deviceKey.turnOff.confirm"), role: .destructive, effect: .destroy
+          ) {
+            saved?.setDeviceKey(device, enabled: false)
+          },
+          .dismiss(l.shared("common.cancel")),
+        ])
     }
-    .alert(
+    .lentAlert(
       l.app("devices.deviceKey.giveUp.title"),
       isPresented: Binding(get: { confirmingGiveUp != nil }, set: { if !$0 { confirmingGiveUp = nil } }),
-      presenting: confirmingGiveUp
+      on: nil, presenting: confirmingGiveUp
     ) { giveUp in
-      Button(l.app("devices.deviceKey.giveUp.confirm"), role: .destructive) { onSave(giveUp.change, giveUp, nil) }
-      Button(l.shared("common.cancel"), role: .cancel) {}
-    } message: { giveUp in
-      Text(verbatim: l.app("devices.deviceKey.giveUp.message", keyAccount(giveUp.saved)))
+      LentDialog(
+        message: l.app("devices.deviceKey.giveUp.message", keyAccount(giveUp.saved)),
+        buttons: [
+          LentButton(label: l.app("devices.deviceKey.giveUp.confirm"), role: .destructive, effect: .destroy) {
+            onSave(giveUp.change, giveUp, nil)
+          },
+          .dismiss(l.shared("common.cancel")),
+        ])
     }
     .onChange(of: saved?.devices, initial: true) { _, _ in
       guard !isEditing else { return }
@@ -367,11 +379,15 @@ struct DeviceEditor<Header: View>: View {
           .font(.footnote.monospaced())
           .textSelection(.enabled)
         Button(l.shared("common.clear"), role: .destructive) { confirmingPinCleared = true }
-          .alert(l.app("devices.hostKey.clear.title"), isPresented: $confirmingPinCleared) {
-            Button(l.shared("common.clear"), role: .destructive) { draft.fingerprint = "" }
-            Button(l.shared("common.cancel"), role: .cancel) {}
-          } message: {
-            Text(verbatim: l.app("devices.hostKey.clear.message"))
+          .lentAlert(l.app("devices.hostKey.clear.title"), isPresented: $confirmingPinCleared, on: nil) {
+            LentDialog(
+              message: l.app("devices.hostKey.clear.message"),
+              buttons: [
+                LentButton(label: l.shared("common.clear"), role: .destructive, effect: .destroy) {
+                  draft.fingerprint = ""
+                },
+                .dismiss(l.shared("common.cancel")),
+              ])
           }
       }
     } header: {

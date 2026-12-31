@@ -24,7 +24,7 @@ export function DirectPairingNotice({ openSettings }: { openSettings: OpenSettin
     focusAfterModalCloses();
   };
   return (
-    <ConfirmDialog key={device.device} unprompted title={t("settings.direct.notice")}
+    <ConfirmDialog lending="local" key={device.device} unprompted title={t("settings.direct.notice")}
       subject={host.name
         ? <Message id="settings.direct.noticeBody" params={{ device: name, host: <InlineReference wrap dir="auto">{host.name}</InlineReference> }} />
         : <Message id={host.local ? "settings.direct.noticeBodyLocal" : "settings.direct.noticeBodyUnnamed"} params={{ device: name }} />}

@@ -66,7 +66,8 @@ test("every dialog that opens by itself holds both its buttons as it comes up", 
 /** The files with `pattern` in them and how many times, sorted. */
 function countsOf(pattern) {
   return Object.fromEntries(
-    sources.map(([path, source]) => [path.replace(features, ""), source.match(pattern)?.length ?? 0])
+    sources.filter(([path]) => !path.endsWith("/LentDialog.swift"))
+      .map(([path, source]) => [path.replace(features, ""), source.match(pattern)?.length ?? 0])
       .filter(([, count]) => count > 0).sort(([a], [b]) => (a < b ? -1 : 1)),
   );
 }
@@ -125,13 +126,24 @@ const confirmingPages = {
 
 test("every confirmation and alert is entered with what it asks", () => {
   const entered = { ...screenQuestions, ...otherQuestions, ...notices };
-  for (const kind of ["confirmationDialog", "alert"]) {
+  // Each kind with its helper that also lends the dialog to external applications.
+  for (const [kind, lent] of [["confirmationDialog", "lentConfirmationDialog"], ["alert", "lentAlert"]]) {
     const expected = Object.fromEntries(
       Object.entries(entered).filter(([, counts]) => counts[kind]).map(([path, counts]) => [path, counts[kind]])
         .sort(([a], [b]) => (a < b ? -1 : 1)),
     );
-    assert.deepEqual(countsOf(new RegExp(`\\.${kind}\\(`, "g")), expected);
+    assert.deepEqual(countsOf(new RegExp(`\\.(?:${kind}|${lent})\\(`, "g")), expected);
   }
+});
+
+test("a dialog is drawn through the helpers that lend it", () => {
+  // These draw their own alert and lend it themselves: its field, or what closing it does, is theirs.
+  assert.deepEqual(filesMatching(/\.alert\(/), [
+    features + "Devices/DeviceListView.swift",
+    features + "Devices/PairDeviceView.swift",
+    features + "TypeToConfirm.swift",
+  ]);
+  assert.deepEqual(filesMatching(/\.confirmationDialog\(/), []);
 });
 
 test("a request waits for every question of a device's screen", () => {

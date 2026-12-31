@@ -83,6 +83,88 @@ pub async fn set_session_model(
     .await
 }
 
+/// The model, effort and compatibility switches `session` would have after a change giving
+/// `model`, `effort` and `compatibility`, each absent keeping what it has, or `None` when it has
+/// them already. Refused for an archived session and a switch its agent does not have.
+fn changed_launch(
+    session: &Session,
+    model: &Option<Option<String>>,
+    effort: &Option<Option<String>>,
+    compatibility: &BTreeMap<String, Option<bool>>,
+) -> Result<Option<LaunchValues>> {
+    refuse_if_archived(session)?;
+    let model = model.clone().or_else(|| session.model.clone());
+    let effort = effort.clone().or_else(|| session.effort.clone());
+    check_compatibility(session.agent, compatibility)?;
+    let mut held = session.compatibility.clone();
+    apply_compatibility(&mut held, compatibility);
+    Ok(
+        ((&model, &effort, &held) != (&session.model, &session.effort, &session.compatibility))
+            .then_some((model, effort, held)),
+    )
+}
+
+/// A session's model, effort and compatibility switches.
+type LaunchValues = (
+    Option<Option<String>>,
+    Option<Option<String>>,
+    BTreeMap<String, bool>,
+);
+
+/// The session the user's change of `id` by `edit` would restart, refused as the change would be
+/// before it ends the process; `None` when it restarts nothing, a session without a process or
+/// one that holds the values already.
+pub(crate) async fn restarted_by_change(
+    state: &Arc<AppState>,
+    id: &str,
+    edit: LaunchEdit,
+) -> Result<Option<Session>> {
+    if edit.model.is_none() && edit.effort.is_none() && edit.compatibility.is_empty() {
+        return Ok(None);
+    }
+    let session = state.session_record(id)?;
+    let model = normalize_session_launch_setting(edit.model);
+    let effort = normalize_session_launch_setting(edit.effort);
+    let Some((model, effort, _)) = changed_launch(&session, &model, &effort, &edit.compatibility)?
+    else {
+        return Ok(None);
+    };
+    if session.status.has_no_process() {
+        return Ok(None);
+    }
+    state.refuse_if_claimed(id)?;
+    check_restartable(state, &session, model, effort).await?;
+    Ok(Some(session))
+}
+
+/// Refuses `model` and `effort` for `session`, as a change of its launch settings does before it
+/// touches the process: a change of its account's sharing under way, or a value its agent does not
+/// offer.
+async fn check_restartable(
+    state: &Arc<AppState>,
+    session: &Session,
+    model: Option<Option<String>>,
+    effort: Option<Option<String>>,
+) -> Result<()> {
+    crate::accounts::shared_config::refuse_if_changing(state, session.account_id.as_deref())?;
+    let (project, workspace) = session_scope(state, session)?;
+    check_launch_settings(
+        state,
+        session.agent,
+        session.account_id.clone(),
+        project.as_ref(),
+        &workspace,
+        model,
+        effort,
+        SettingsChecked::Changed {
+            model: &session.model,
+            effort: &session.effort,
+        },
+    )
+    .await?;
+    Ok(())
+}
+
 /// Who asks [`set_session_model_with`] for a change.
 #[derive(Clone, Copy)]
 pub(crate) enum ModelAsker<'a> {
@@ -158,23 +240,11 @@ pub(crate) async fn set_session_model_with(
         normalize_session_launch_setting(edit.model),
         normalize_session_launch_setting(edit.effort),
     );
-    // The values the session would have, or `None` when it has them already: answered before the
-    // claim, which another holder may have, since there is nothing to change, except while a
-    // change of its model is under way, whose values it may yet put back.
     let changed = |session: &Session| -> Result<Option<_>> {
         if let ModelAsker::Owner(owner) = asker {
             refuse_unless_still_askers(session, Some(owner))?;
         }
-        refuse_if_archived(session)?;
-        let model = model.clone().or_else(|| session.model.clone());
-        let effort = effort.clone().or_else(|| session.effort.clone());
-        check_compatibility(session.agent, &compatibility)?;
-        let mut held = session.compatibility.clone();
-        apply_compatibility(&mut held, &compatibility);
-        Ok(
-            ((&model, &effort, &held) != (&session.model, &session.effort, &session.compatibility))
-                .then_some((model, effort, held)),
-        )
+        changed_launch(session, &model, &effort, &compatibility)
     };
     if changed(&state.session_record(id)?)?.is_none() && !reapply && !state.is_changing_model(id) {
         return Ok(ModelChange::Unchanged);
@@ -210,22 +280,7 @@ pub(crate) async fn set_session_model_with(
         state.admit_launch()?;
         state.mark_model_change(id);
     }
-    crate::accounts::shared_config::refuse_if_changing(state, before.account_id.as_deref())?;
-    let (project, workspace) = session_scope(state, &before)?;
-    check_launch_settings(
-        state,
-        before.agent,
-        before.account_id.clone(),
-        project.as_ref(),
-        &workspace,
-        model.clone(),
-        effort.clone(),
-        SettingsChecked::Changed {
-            model: &before.model,
-            effort: &before.effort,
-        },
-    )
-    .await?;
+    check_restartable(state, &before, model.clone(), effort.clone()).await?;
     let current = state.session_record(id)?;
     if current.status == SessionStatus::Archived {
         return Err(session_archived(id));

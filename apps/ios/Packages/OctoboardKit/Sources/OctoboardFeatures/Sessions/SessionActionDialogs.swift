@@ -161,6 +161,12 @@ private struct SessionListRows: View {
   }
 }
 
+/// The listed sessions in words, as a lent dialog says them.
+@MainActor
+private func sessionLines(_ sessions: [ControlOutput.Session], store: DeviceStore, _ l: Localizer) -> [String] {
+  sessions.map { SessionFormat.title($0) + " (" + l.shared(store.statuses.shown($0).labelKey) + ")" }
+}
+
 /// What the answer of an inspection says over a set of sessions, asked afresh whenever the set changes, so that what
 /// joins the scope while a sheet is open is listed before it is taken.
 private struct InspectionKey: Equatable {
@@ -222,6 +228,7 @@ private struct RenameSessionSheet: View {
       }
     }
     .dialogFailure($failure)
+    .lendingForm(l.shared("dialog.rename.title"), on: client)
     // A session deleted from elsewhere leaves nothing to rename.
     .onChange(of: session == nil) { _, gone in if gone { sheets?.dismiss() } }
   }
@@ -281,7 +288,12 @@ private struct ArchiveSessionSheet: View {
       confirmLabel: l.shared(cleanup.forcing ? "dialog.archiveSession.confirmDelete" : "dialog.archiveSession.confirm"),
       destructive: cleanup.forcing,
       holding: answeredFor?.sorted() != ids.sorted() || store.sessions[requested.id] == nil
-        || session.locked || session.status == .archived
+        || session.locked || session.status == .archived,
+      client: client,
+      details: (withIt.isEmpty ? [] : [l.shared("dialog.archiveSession.boundHeading", l.number(withIt.count))])
+        + sessionLines(withIt, store: store, l) + discardedLines(store: store, ids: ids, l)
+        + (cleanup.offered ? [l.shared("dialog.archiveSession.branchesHeading")] : []) + branchLines(cleanup, l)
+        + processLines(stopping, l)
     ) {
       if !withIt.isEmpty {
         Section(l.shared("dialog.archiveSession.boundHeading", l.number(withIt.count))) {
@@ -413,6 +425,43 @@ struct ProcessLabel: View {
   }
 }
 
+/// `BranchChoices` in words, as a lent dialog says it.
+@MainActor
+private func branchLines(_ cleanup: BranchCleanup, _ l: Localizer) -> [String] {
+  func lines(_ key: String, isOn: Bool, _ items: [ControlOutput.SessionBranchItem]) -> [String] {
+    if items.isEmpty { return [] }
+    return [lentOption(l.app("sessionMenu.\(key)"), isOn: isOn), l.app("sessionMenu.\(key)Note")]
+      + items.map { item in
+        [item.path, item.branch].compactMap { $0.map { WirePath.displayed($0) } }.joined(separator: " ")
+      }
+  }
+  return lines("forceBranches", isOn: cleanup.forceRemove, cleanup.forcible)
+    + lines("removeLocked", isOn: cleanup.removeLocked, cleanup.locked)
+}
+
+/// `ProcessChoices` in words, as a lent dialog says it.
+@MainActor
+private func processLines(_ stopping: ProcessStopping, _ l: Localizer) -> [String] {
+  if stopping.trees.isEmpty { return [] }
+  func name(_ tree: ControlOutput.ProcessTree) -> String {
+    [tree.command.isEmpty ? tree.id : tree.command, tree.cwd.map { WirePath.displayed($0) }]
+      .compactMap { $0 }.joined(separator: " ")
+  }
+  var lines = [l.shared("dialog.archiveSession.processesHeading")]
+  if !stopping.keepable.isEmpty {
+    lines.append(l.shared("dialog.archiveSession.processesStopLead"))
+    lines += stopping.keepable.map { lentOption(name($0), isOn: !stopping.isKept($0)) }
+  }
+  lines += stopping.unkeepable.map {
+    lentOption(name($0), isOn: true) + " " + l.shared(ProcessStopping.unkeepableMessageKey($0))
+  }
+  if !stopping.always.isEmpty {
+    lines.append(l.shared("dialog.archiveSession.processesHubLead"))
+    lines += stopping.always.map(name)
+  }
+  return lines
+}
+
 // MARK: - Delete
 
 /// What a deletion of a set of sessions offers once the daemon has inspected it: the bound branches and worktrees to
@@ -458,6 +507,20 @@ func sessionTrashString(note: Bool, many: Bool, store: DeviceStore, _ l: Localiz
   return l.app("sessionMenu.trashRecords\(many ? "Many" : "")\(note ? "Note" : "").\(host)")
 }
 
+/// `DeletionChoices` in words, as a lent dialog says it.
+@MainActor
+func deletionLines(_ options: SessionDeletionOptions, many: Bool, store: DeviceStore, _ l: Localizer) -> [String] {
+  var lines: [String] = []
+  if options.cleanup.offered {
+    lines = [l.shared("dialog.archiveSession.branchesHeading")] + branchLines(options.cleanup, l)
+  }
+  if options.canTrash {
+    lines.append(lentOption(sessionTrashString(note: false, many: many, store: store, l), isOn: options.trash))
+    lines.append(sessionTrashString(note: true, many: many, store: store, l))
+  }
+  return lines
+}
+
 /// The choices of a deletion: the branches and worktrees to force, and moving the agent's records to the Trash.
 struct DeletionChoices: View {
   let client: DeviceClient
@@ -476,6 +539,13 @@ struct DeletionChoices: View {
         note: sessionTrashString(note: true, many: many, store: client.store, l), isOn: $options.trash)
     }
   }
+}
+
+/// `DiscardedMessages` in words, as a lent dialog says it: how many go, not what they hold.
+@MainActor
+private func discardedLines(store: DeviceStore, ids: [String], _ l: Localizer) -> [String] {
+  let count = ids.reduce(0) { $0 + store.queue($1).count }
+  return count == 0 ? [] : [l.shared("dialog.session.discardQueued", count)]
 }
 
 private struct DiscardedMessages: View {
@@ -531,7 +601,8 @@ private struct DeleteUnusedSheet: View {
     ConfirmSheet(
       title: l.shared("dialog.deleteSession.title"),
       subject: l.shared("dialog.deleteSession.subject", l.isolated(SessionFormat.title(target ?? requested))),
-      confirmLabel: l.shared("common.delete"), destructive: true, holding: target == nil
+      confirmLabel: l.shared("common.delete"), destructive: true, holding: target == nil, client: client,
+      details: discardedLines(store: client.store, ids: [requested.id], l)
     ) {
       DiscardedMessages(store: client.store, ids: [requested.id])
     } onConfirm: {
@@ -564,7 +635,10 @@ private struct DeleteSessionSheet: View {
         options.movesRecords || options.cleanup.forcing ? "dialog.deleteSession.confirmAll" : "common.delete"),
       destructive: true,
       holding: options.isHolding(ids) || store.sessions[requested.id] == nil
-        || session.locked || session.status != .archived
+        || session.locked || session.status != .archived,
+      client: client,
+      details: (withIt.isEmpty ? [] : [l.shared("dialog.deleteSession.bound", withIt.count)])
+        + sessionLines(withIt, store: store, l) + deletionLines(options, many: !withIt.isEmpty, store: store, l)
     ) {
       if !withIt.isEmpty {
         Section(l.shared("dialog.deleteSession.bound", withIt.count)) {
@@ -606,22 +680,24 @@ private struct UnbindConfirmation: ViewModifier {
   func body(content: Content) -> some View {
     let owner = SessionRules.unbindableOwner(of: session.id, in: client.store.sessions)
     content
-      .confirmationDialog(
+      .lentConfirmationDialog(
         l.shared("dialog.unbindSession.title"),
         isPresented: Binding(
           get: { asked?.id == session.id && owner != nil }, set: { if !$0, asked?.id == session.id { asked = nil } }),
-        titleVisibility: .visible, presenting: owner
+        on: client, presenting: owner
       ) { owner in
-        Button(l.shared("dialog.unbindSession.confirm")) { unbind(from: owner) }
-        Button(l.shared("common.cancel"), role: .cancel) {}
-      } message: { owner in
-        Text(
-          verbatim: [
+        LentDialog(
+          message: [
             l.shared(
               "dialog.unbindSession.subject", l.isolated(SessionFormat.title(session)),
               l.isolated(SessionFormat.title(owner))),
             l.shared("dialog.unbindSession.answersToYouUntilBound"), l.shared("dialog.unbindSession.consequence"),
-          ].joined(separator: "\n\n"))
+          ].joined(separator: "\n\n"),
+          subject: session.id + " " + owner.id,
+          buttons: [
+            LentButton(label: l.shared("dialog.unbindSession.confirm"), effect: .confirm) { unbind(from: owner) },
+            .dismiss(l.shared("common.cancel")),
+          ])
       }
       .countedAsQuestion(asked?.id == session.id && owner != nil)
   }

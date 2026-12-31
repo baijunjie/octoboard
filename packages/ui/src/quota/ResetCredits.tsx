@@ -163,6 +163,7 @@ export function UseResetCreditDialog({ agent, account, accountName, onClose }: {
   const asking = stage.kind === "ask";
   return (
     <ConfirmDialog
+      lending="local"
       title={asking ? t("quota.resetCredits.confirm.title") : t("quota.resetCredits.doneTitle")}
       subject={!asking
         ? <Message id="quota.resetCredits.done" params={{ account: nameChip }} />

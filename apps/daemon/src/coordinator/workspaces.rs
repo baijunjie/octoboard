@@ -273,12 +273,9 @@ pub async fn update_workspace_checked(
     }
 }
 
-/// Deletes the workspace `id` with its projects and sessions, refused while one of its sessions is
-/// locked, running or still starting, and with `daemon_shutting_down` once a planned stop has
-/// raised its handover barrier.
-pub(super) async fn delete_workspace(state: &Arc<AppState>, id: String) -> Result<()> {
-    let admission = state.admit_change()?;
-    let _removal = state.claim_session_removal();
+/// Refuses, with nothing changed, the deletion of the workspace `id` for a locked, running or
+/// starting session of it.
+pub(crate) fn check_deletion(state: &Arc<AppState>, id: &str) -> Result<Workspace> {
     ensure_unlocked(
         state
             .store
@@ -286,7 +283,7 @@ pub(super) async fn delete_workspace(state: &Arc<AppState>, id: String) -> Resul
             .into_iter()
             .filter(|session| session.workspace_id == id),
     )?;
-    let workspace = state.store.require_workspace(&id)?;
+    let workspace = state.store.require_workspace(id)?;
     if state.has_live_sessions_where(|session| session.workspace_id == id)? {
         return Err(CodedError::raised(
             error_code::WORKSPACE_HAS_RUNNING_SESSIONS,
@@ -294,6 +291,16 @@ pub(super) async fn delete_workspace(state: &Arc<AppState>, id: String) -> Resul
             &[],
         ));
     }
+    Ok(workspace)
+}
+
+/// Deletes the workspace `id` with its projects and sessions, refused while one of its sessions is
+/// locked, running or still starting, and with `daemon_shutting_down` once a planned stop has
+/// raised its handover barrier.
+pub(super) async fn delete_workspace(state: &Arc<AppState>, id: String) -> Result<()> {
+    let admission = state.admit_change()?;
+    let _removal = state.claim_session_removal();
+    let workspace = check_deletion(state, &id)?;
     // Read before the delete below: `projects.workspace_id` is `ON DELETE CASCADE`, so the
     // store drops this workspace's projects with it, and nothing else would ever clean up
     // their git statuses afterwards — the daemon keeps no timer of its own that would

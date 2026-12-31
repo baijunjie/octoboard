@@ -109,7 +109,8 @@ struct MemoryScreen: View {
     }
     .task { await model.follow(client) }
     .typeToConfirmDeletion(
-      isPresented: $deletingAll, title: l.shared("memory.deleteAll.title"), confirmLabel: l.shared("memory.deleteAll"),
+      isPresented: $deletingAll, on: client, title: l.shared("memory.deleteAll.title"),
+      confirmLabel: l.shared("memory.deleteAll"),
       message: l.shared(
         isWorkspace ? "memory.deleteAll.subject" : "memory.project.deleteAll.subject", l.isolated(name)) + "\n"
         + l.shared(isWorkspace ? "memory.deleteAll.message" : "memory.project.deleteAll.message")
@@ -184,7 +185,7 @@ struct MemoryScreen: View {
             deleting = line
           }
           .memoryDeletion(
-            presented: $deleting.presentingQuestion(about: line, by: \.id), summary: line.summary,
+            presented: $deleting.presentingQuestion(about: line, by: \.id), client: client, summary: line.summary,
             workspace: isWorkspace, localizer: l
           ) {
             send(.deleteMemory(line.id), model.target.delete(line.id), title: l.shared("memory.delete.failedTitle"))
@@ -274,15 +275,17 @@ struct MemoryScreen: View {
 
 private extension View {
   func memoryDeletion(
-    presented: Binding<Bool>, summary: String, workspace: Bool, localizer l: Localizer, confirm: @escaping () -> Void
+    presented: Binding<Bool>, client: DeviceClient, summary: String, workspace: Bool, localizer l: Localizer,
+    confirm: @escaping @MainActor () -> Void
   ) -> some View {
-    self.confirmationDialog(l.shared("memory.delete.title"), isPresented: presented, titleVisibility: .visible) {
-      Button(l.shared("common.delete"), role: .destructive, action: confirm)
-      Button(l.shared("common.cancel"), role: .cancel) {}
-    } message: {
-      Text(
-        verbatim: l.shared("memory.delete.subject", l.isolated(summary)) + "\n"
-          + l.shared(workspace ? "memory.delete.message" : "memory.project.delete.message"))
+    self.lentConfirmationDialog(l.shared("memory.delete.title"), isPresented: presented, on: client) {
+      LentDialog(
+        message: l.shared("memory.delete.subject", l.isolated(summary)) + "\n"
+          + l.shared(workspace ? "memory.delete.message" : "memory.project.delete.message"),
+        buttons: [
+          LentButton(label: l.shared("common.delete"), role: .destructive, effect: .destroy, action: confirm),
+          .dismiss(l.shared("common.cancel")),
+        ])
     }
   }
 }
@@ -411,7 +414,8 @@ private struct MemoryEntryScreen: View {
           Button(l.shared("common.delete"), role: .destructive) { deleting = true }
             .disabled(ConfirmedActions.of(client).isRunning(.deleteMemory(id)))
             .memoryDeletion(
-              presented: $deleting, summary: entry.summary, workspace: model.target.flagsLocal, localizer: l
+              presented: $deleting, client: client, summary: entry.summary, workspace: model.target.flagsLocal,
+              localizer: l
             ) { deleteEntry() }
         }
       } else {
@@ -531,6 +535,7 @@ private struct MemoryFormScreen: View {
     .confirmingUnsavedChanges(edit.edited && !deleted, busy: busy)
     .background(ChangedElsewhereNote(labels: said))
     .dialogFailure($failure)
+    .lendingForm(l.shared(editing == nil ? "memory.entry.addTitle" : "memory.entry.editTitle"), on: client)
     .onAppear {
       guard !loaded else { return }
       loaded = true

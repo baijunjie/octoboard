@@ -106,18 +106,20 @@ struct TerminalPanel: View {
     }
     .buttonStyle(.borderless)
     .accessibilityLabel(l.shared("shellTerminal.actions", l.isolated(ShellTabs.title(shown, windows: windows))))
-    .confirmationDialog(
+    .lentConfirmationDialog(
       l.shared("shellTerminal.closeBusy.title"), isPresented: $closing.presentingQuestion(about: shown, by: \.id),
-      titleVisibility: .visible, presenting: closing
+      on: client, presenting: closing
     ) { terminal in
-      Button(l.shared("shellTerminal.close"), role: .destructive) {
-        close(terminal, model: model, terminals: terminals, confirmed: true)
-      }
-      Button(l.shared("common.cancel"), role: .cancel) {}
-    } message: { terminal in
-      Text(
-        verbatim: l.shared("shellTerminal.closeBusy.subject", l.isolated(ShellTabs.title(terminal, windows: windows)))
-          + "\n\n" + l.shared("shellTerminal.closeBusy.message"))
+      LentDialog(
+        message: l.shared("shellTerminal.closeBusy.subject", l.isolated(ShellTabs.title(terminal, windows: windows)))
+          + "\n\n" + l.shared("shellTerminal.closeBusy.message"),
+        subject: terminal.id,
+        buttons: [
+          LentButton(label: l.shared("shellTerminal.close"), role: .destructive, effect: .destroy) {
+            close(terminal, model: model, terminals: terminals, confirmed: true)
+          },
+          .dismiss(l.shared("common.cancel")),
+        ])
     }
     .countedAsQuestion(closing?.id == shown.id)
     // The question goes with the terminal it is about, rather than coming back when that is shown again.
@@ -286,6 +288,7 @@ private struct RenameShellDialog: View {
       }
     }
     .dialogFailure($failure)
+    .lendingForm(l.shared("shellTerminal.renameDialog.title"), on: client)
   }
 
   private func save() {

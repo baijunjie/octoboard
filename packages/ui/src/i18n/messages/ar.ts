@@ -802,6 +802,7 @@ export const ar: Translation<"zero" | "one" | "two" | "few" | "many" | "other"> 
   "daemon.no_merge_base": "ليس لدى {left} و{right} إيداع مشترك، لذا لا توجد نقطة بدء للمقارنة.",
   "daemon.no_merge_base_shallow": "لم يُعثر على إيداع مشترك بين {left} و{right}. هذا المستودع نسخة سطحية، لذا قد يكون السجل الذي يُظهره مفقوداً.",
   "daemon.invalid_change": "لا يشير هذا التغيير إلى شيء يمكن قراءته.",
+  "daemon.client_dialog_refused": "تعذر نشر أحد مربعات الحوار في هذه النافذة للتطبيقات الأخرى.",
   "daemon.clean_filtered": "يمر {path} عبر مرشح التنظيف {filter}، لذا لا يمكن قراءة المحتوى الذي أُجري عليه هذا التغيير.",
   "daemon.git_failed": "تعذرت قراءة هذا بواسطة {git}: {detail}",
   "daemon.terminal_input_lost": "انقطع اتصال الوحدة الطرفية قبل أن تستقبل كل ما كُتب فيها. افحص سطر إدخال الوحدة الطرفية قبل المتابعة.",

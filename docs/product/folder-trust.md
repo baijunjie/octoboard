@@ -96,14 +96,15 @@ Octoboard's own record, not any agent's trust record, and it comes in two forms;
 
 - **A project's permission** belongs to one project, is stored with it, and covers every later trust confirmation in
   that project, a resume included. It is set only by "Trust and continue" with the dialog's folder checkbox left
-  unticked. Editing project settings leaves it in place. Changing the project's directory clears it, including a change
-  between two spellings of the same directory (see "After a path change" in `docs/product/migrating-projects.md`).
-  Removing the project removes it with the association. A project starts without it.
+  unticked, or by the same answer from an external app (see "Answering from an external app" below). Editing project
+  settings leaves it in place. Changing the project's directory clears it, including a change between two spellings of
+  the same directory (see "After a path change" in `docs/product/migrating-projects.md`). Removing the project removes
+  it with the association. A project starts without it.
 - **A trusted folder** covers every project whose directory, as it really is on disk, is that folder or lies anywhere
   below it, in any workspace,
   including projects associated after the folder was trusted — by the user or by a hub session. It is set only by
-  "Trust and continue" with that checkbox ticked, is stored on its own rather than with any project, and can be
-  removed in Settings. Its rules are in "Trusted folders" below.
+  "Trust and continue" with that checkbox ticked, or by the same answer from an external app, is stored on its own
+  rather than with any project, and can be removed in Settings. Its rules are in "Trusted folders" below.
 
 Because it is shared, agreeing when one agent asks covers a later confirmation from either of the other two in the same
 project. Pressing one agent's confirmation records that agent's trust only; each of the others records its own when its
@@ -205,6 +206,25 @@ Prompts for other sessions stay queued. Whenever the application reloads its sta
 up after falling behind), the daemon asks again about every confirmation still waiting, so a prompt the user never saw
 comes back; with no client connected the confirmation simply waits for the user to answer it in the conversation view. Once one
 client has answered, a go-ahead from another changes nothing.
+
+## Answering from an external app
+
+An app connected through external MCP can answer a confirmation for the user, as the trust dialog does. Each
+confirmation the dialog would ask about is in `list_pending_actions` as a `folder_trust` action (see
+`docs/product/external-mcp-pending-actions.md`), whose `details` give the `agent`, the `project`, its `directory` and
+the `parent_directory` offered. Its choices are:
+
+- `trust_project`: as "Trust and continue" with the folder checkbox unticked;
+- `trust_parent_directory`: as with it ticked. It is there only when the dialog would show the checkbox (see "Trusted
+  folders" below).
+
+**Either one is stored as an answer in the dialog is**, and lasts as long: the permission is recorded once the press has
+succeeded, and confirmations it covers in other sessions are pressed too. The folder is checked again first and refused
+before anything is pressed when it fails.
+
+There is no choice to decline. Left unanswered, the confirmation goes on waiting for the user, in the dialog or in the
+session's conversation view. The action names one launch of the session with the project at one directory, so an answer
+to an earlier one does nothing.
 
 ## How a confirmation is pressed
 
@@ -322,7 +342,7 @@ own configuration without asking either: Claude Code the permission rules and ho
 instructions, hooks and MCP servers. Trusting a folder therefore means trusting whatever ends up inside it, for as long
 as the folder stays trusted.
 
-**Which folder.** The folder offered, and the only one that can be trusted from a session's dialog, is the parent
+**Which folder.** The folder offered, and the only one that can be trusted from a session's confirmation, is the parent
 directory of that session's project; the daemon derives it from the project's path, and no client can name a folder of
 its own. None is offered — and the dialog shows no folder checkbox — when:
 

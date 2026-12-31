@@ -84,7 +84,7 @@ export function DirectAccessGroup({ readOnly, protectDirect, target }: {
   const connected = devices.filter((device) => device.connected);
   const change = question?.kind === "change" ? question.change : undefined;
   const close = manager.close;
-  const confirmation = { onCancel: close, errorTitle: t("settings.direct.failed"), onConfirm: manager.confirm };
+  const confirmation = { onCancel: close, errorTitle: t("settings.direct.failed"), onConfirm: manager.confirm, lending: "local" as const };
   const service = ready ? t("settings.direct.ready") : t("remoteDaemons.state.connecting");
   const announcement = enabled && !problem ? t("settings.direct.serviceStatus", { status: service }) : undefined;
   const loading = !online ? t("connection.reconnecting") : !status && !loadError ? t("common.loading") : undefined;
@@ -161,7 +161,8 @@ export function DirectAccessGroup({ readOnly, protectDirect, target }: {
         subject={host ? <Message id="settings.direct.authority" params={{ host }} /> : t(target.local ? "settings.direct.authorityLocal" : "settings.direct.authorityUnnamed")}
         message={<div className="flex flex-col gap-3"><p><Message id="settings.direct.network" params={{ origin: <InlineReference monospace wrap dir="ltr">{overview?.status.origin}</InlineReference> }} />{" "}<ExternalLink href={privacy}>{t("remoteDaemons.prompt.learnMore")}</ExternalLink></p><p>{t("settings.direct.limits")}</p>{devices.length > 0 && <p>{t("settings.direct.restore")}</p>}</div>}
         confirmLabel={t("settings.direct.enable")} />}
-      {question?.kind === "invitation" && <Dialog size="sm" title={t("settings.direct.pair")} onClose={close}
+      {/* Not lent: closing it loses the invitation, which is shown this once. */}
+      {question?.kind === "invitation" && <Dialog lending="none" size="sm" title={t("settings.direct.pair")} onClose={close}
         footer={<><Button variant="secondary" onPress={close}>{t("common.cancel")}</Button>
           <CopyButton variant="secondary" text={question.uri} beforeCopyText={t("settings.direct.copy")} failedText={t("settings.direct.copyFailed")}>{t("settings.direct.copy")}</CopyButton></>}>
         <div className="flex flex-col items-center gap-4 text-center text-sm">
@@ -170,7 +171,7 @@ export function DirectAccessGroup({ readOnly, protectDirect, target }: {
           <p className="text-app-muted">{t("settings.direct.expiry", { time: new Intl.DateTimeFormat(language, { timeStyle: "short" }).format(question.expires_at) })}</p>
         </div>
       </Dialog>}
-      {question?.kind === "approve" && <ConfirmDialog unprompted title={t("settings.direct.approveTitle")}
+      {question?.kind === "approve" && <ConfirmDialog lending="local" unprompted title={t("settings.direct.approveTitle")}
         errorTitle={t("settings.direct.failed")} onCancel={close} hideCancel
         subject={host
           ? <Message id="settings.direct.request" params={{ device: client, host }} />

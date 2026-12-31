@@ -34,6 +34,19 @@ export function settleUnknownModality(): void {
   if (getInteractionModality() === null) setInteractionModality("pointer");
 }
 
+/**
+ * Presses `button` by script, as a press the user made elsewhere. react-aria reads the script's click as assistive
+ * technology's ("virtual" modality), which would draw a focus ring, or open a tooltip, for someone using the pointer.
+ * Their modality is put back as the click reaches the button, after react-aria's listener on the document and before the
+ * button's handlers, so that focus they move is already a pointer user's.
+ */
+export function pressByScript(button: HTMLElement): void {
+  const restore = getInteractionModality() === "pointer" ? () => setInteractionModality("pointer") : undefined;
+  if (restore) button.addEventListener("click", restore, { capture: true, once: true });
+  button.click();
+  restore?.();
+}
+
 export type FocusVisibleProps = React.DOMAttributes<Element> & { "data-focus-visible"?: true };
 
 /**

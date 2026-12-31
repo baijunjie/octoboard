@@ -12,7 +12,8 @@ import { useTrustPromptDialogProps } from "./TrustPromptDialog";
  * then the session requests, oldest first. One `ConfirmDialog` serves them all and stays mounted
  * from one to the next, its `resetKey` naming the current one, because remounting the modal would
  * leave its focus scope restoring focus to an element no longer in the page. Every one of them
- * comes up unasked, so none of them takes an Enter before the user moves focus.
+ * comes up unasked, so none of them takes an Enter before the user moves focus. None is lent to external applications
+ * as a dialog: the daemon lists these decisions to them itself.
  *
  * A request already on screen stays there while it is waiting, rather than being swapped under the
  * user's pointer for a trust prompt or for a request that sorts before it; the next one follows.
@@ -49,7 +50,7 @@ export function PendingQuestionDialog(): React.ReactElement | null {
   return (
     <>
       <RequestedAuthorization />
-      {showing && props && <ConfirmDialog {...props} unprompted topLayerAtMount />}
+      {showing && props && <ConfirmDialog {...props} lending="none" unprompted topLayerAtMount />}
     </>
   );
 }

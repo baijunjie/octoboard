@@ -578,6 +578,13 @@ pub enum Event {
         id: Option<String>,
         session: Session,
     },
+    /// An external application answered the dialog one client published under `dialog`, for the
+    /// user. Broadcast; only the client that shows that dialog acts on it, by pressing the button
+    /// `choice` names if the dialog still stands as it was published.
+    ClientDialogAnswered {
+        dialog: String,
+        choice: String,
+    },
     DirListing {
         id: Option<String>,
         path: String,

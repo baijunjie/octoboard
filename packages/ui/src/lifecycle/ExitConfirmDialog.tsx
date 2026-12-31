@@ -74,6 +74,7 @@ export function ExitConfirmDialog({ exit }: { exit: UseAppExitResult }): React.R
   const message = exitMessage(exitRestarts, exitHolders, exitInterrupted.length, exitRestartDetail);
   return (
     <ConfirmDialog
+      lending="local"
       title={t(exitRestarts ? (exitRestartsDaemon ? "remoteDaemons.update.restart.title" : "app.restart.title") : "app.quit.title")}
       message={"count" in message ? t(message.key, { count: message.count }) : t(message.key)}
       consequences={

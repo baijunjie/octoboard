@@ -438,7 +438,10 @@ private struct ProcessConfirmation: View {
       title: l.shared(action == .stop ? "processes.stopTitle" : "processes.keepTitle"),
       subject: l.shared(action == .stop ? "processes.stopMessage" : "processes.keepMessage"), message: nil,
       confirmLabel: l.shared(action == .stop ? "processes.stop" : "processes.keep"),
-      destructive: action == .stop, failure: $failure,
+      destructive: action == .stop, client: client,
+      details: [tree.command.isEmpty ? tree.id : tree.command]
+        + [tree.cwd.map { WirePath.displayed($0) }].compactMap { $0 },
+      failure: $failure,
       extra: {
         Section {
           ProcessSummary(tree: tree, stopping: action == .stop)

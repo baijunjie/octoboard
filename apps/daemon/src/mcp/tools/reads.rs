@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use anyhow::{anyhow, bail, Result};
+use futures_util::future::BoxFuture;
 use serde_json::{json, Map, Value};
 
 use crate::mcp::lookup::{
@@ -18,7 +19,7 @@ use crate::mcp::lookup::{
 use crate::mcp::views::{
     branch_names_of, describe_project, describe_session, describe_session_shown, owned_counts_of,
 };
-use crate::protocol::{Project, Session, SessionKind, SessionStatus, Workspace};
+use crate::protocol::{Event, Project, Session, SessionKind, SessionStatus, Workspace};
 use crate::records::{self, Locator, Resumability};
 use crate::state::bindings::owned_count_of;
 use crate::state::AppState;
@@ -146,52 +147,122 @@ pub(in crate::mcp) async fn get_session(
 ) -> Result<Value> {
     // Left out, the caller itself: the way a session learns its own Octoboard id and record.
     let target = session_or_caller(state, caller, arguments)?;
-    session_details(state, target, Some(caller), arguments).await
+    session_details(state, target, Some(caller), arguments, None).await
+}
+
+/// The decisions that wait for the user, told to a caller acting for them, as the server of
+/// such a caller knows them.
+pub(in crate::mcp) trait Decisions: Send {
+    fn summaries(&self) -> BoxFuture<'_, Result<Summaries>>;
+    /// Whether `event` may change what waits for the session `session`.
+    fn may_change(&self, event: &Event, session: &str) -> bool;
+    /// Resolves when what waits changes without an event.
+    fn changed(&mut self) -> BoxFuture<'_, ()>;
+}
+
+/// The waiting decisions by the session each waits for.
+pub(in crate::mcp) struct Summaries {
+    by_session: HashMap<String, Vec<Value>>,
+    count: usize,
+}
+
+impl Summaries {
+    /// From the whole list of them, as the server of such a caller gives it.
+    pub(in crate::mcp) fn of_actions(actions: Vec<Value>) -> Self {
+        let count = actions.len();
+        let mut by_session: HashMap<String, Vec<Value>> = HashMap::new();
+        for action in actions {
+            if let Some(session) = action["session"].as_str() {
+                by_session
+                    .entry(session.to_owned())
+                    .or_default()
+                    .push(json!({
+                        "action_id": action["action_id"],
+                        "kind": action["kind"],
+                        "title": action["title"],
+                    }));
+            }
+        }
+        Self { by_session, count }
+    }
+
+    pub(in crate::mcp) fn of(&self, session: &str) -> Value {
+        json!(self.by_session.get(session).map_or(&[][..], Vec::as_slice))
+    }
+
+    /// How many wait in all, the ones no session is behind included.
+    pub(in crate::mcp) fn count(&self) -> usize {
+        self.count
+    }
 }
 
 /// Snapshot the session fields that generate session upserts. Terminal bytes alone never wake a wait.
-fn revision(state: &AppState, target: &Session) -> Result<String> {
+/// `actions` is what a caller acting for the user is told it can answer, which wakes it too.
+fn revision(state: &AppState, target: &Session, actions: Option<&Summaries>) -> Result<String> {
     use sha2::{Digest, Sha256};
     // Freshly loaded maps can have a different iteration order without a change to the record.
     let mut record = serde_json::to_value(state.wire_session(target.clone()))?;
+    if let Some(actions) = actions {
+        record["pending_actions"] = actions.of(&target.id);
+    }
     record.sort_all_objects();
     let bytes = serde_json::to_vec(&record)?;
     Ok(format!("{:x}", Sha256::digest(bytes)))
 }
 
+/// The session once its revision is no longer `since`, or as it stands at the timeout, with its
+/// revision and, with `decisions`, the ones it waits on the user for.
 async fn changed_session(
-    state: &AppState,
+    state: &Arc<AppState>,
     mut target: Session,
     since: Option<&str>,
     timeout: usize,
-) -> Result<(Session, String)> {
+    mut decisions: Option<&mut dyn Decisions>,
+) -> Result<(Session, String, Option<Summaries>)> {
     use tokio::sync::broadcast::error::RecvError;
     use tokio::time::{timeout_at, Duration, Instant};
     let Some(since) = since else {
-        let version = revision(state, &target)?;
-        return Ok((target, version));
+        let actions = match &decisions {
+            Some(decisions) => Some(decisions.summaries().await?),
+            None => None,
+        };
+        let version = revision(state, &target, actions.as_ref())?;
+        return Ok((target, version, actions));
     };
     let deadline = Instant::now() + Duration::from_secs(timeout as u64);
     // Subscribe before re-reading so a change between discovery and the wait cannot be lost.
     let mut events = state.subscribe();
     loop {
         target = state.session_record(&target.id)?;
-        let version = revision(state, &target)?;
+        let actions = match &decisions {
+            Some(decisions) => Some(decisions.summaries().await?),
+            None => None,
+        };
+        let version = revision(state, &target, actions.as_ref())?;
         if version != since || Instant::now() >= deadline {
-            return Ok((target, version));
+            return Ok((target, version, actions));
         }
         loop {
             if Instant::now() >= deadline {
                 break;
             }
-            match timeout_at(deadline, events.recv()).await {
-                Ok(Ok(crate::protocol::Event::SessionUpserted { session }))
-                    if session.id == target.id =>
-                {
-                    break
+            let unannounced = async {
+                match decisions.as_mut() {
+                    Some(decisions) => decisions.changed().await,
+                    None => std::future::pending().await,
                 }
-                Ok(Ok(crate::protocol::Event::SessionDeleted { session }))
-                    if session == target.id =>
+            };
+            let event = tokio::select! {
+                event = timeout_at(deadline, events.recv()) => event,
+                () = unannounced => break,
+            };
+            match event {
+                Ok(Ok(Event::SessionUpserted { session })) if session.id == target.id => break,
+                Ok(Ok(Event::SessionDeleted { session })) if session == target.id => break,
+                Ok(Ok(event))
+                    if decisions
+                        .as_ref()
+                        .is_some_and(|decisions| decisions.may_change(&event, &target.id)) =>
                 {
                     break
                 }
@@ -208,6 +279,7 @@ pub(in crate::mcp) async fn session_details(
     target: Session,
     caller: Option<&Session>,
     arguments: &Map<String, Value>,
+    decisions: Option<&mut dyn Decisions>,
 ) -> Result<Value> {
     // Refused outside the bounds rather than clamped, so a caller that asked for more than it can
     // have is not left believing it read it all.
@@ -215,7 +287,8 @@ pub(in crate::mcp) async fn session_details(
         .unwrap_or(DEFAULT_OUTPUT_TAIL);
     let since = crate::mcp::lookup::optional_text(arguments, "since")?;
     let timeout = optional_count(arguments, "timeout_seconds", 1, 60)?.unwrap_or(20);
-    let (target, version) = changed_session(state, target, since.as_deref(), timeout).await?;
+    let (target, version, actions) =
+        changed_session(state, target, since.as_deref(), timeout, decisions).await?;
     let output = recent_output(state, &target.id, tail).await;
     let branches = branch_names_of(state, vec![target.clone()]).await?;
     let owned = owned_count_of(state, &target)?;
@@ -228,6 +301,10 @@ pub(in crate::mcp) async fn session_details(
     }
     description["timed_out"] = json!(since.as_ref() == Some(&version));
     description["revision"] = json!(version);
+    if let Some(actions) = actions {
+        description["pending_actions"] = actions.of(&target.id);
+        description["all_pending_actions"] = json!(actions.count());
+    }
     description["recent_output"] = json!(output);
     description["processes"] = json!(processes_of(state, &target.id).await);
     match status {
@@ -529,6 +606,14 @@ fn parse_archive_cursor(token: &str) -> Option<(Option<i64>, String)> {
         digits => Some(digits.parse().ok()?),
     };
     (!id.is_empty()).then(|| (ended_at, id.to_string()))
+}
+
+/// The session `id` as `list_sessions` describes it to a caller that is no session.
+pub(in crate::mcp) async fn described_session(state: &Arc<AppState>, id: &str) -> Result<Value> {
+    let session = state.session_record(id)?;
+    let branches = branch_names_of(state, vec![session.clone()]).await?;
+    let owned = owned_counts_of(state)?;
+    Ok(describe_session_shown(state, &session, None, &branches, &owned)?.0)
 }
 
 /// Every running session but the caller (one a sharing change is restarting included), in every

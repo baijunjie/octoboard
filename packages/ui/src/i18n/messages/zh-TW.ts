@@ -816,6 +816,7 @@ export const zhTW: Translation<"other"> = {
   "daemon.no_merge_base": "{left} 與 {right} 沒有共同的提交，無法進行比較。",
   "daemon.no_merge_base_shallow": "未找到 {left} 與 {right} 共有的提交。此儲存庫是淺複製，可能缺少能顯示共同提交的歷史。",
   "daemon.invalid_change": "此更改沒有可讀取的內容。",
+  "daemon.client_dialog_refused": "無法將此視窗的某個對話框發布給其他應用程式。",
   "daemon.clean_filtered": "{path} 經過 {filter} clean 篩選器處理，因此無法讀取此更改所依據的內容。",
   "daemon.git_failed": "{git} 無法讀取：{detail}",
   "daemon.terminal_input_lost": "終端機在接收完全部輸入前已斷開。請先檢查終端機的輸入行，再繼續操作。",

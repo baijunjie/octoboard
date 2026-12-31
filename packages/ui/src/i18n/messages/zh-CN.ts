@@ -831,6 +831,7 @@ export const zhCN: Translation<"other"> = {
   "daemon.no_merge_base": "{left} 与 {right} 没有共同的提交，无法进行比较。",
   "daemon.no_merge_base_shallow": "未找到 {left} 与 {right} 共有的提交。此仓库是浅克隆，可能缺少能显示共同提交的历史。",
   "daemon.invalid_change": "此更改没有可读取的内容。",
+  "daemon.client_dialog_refused": "无法将此窗口的某个对话框发布给其他应用。",
   "daemon.clean_filtered": "{path} 经过 {filter} clean 过滤器处理，因此无法读取此更改所依据的内容。",
   "daemon.git_failed": "{git} 无法读取：{detail}",
   "daemon.terminal_input_lost": "终端在接收完全部输入前已断开。请先检查终端的输入行，再继续操作。",

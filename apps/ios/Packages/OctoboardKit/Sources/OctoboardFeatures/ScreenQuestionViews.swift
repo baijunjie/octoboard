@@ -50,6 +50,13 @@ final class PresentedOverWindow {
       return Self.presented(from: root).contains { ($0 as? UIAlertController)?.title == title }
     }
 
+    /// Whether an alert of this title is up and no sheet is, which would be the sheet's own alert or cover this one.
+    func showsAlertWithNoSheet(titled title: String) -> Bool {
+      guard let root = view?.window?.rootViewController else { return false }
+      let presented = Self.presented(from: root)
+      return presented.allSatisfy { $0 is UIAlertController } && presented.contains { $0.title == title }
+    }
+
     /// Every controller presented by `controller`, one of its children or one of those presented.
     private static func presented(from controller: UIViewController) -> [UIViewController] {
       var found: [UIViewController] = []
@@ -74,6 +81,7 @@ final class PresentedOverWindow {
   #else
     var isClear: Bool { true }
     func showsAlert(titled title: String) -> Bool { true }
+    func showsAlertWithNoSheet(titled title: String) -> Bool { true }
 
     struct Reader: View {
       let window: PresentedOverWindow

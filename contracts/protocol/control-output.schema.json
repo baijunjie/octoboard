@@ -6027,6 +6027,27 @@
         {
           "type": "object",
           "properties": {
+            "dialog": {
+              "type": "string"
+            },
+            "choice": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "client_dialog_answered"
+            }
+          },
+          "required": [
+            "type",
+            "dialog",
+            "choice"
+          ],
+          "description": "An external application answered the dialog one client published under `dialog`, for the\nuser. Broadcast; only the client that shows that dialog acts on it, by pressing the button\n`choice` names if the dialog still stands as it was published."
+        },
+        {
+          "type": "object",
+          "properties": {
             "id": {
               "type": [
                 "string",
@@ -15243,7 +15264,7 @@
         {
           "type": "string",
           "const": "checked_out",
-          "description": "A branch checked out in a worktree that stays."
+          "description": "A branch checked out in a worktree that does not go without asking. A merged one goes all the\nsame once every worktree holding it is forced."
         },
         {
           "type": "string",

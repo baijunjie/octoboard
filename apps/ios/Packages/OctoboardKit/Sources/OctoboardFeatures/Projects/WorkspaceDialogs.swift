@@ -131,6 +131,7 @@ struct WorkspaceDialog: View {
       }
     }
     .dialogFailure($failure)
+    .lendingForm(title, on: client)
     .onChange(of: editing.flatMap { client.store.workspaces[$0.id] }) { _, stored in
       guard let stored else { return }
       let fields = WorkspaceForm.follow(&draft, read: &read, versions: &versions, stored: stored)
@@ -342,7 +343,7 @@ private struct WorkspaceDeletion: ViewModifier {
       .typeToConfirmDeletion(
         isPresented: Binding(
           get: { asked.map { client.store.workspaces[$0.id] != nil } ?? false }, set: { if !$0 { asked = nil } }),
-        title: l.shared("dialog.deleteWorkspace.title"), confirmLabel: l.shared("common.delete"),
+        on: client, title: l.shared("dialog.deleteWorkspace.title"), confirmLabel: l.shared("common.delete"),
         message: l.shared("dialog.deleteWorkspace.subject", l.isolated(workspace?.name ?? "")) + "\n\n"
           + l.shared("dialog.deleteWorkspace.message")
       ) {

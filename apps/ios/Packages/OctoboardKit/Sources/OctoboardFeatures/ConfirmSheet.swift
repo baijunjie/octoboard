@@ -13,6 +13,10 @@ struct ConfirmSheet<Extra: View>: View {
   var confirmLabel: String
   var destructive: Bool
   var holding: Bool
+  /// The device the sheet's action runs on, which it is lent to (`ClientDialogs`).
+  var client: DeviceClient
+  /// What `extra` shows, in words, for the lent dialog: its lists, and its options with their state (`lentOption`).
+  var details: [String]
   @Binding var failure: DialogFailure?
   var extra: Extra
   var onConfirm: () async -> Bool
@@ -22,10 +26,13 @@ struct ConfirmSheet<Extra: View>: View {
   @Environment(\.localizer) private var l
   @Environment(\.sheets) private var sheets
   @State private var busy = false
+  /// Set as the sheet closes itself, so nothing is offered while it goes.
+  @State private var closed = false
 
   init(
     title: String, subject: String, message: String? = nil, confirmLabel: String, destructive: Bool = false,
-    holding: Bool = false, failure: Binding<DialogFailure?> = .constant(nil),
+    holding: Bool = false, client: DeviceClient, details: [String] = [],
+    failure: Binding<DialogFailure?> = .constant(nil),
     isPresented: Binding<Bool>? = nil, @ViewBuilder extra: () -> Extra, onConfirm: @escaping () async -> Bool
   ) {
     self.title = title
@@ -34,6 +41,8 @@ struct ConfirmSheet<Extra: View>: View {
     self.confirmLabel = confirmLabel
     self.destructive = destructive
     self.holding = holding
+    self.client = client
+    self.details = details
     _failure = failure
     self.extra = extra()
     self.onConfirm = onConfirm
@@ -72,6 +81,18 @@ struct ConfirmSheet<Extra: View>: View {
     .decisionSheet()
     .interactiveDismissDisabled(busy)
     .dialogFailure($failure)
+    .lending(title, lent, to: client)
+  }
+
+  private var lent: LentDialog {
+    LentDialog(
+      message: ([subject, message].compactMap { $0 } + details).joined(separator: "\n\n"),
+      buttons: [
+        LentButton(label: l.shared("common.cancel"), effect: .dismiss, isEnabled: !busy && !closed, action: close),
+        LentButton(
+          label: confirmLabel, effect: destructive ? .destroy : .confirm, isEnabled: !holding && !busy && !closed,
+          action: confirm),
+      ])
   }
 
   private func confirm() {
@@ -85,6 +106,7 @@ struct ConfirmSheet<Extra: View>: View {
   }
 
   private func close() {
+    closed = true
     if let isPresented { isPresented.wrappedValue = false } else { sheets?.dismiss() }
   }
 }

@@ -210,6 +210,8 @@ export const REPLY_TYPES = {
   read_project_commit_change: "project_commit_change",
   read_project_commit_change_bodies: "project_commit_change_bodies",
   read_reply_part: "reply_part",
+  publish_client_dialog: "ack",
+  withdraw_client_dialog: "ack",
   ping: "ack",
   shutdown: "ack",
   planned_stop: "ack",

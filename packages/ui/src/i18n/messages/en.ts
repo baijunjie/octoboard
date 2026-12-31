@@ -919,6 +919,7 @@ export const en = {
   "daemon.no_merge_base_shallow":
     "No commit shared by {left} and {right} was found. This repository is a shallow clone, so the history that would show one may be missing.",
   "daemon.invalid_change": "This change names nothing that can be read.",
+  "daemon.client_dialog_refused": "A dialog of this window could not be published to other applications.",
   "daemon.clean_filtered":
     "{path} passes through the {filter} clean filter, so the content this change was made from cannot be read.",
   "daemon.git_failed": "{git} could not read this: {detail}",

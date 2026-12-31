@@ -39,7 +39,9 @@ private struct ViewerSelectionModifier: ViewModifier {
           quote: target.map { composer in { text in take(text, into: composer) } },
           title: l.shared("common.quote"), selectAll: l.shared("viewer.selectAll"))
       )
-      .alert(l.shared("viewer.quoteUnavailable"), isPresented: $refused) {}
+      .lentAlert(l.shared("viewer.quoteUnavailable"), isPresented: $refused, on: client) {
+        LentDialog(buttons: [.dismiss(l.shared("error.acknowledge"), isDrawn: false) { refused = false }])
+      }
   }
 
   /// The session, its permissions or the draft's read-only state can change under an open menu.

@@ -21,7 +21,8 @@ export function QueueSection({ messages, divided }: { messages: QueuedMessage[];
   return (
     <ConfirmSection heading={t("queue.label")} shown={messages.length > 0} divided={divided}>
       <p>{t("dialog.session.discardQueued", { count: messages.length })}</p>
-      <ul ref={list} className="relative flex min-w-0 list-disc flex-col gap-1 ps-5">
+      {/* The messages are the user's own unsent text: a dialog lends their count alone. */}
+      <ul ref={list} className="relative flex min-w-0 list-disc flex-col gap-1 ps-5" data-dialog-omit>
         {messages.map((message) => {
           const attachments = messageAttachmentCount(message);
           return (

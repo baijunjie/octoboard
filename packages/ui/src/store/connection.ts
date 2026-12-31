@@ -59,6 +59,9 @@ export interface Daemon {
   /** Calls `listener` with each run of a scheduled task the daemon records from now on (`scheduled_task_run_added`,
    * which every window is sent), after the store has taken it, until the returned unsubscribe is called. */
   onScheduledTaskRun: (listener: (run: ScheduledTaskRun) => void) => () => void;
+  /** Calls `listener` with each answer an external application gives a dialog some client published
+   * (`client_dialog_answered`, which every window is sent) until the returned unsubscribe is called. */
+  onClientDialogAnswered: (listener: (dialog: string, choice: string) => void) => () => void;
   /** Drops a trust prompt from the queue, whether it was answered or declined — declining leaves the
    * confirmation for the user in the terminal, and the daemon asks again for it only after a
    * `snapshot`. */
@@ -110,6 +113,7 @@ export function createDaemon(
   const extensionListeners = createExtensionListeners();
   const notificationListeners = new Set<(notification: WindowNotification) => void>();
   const runListeners = new Set<(run: ScheduledTaskRun) => void>();
+  const dialogListeners = new Set<(dialog: string, choice: string) => void>();
   const pendingNotifications: WindowNotification[] = [];
   const notify = (notification: WindowNotification) => {
     if (!notificationListeners.size) pendingNotifications.push(notification);
@@ -143,6 +147,10 @@ export function createDaemon(
     }
     if (event.type === "scheduled_task_run_added") {
       runListeners.forEach((listener) => listener(event.run));
+      return;
+    }
+    if (event.type === "client_dialog_answered") {
+      dialogListeners.forEach((listener) => listener(event.dialog, event.choice));
       return;
     }
     if (event.type === "session_notice" && ownTrustNotices.claim(event)) return;
@@ -220,6 +228,10 @@ export function createDaemon(
       runListeners.add(listener);
       return () => void runListeners.delete(listener);
     },
+    onClientDialogAnswered: (listener) => {
+      dialogListeners.add(listener);
+      return () => void dialogListeners.delete(listener);
+    },
     dismissTrustPrompt: (session) => dispatch({ kind: "dismiss_trust_prompt", session }),
     reconnect: () => client.reconnect(),
     terminalUrl: (session) => daemonWsUrl(address, `/ws/term/${session}`),
@@ -246,6 +258,7 @@ export function createInertDaemon(): Daemon {
     onMemoryChange: () => () => {},
     onExtensionChange: () => () => {},
     onScheduledTaskRun: () => () => {},
+    onClientDialogAnswered: () => () => {},
     dismissTrustPrompt: () => {},
     reconnect: () => {},
     terminalUrl: () => "",

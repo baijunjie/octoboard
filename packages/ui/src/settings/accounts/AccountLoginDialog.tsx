@@ -381,6 +381,7 @@ export function AccountLoginDialog({ agent, account, start, onClose }: {
     }
     if (words) return (
       <ConfirmDialog
+        lending="local"
         key="question"
         unprompted
         hideCancel

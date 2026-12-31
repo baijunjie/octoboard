@@ -94,7 +94,7 @@ pub(super) async fn archive_requested(
 /// Refuses, with nothing changed, a session or a session bound to it that is locked, as an archive
 /// of `id` would: for an operation that must refuse before it changes anything of its own ahead
 /// of the archive ([`archive_keeping_branches`]). The archive checks again under its own claim.
-pub(super) fn ensure_group_unlocked(state: &Arc<AppState>, id: &str) -> Result<()> {
+pub(crate) fn ensure_group_unlocked(state: &Arc<AppState>, id: &str) -> Result<()> {
     let session = state.session_record(id)?;
     let descendants = team(state, &session)?;
     ensure_unlocked(std::iter::once(session).chain(descendants))
@@ -330,7 +330,7 @@ pub(super) fn session_ids_where(
 pub(super) fn delete_session(state: &Arc<AppState>, id: &str) -> Result<Vec<Session>> {
     let _removal = state.claim_session_removal();
     let session = state.session_record(id)?;
-    ensure_unlocked(std::iter::once(session.clone()).chain(team(state, &session)?))?;
+    ensure_group_unlocked(state, id)?;
     let mut gone = Vec::new();
     let deleted = if session.status == SessionStatus::Archived {
         delete_archived_group(state, &session, &mut gone)?
@@ -347,14 +347,75 @@ pub(super) fn delete_session(state: &Arc<AppState>, id: &str) -> Result<Vec<Sess
         }
     };
     if !deleted {
-        return Err(CodedError::raised(
-            error_code::SESSION_NOT_DELETABLE,
-            "only an archived session, or one that has never been used, can be deleted, and not \
-             while it is starting",
-            &[("session", id)],
-        ));
+        return Err(not_deletable(id));
     }
     Ok(gone)
+}
+
+fn not_deletable(id: &str) -> anyhow::Error {
+    CodedError::raised(
+        error_code::SESSION_NOT_DELETABLE,
+        "only an archived session, or one that has never been used, can be deleted, and not \
+         while it is starting",
+        &[("session", id)],
+    )
+}
+
+fn no_longer_unused(id: &str) -> anyhow::Error {
+    CodedError::raised(
+        error_code::SESSION_NOT_DELETABLE,
+        "the session is no longer unused",
+        &[("session", id)],
+    )
+}
+
+/// What a `delete_session` request of `id` would delete and leave, refused as the request would
+/// be, with nothing changed, for a caller that is to ask the user about it first.
+pub(crate) struct Deletable {
+    /// The session and the archived sessions below it that go with it.
+    pub gone: Vec<Session>,
+    /// The sessions bound to one of `gone` that are not archived, which stay without that owner.
+    pub orphaned: Vec<Session>,
+}
+
+pub(crate) fn check_deletable(
+    state: &Arc<AppState>,
+    id: &str,
+    only_if_unused: bool,
+) -> Result<Deletable> {
+    let session = state.session_record(id)?;
+    if only_if_unused {
+        ensure_unlocked([session.clone()])?;
+        if !state.is_deletable_unused(id)? {
+            return Err(no_longer_unused(id));
+        }
+    } else {
+        ensure_group_unlocked(state, id)?;
+        if session.status != SessionStatus::Archived && !state.is_deletable_unused(id)? {
+            return Err(not_deletable(id));
+        }
+    }
+    let mut gone = Vec::new();
+    if session.status == SessionStatus::Archived && !only_if_unused {
+        walk_archived_group(state, &session, &mut |member| {
+            let archived = member.status == SessionStatus::Archived;
+            if archived {
+                gone.push(member.clone());
+            }
+            Ok(archived)
+        })?;
+    } else {
+        gone.push(session);
+    }
+    let mut orphaned = Vec::new();
+    for member in &gone {
+        orphaned.extend(
+            bound_sessions(state, member)?
+                .into_iter()
+                .filter(|bound| bound.status != SessionStatus::Archived),
+        );
+    }
+    Ok(Deletable { gone, orphaned })
 }
 
 pub(super) fn inspect_session_records(
@@ -391,11 +452,7 @@ fn delete_unused_session(state: &Arc<AppState>, id: &str) -> Result<Vec<Session>
         }
         return Ok(vec![*session]);
     }
-    Err(CodedError::raised(
-        error_code::SESSION_NOT_DELETABLE,
-        "the session is no longer unused",
-        &[("session", id)],
-    ))
+    Err(no_longer_unused(id))
 }
 
 /// What the user said, in the deletion they confirmed, about the agent's own records of the
@@ -552,13 +609,28 @@ pub(crate) fn delete_archived_group(
     session: &Session,
     deleted: &mut Vec<Session>,
 ) -> Result<bool> {
-    if !state.delete_if_archived(&session.id)? {
+    walk_archived_group(state, session, &mut |member| {
+        let gone = state.delete_if_archived(&member.id)?;
+        if gone {
+            deleted.push(member.clone());
+        }
+        Ok(gone)
+    })
+}
+
+/// Visits `session` and, for each one `takes` accepts, the sessions bound to it: the group a
+/// deletion of an archived session covers. Returns what `takes` answered for `session`.
+fn walk_archived_group(
+    state: &Arc<AppState>,
+    session: &Session,
+    takes: &mut dyn FnMut(&Session) -> Result<bool>,
+) -> Result<bool> {
+    if !takes(session)? {
         return Ok(false);
     }
-    deleted.push(session.clone());
     for bound in bound_sessions(state, session)? {
         // One that is not archived keeps its own bound sessions, which still have an owner.
-        delete_archived_group(state, &bound, deleted)?;
+        walk_archived_group(state, &bound, takes)?;
     }
     Ok(true)
 }

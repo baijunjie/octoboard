@@ -54,6 +54,7 @@ export function useUnsavedChangesGuard(): {
       confirmLabel={t(question?.confirm ?? "unsavedChanges.discard")}
       cancelLabel={t(question?.keep ?? "unsavedChanges.keep")}
       destructive
+      lending="local"
       // Discarding only gives up what is on screen, and the leave reports its own failure.
       errorTitle={t("unsavedChanges.failedTitle")}
       // Keep editing: the question may have come up as the surface focus would return to was closing (a quote from the

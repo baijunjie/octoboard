@@ -126,6 +126,7 @@ export function RemoveAccountDialog({ account, onRemoved, onCancel }: { account:
   const agent = <ProviderName agent={account.agent} />;
   return (
     <ConfirmDialog
+      lending="local"
       title={t("settings.accounts.removeTitle")}
       errorTitle={t("settings.accounts.removeFailedTitle")}
       subject={<Message id="settings.accounts.removeSubject" params={{ name: <InlineReference dir="auto" wrap>{account.name}</InlineReference> }} />}

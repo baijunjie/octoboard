@@ -166,6 +166,7 @@ const CORE_CODES = {
   // its `inner_reason_code` (`nestedFailureParams`).
   binary_not_found: { origin: "daemon", recovery: "tool", nested: "failure", codeParams: ["binary", "pathVar"], uiParams: { pathVar: "PATH", git: "Git" }, variants: { git: { codeParams: ["pathVar"] }, fallback: { codeParams: ["binary", "pathVar"] }, earlier_capture: { codeParams: ["binary", "pathVar"] }, daemon: { codeParams: ["binary", "pathVar"] } }, variantOf: (params) => (params.reason_code === "binary_not_found" ? params.inner_reason_code : params.reason_code) ? shellEnvironmentUnavailableCause(params.cause) ?? "fallback" : params.binary === "git" ? "git" : undefined },
   clean_filtered: { origin: "daemon", recovery: "scope", codeParams: ["path", "filter"] },
+  client_dialog_refused: { origin: "daemon", unexpected: "the window never publishes a dialog the daemon refuses" },
   command_not_found: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, codeParams: ["command"] },
   command_not_recognised: { origin: "daemon", recovery: "none", failureNotice: true, alertTitle: true, recoveryLine: true, codeParams: ["command", "offered"] },
   config_dir_not_absolute: { origin: "daemon", recovery: "path", codeParams: ["tilde"], uiParams: { tilde: "~/" } },

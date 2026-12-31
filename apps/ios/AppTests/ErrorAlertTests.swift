@@ -158,6 +158,21 @@ import Testing
     #expect(text.hasSuffix(l.shared("daemon.message_sent_with_draft.detailLabel") + "\n" + draft))
   }
 
+  @Test func theAlertLentToAnApplicationKeepsItsSentenceAndLeavesOutTheDraft() throws {
+    let l = Localizer(language: "en")
+    let draft = "my unsent words"
+    let error = DaemonError(
+      code: "message_sent_with_draft", params: ["agent": "Claude Code", "detail": draft], message: "Sent.")
+    let failure = PresentedError(device: "Mac", title: nil, error: error, content: draft)
+    let shown = ErrorAlert.message(failure, hint: nil, store: nil, l: l, issueURL: issueURL)
+    let lent = try #require(
+      ErrorAlert.redactedMessage(failure, hint: nil, store: nil, l: l, issueURL: issueURL))
+    #expect(!lent.contains(draft))
+    #expect(lent.components(separatedBy: "\n\n").first == shown.components(separatedBy: "\n\n").first)
+    let plain = PresentedError(device: "Mac", title: nil, error: error)
+    #expect(ErrorAlert.redactedMessage(plain, hint: nil, store: nil, l: l, issueURL: issueURL) == nil)
+  }
+
   @Test func theAlertSaysAFailureItHasNoWordsForAsTheDesktopDoesWithTheDaemonsTextLast() {
     let l = Localizer(language: "en")
     let error = DaemonError(code: "a_future_code", message: "A newer daemon's words.")

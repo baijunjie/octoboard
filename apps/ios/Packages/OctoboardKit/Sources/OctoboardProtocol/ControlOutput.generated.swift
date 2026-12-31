@@ -7498,6 +7498,10 @@ extension ControlOutput {
     /// the client that asked can tell which of the sessions appearing in the tree is the one it
     /// just opened — and therefore the only way it can select it.
     case sessionOpened(SessionOpened)
+    /// An external application answered the dialog one client published under `dialog`, for the
+    /// user. Broadcast; only the client that shows that dialog acts on it, by pressing the button
+    /// `choice` names if the dialog still stands as it was published.
+    case clientDialogAnswered(ClientDialogAnswered)
     case dirListing(DirListing)
     /// The reply to `detect_directory_agent` and `probe_git_remote`: the one agent the directory
     /// or remote is set up for, or `null` for none, several, or one known not to be installed.
@@ -7862,6 +7866,7 @@ extension ControlOutput {
       case .sessionRequest: "session_request"
       case .sessionRequestClosed: "session_request_closed"
       case .sessionOpened: "session_opened"
+      case .clientDialogAnswered: "client_dialog_answered"
       case .dirListing: "dir_listing"
       case .agentDetected: "agent_detected"
       case .agentModels: "agent_models"
@@ -8006,6 +8011,7 @@ extension ControlOutput {
       case "session_request": self = .sessionRequest(try SessionRequest(from: decoder))
       case "session_request_closed": self = .sessionRequestClosed(try SessionRequestClosed(from: decoder))
       case "session_opened": self = .sessionOpened(try SessionOpened(from: decoder))
+      case "client_dialog_answered": self = .clientDialogAnswered(try ClientDialogAnswered(from: decoder))
       case "dir_listing": self = .dirListing(try DirListing(from: decoder))
       case "agent_detected": self = .agentDetected(try AgentDetected(from: decoder))
       case "agent_models": self = .agentModels(try AgentModels(from: decoder))
@@ -8149,6 +8155,7 @@ extension ControlOutput {
       case .sessionRequest(let value): try value.encode(to: encoder)
       case .sessionRequestClosed(let value): try value.encode(to: encoder)
       case .sessionOpened(let value): try value.encode(to: encoder)
+      case .clientDialogAnswered(let value): try value.encode(to: encoder)
       case .dirListing(let value): try value.encode(to: encoder)
       case .agentDetected(let value): try value.encode(to: encoder)
       case .agentModels(let value): try value.encode(to: encoder)
@@ -10103,6 +10110,36 @@ extension ControlOutput {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeNullable(id, forKey: .id)
         try container.encode(session, forKey: .session)
+      }
+    }
+
+    /// An external application answered the dialog one client published under `dialog`, for the
+    /// user. Broadcast; only the client that shows that dialog acts on it, by pressing the button
+    /// `choice` names if the dialog still stands as it was published.
+    public struct ClientDialogAnswered: Codable, Equatable, Sendable {
+      public var dialog: String
+      public var choice: String
+
+      public init(dialog: String, choice: String) {
+        self.dialog = dialog
+        self.choice = choice
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case dialog
+        case choice
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.dialog = try container.decode(String.self, forKey: .dialog)
+        self.choice = try container.decode(String.self, forKey: .choice)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(dialog, forKey: .dialog)
+        try container.encode(choice, forKey: .choice)
       }
     }
 

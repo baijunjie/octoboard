@@ -530,6 +530,7 @@ bar's waving hand share it, and `LoopingMotionTests` hold each loop to the pose 
 | `Packages/OctoboardKit/Sources/OctoboardClient/Settings/` | Settings' pure logic, tested on the host: the sections a remote client offers and the search index of their rows (`SettingsSearch.swift`, with the daemon's switches and their copy as `DaemonSwitch`), the checked settings write (`SettingsWrites.swift`: each write names the versions it was based on, and a press is dropped while the store has not caught up with the last one), the settings the app holds itself (`ClientSettings.swift`: language, theme, accent color, Markdown style, conversation font size, sorting and the app lock, one JSON object in `UserDefaults`, read field by field, global across the saved devices on purpose, where a desktop window keeps its own per daemon), the raised hand's notification and badge rule and the watcher that follows every connected device, sending transitions and the aggregate waiting count to the local notification sink (`WaitingNotifications.swift`), the app lock's state (`AppLock.swift`), the daemon's own update state and its restart with the handover check (`DaemonUpdateState.swift`, `DaemonUpdateController.swift`, `RestartConfirmation.swift`), configuration export and import (`Configuration*.swift`, with `ClientSettingsDocument.swift` mapping the client-held sorting into and out of a document), and under `Accounts/` the agents and accounts: their order, request builders, account forms, login presentation and questions, the sign-in hint, account capabilities, sharing, CLI versions, removal, provider settings, the no-agent state and the MCP inventory; the skills, plugins and connectors library is under `OctoboardClient/Extensions/` (see "Skills, plugins and connectors") |
 | `Packages/OctoboardKit/Sources/OctoboardClient/Loopback/`, `OctoboardFeatures/Loopback/` | Pages on a device's own loopback: which addresses they are, the page open and why one failed, the test double `ScriptedLoopback` (for `ScriptedLink.setLoopback`); the in-app Safari browser (`LoopbackPageBrowser.swift`) and the connector authorization it presents, see "Devices and the transport" |
 | `Packages/OctoboardKit/Sources/OctoboardClient/ErrorRemedies.swift` | The recovery classifications for links and host account guidance. |
+| `Packages/OctoboardKit/Sources/OctoboardClient/ClientDialogs.swift`, `OctoboardFeatures/LentDialog.swift` | Lending the dialogs on screen to the external applications that act for the user: what each device's daemon has been sent and the answers to it, and the view modifiers a dialog is drawn or registered through (see "Where new code goes") |
 | `Packages/OctoboardKit/Sources/OctoboardClient/Activity/`, `OctoboardFeatures/Activity/` | The Accounts page’s quota readings and meters, what an account's usage bar shows in a picker (`AccountUsage.swift`), and the processes overview (process trees and memory counted per project and hub session, with a jump to the owner’s Processes panel). While trees are running, the sidebar toolbar shows their count on the button that opens the processes overview. |
 | `Packages/OctoboardKit/Sources/OctoboardFeatures/Settings/` | The app-wide Settings root and Appearance form (`LocalAppearanceSettings.swift`), the language and app lock rows (`LocalGeneralSettings.swift`), app-wide settings and notifications environment (`AppEnvironment.swift`), local permission, notification delivery and icon badging (`SystemNotifications.swift`, which calls the system's completion handlers on the main actor, since UIKit stops the app when they are called elsewhere), and the lock's cover and LocalAuthentication (`AppLockGate.swift`). The device menu opens `Accounts/AccountAccessScreen.swift`. The same directory holds the no-agent state and provider and sign-in wording used by sessions and prompts. |
 | `Packages/OctoboardKit/Sources/OctoboardClient/Terminal/`, `OctoboardFeatures/Terminal/` | Terminals: the stream and its engine interface, `DeviceTerminals`, pasted images, path and web links (`Links/`), standing notices, `QuotedText`, the Terminal panel's tab rules (`ShellTabs`); the SwiftTerm surface, `TerminalScreen`, the session terminal, the standing notice banner, the Terminal panel (see "Terminals") |
@@ -633,9 +634,15 @@ bar's waving hand share it, and `LoopingMotionTests` hold each loop to the pose 
   or cover made otherwise applies it itself.
   A field’s optional `FieldHelp` (`Settings/SettingRows.swift`) goes to `LabeledPicker` or the toggle’s
   `fieldHelp` modifier. `FieldHelpSpace` reserves a position in the label for a separate button over the control.
+  A dialog is lent to external applications through `LentDialog.swift`. An alert or a confirmation dialog is a
+  `lentAlert` or `lentConfirmationDialog` given a `LentDialog` (`scripts/dialog-actions.test.mjs` fails on one drawn
+  otherwise, outside the files it lists, which call `lending` themselves), a `ConfirmSheet` lends itself from its
+  `client` and `details`, another page that asks something takes `lending(_:_:to:)`, and a modal form
+  `lendingForm(_:on:)`, which lends its title alone. A nil client marks a dialog of the app's own. The daemon's prompts
+  (folder trust, session requests) are not lent, as the daemon lists them itself.
   A confirmation with more than a sentence or two is a `ConfirmSheet`, at the heights of `decisionSheet`
   (`DecisionSheet.swift`, which also holds the buttons of a dialog that opens by itself); a shorter one is a
-  `confirmationDialog` on its row (`confirmingRestore`, `confirmingUnbind`), whose action runs through
+  `lentConfirmationDialog` on its row (`confirmingRestore`, `confirmingUnbind`), whose action runs through
   `ConfirmedActions` (`OctoboardClient/`), once at a time. `ScreenQuestions` (`OctoboardClient/`) knows which of these a
   device's screen has open (`countedAsQuestion`, `ScreenQuestionViews.swift`), so the prompts wait for them, and holds
   the merges its pulls ask about (`askingMerges`). `SheetIntroduction` (`SectionHint.swift`) is the shared row for a
@@ -1298,7 +1305,10 @@ passes it, and the `Octoboard` scheme passes it to the unit tests),
 `-demoArchivedContexts YES` (archived sessions under another, one without a window and one with no known size),
 `-demoRefuse <code>` (refuses a new workspace or an
 account switch), `-demoSheet <dialog>` (shown once over the first device screen, with names in `DemoDevices.sheet`) and
-`-demoArchive project|workspace` cover the workspace's dialogs and archive. `Demo/DemoAcceptance.swift` and
+`-demoArchive project|workspace` cover the workspace's dialogs and archive. `-demoDialogLog <file>` makes the laptop
+record the dialogs lent to it and answer them as an application would, with `-demoDialogRefuse <type>`,
+`-demoDialogVanish delete|onlyAgent` and `-demoDialogVanishFirst YES` for refusals and vanishing subjects
+(`Demo/DemoClientDialogs.swift`, used by `LentDialogUITests`). `Demo/DemoAcceptance.swift` and
 `Demo/DemoQueue.swift` list the arguments for states the ordinary data never reaches (failures and content this build has
 no words for, a used-up account, the skill picker's states, extension requests, opened addresses shown in the app instead
 of leaving it), which `DemoAcceptanceUITests` uses. `-demoWaitAfter <seconds>` makes a demo session
@@ -1342,7 +1352,8 @@ rows on its screen as its accessibility value (`TerminalSurface`), which is how 
   the dedicated tests and runs those mixed cases at the largest accessibility size.
 - One file per area: the device list and a device's connection screens (`DevicesUITests`), the sidebar's navigation and
   its create, rename and delete forms (`SidebarUITests`), the sidebar header (`SidebarHeaderUITests`), the
-  session rows' context rings (`SessionContextMarkUITests`), local Settings
+  session rows' context rings (`SessionContextMarkUITests`), the dialogs lent to external applications
+  (`LentDialogUITests`), local Settings
   (`SettingsUITests`), the terminal and composer
   (`TerminalUITests` and `ComposerUITests`), the right-hand panels (`PanelsUITests`) and the edges of the iPad's
   columns (`ColumnEdgesUITests`, which compares screenshots taken during a press with the screen at rest). The suite runs on an iPhone and an iPad

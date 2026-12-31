@@ -2594,6 +2594,34 @@ pub enum RequestBody {
         #[cfg_attr(test, ts(optional))]
         expected_path: Option<String>,
     },
+    /// Lends a blocking dialog this client shows to the external applications that act for the user
+    /// (`list_pending_actions` of the external MCP server), until the client withdraws it, its
+    /// connection ends or it is answered. Answered with `ack`. An answer arrives as
+    /// `client_dialog_answered`, and the client still decides whether to act on it. `dialog` is a
+    /// fresh random id: contents that change are withdrawn and published under a new one, so that
+    /// an answer never lands on text its author did not read. With `local_only` only the choices
+    /// that dismiss the dialog are offered. Refused with `client_dialog_refused` for an id
+    /// already published, contents over the limits, or a connection with too many dialogs.
+    PublishClientDialog {
+        dialog: String,
+        /// What the client calls itself, to tell the user's devices apart.
+        client: String,
+        title: String,
+        /// The dialog's text and the state of its options, as shown.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional))]
+        message: Option<String>,
+        /// The dialog can be confirmed only on the device.
+        #[serde(default)]
+        #[cfg_attr(test, ts(optional = nullable))]
+        local_only: bool,
+        choices: Vec<super::client_dialogs::ClientDialogChoice>,
+    },
+    /// Takes back a dialog this connection published. Answered with `ack`, also for one already
+    /// gone.
+    WithdrawClientDialog {
+        dialog: String,
+    },
     /// The client's heartbeat: answered with `ack` and changes nothing, so that a client hears from
     /// the daemon within its heartbeat timeout even when nothing else happens.
     Ping,
@@ -2819,6 +2847,8 @@ impl RequestBody {
             | Self::PushProjectBranch { .. }
             | Self::SwitchProjectBranch { .. }
             | Self::RestoreProjectChanges { .. }
+            | Self::PublishClientDialog { .. }
+            | Self::WithdrawClientDialog { .. }
             | Self::Ping
             | Self::Shutdown
             | Self::PlannedStop

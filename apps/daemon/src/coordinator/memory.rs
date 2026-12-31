@@ -292,7 +292,7 @@ fn coded_refusal(refusal: MemoryRefusal, id: Option<&str>) -> anyhow::Error {
 
 /// The client requests on a memory: each names a workspace, which must exist, or a project, whose
 /// place's memory it reaches, and is written by the user. A refusal is answered as a coded failure.
-pub(super) mod requests {
+pub(crate) mod requests {
     use super::*;
 
     /// The memory a request names by exactly one of `workspace` and `project`.
@@ -356,7 +356,7 @@ pub(super) mod requests {
         memory: Option<String>,
         version: Option<i64>,
         draft: MemoryDraft,
-    ) -> Result<()> {
+    ) -> Result<MemoryEntry> {
         let target = match (memory, version) {
             (None, None) => MemoryTarget::Create,
             (Some(id), Some(version)) => MemoryTarget::Update { id, version },
@@ -368,8 +368,7 @@ pub(super) mod requests {
             MemoryTarget::Create | MemoryTarget::CreateFromSession(_) => None,
         };
         save_and_announce(state, scope, &target, draft, &MemoryWriter::User)?
-            .map_err(|refusal| coded_refusal(refusal, id.as_deref()))?;
-        Ok(())
+            .map_err(|refusal| coded_refusal(refusal, id.as_deref()))
     }
 
     /// `delete_memory` from a client.

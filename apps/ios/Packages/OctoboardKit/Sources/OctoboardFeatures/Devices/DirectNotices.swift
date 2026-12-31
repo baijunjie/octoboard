@@ -63,20 +63,21 @@ struct DirectNotices: ViewModifier {
         if let id, presented == id {
           // Each queued notice gets its own presenter, even when two arrive together.
           Color.clear
-            .alert(title, isPresented: .constant(true)) {
-              Button(l.shared("error.acknowledge")) {
-                if cleanup != nil {
-                  if model.saved.cleanupWarning == id { model.saved.cleanupWarning = nil }
-                } else {
-                  model.devices.pairings.removeAll { $0.id == id }
-                }
-              }
-            } message: {
-              if let notice {
-                Text(verbatim: l.app("direct.noticeBody", l.isolated(notice.peer), l.isolated(notice.computer)))
-              } else {
-                Text(verbatim: l.app("direct.cleanupBody"))
-              }
+            .lentAlert(title, isPresented: .constant(true), on: nil, watched: true) {
+              LentDialog(
+                message: notice.map {
+                  l.app("direct.noticeBody", l.isolated($0.peer), l.isolated($0.computer))
+                } ?? l.app("direct.cleanupBody"),
+                subject: id.uuidString,
+                buttons: [
+                  .dismiss(l.shared("error.acknowledge"), role: nil) {
+                    if cleanup != nil {
+                      if model.saved.cleanupWarning == id { model.saved.cleanupWarning = nil }
+                    } else {
+                      model.devices.pairings.removeAll { $0.id == id }
+                    }
+                  }
+                ])
             }
             .id(id)
         }

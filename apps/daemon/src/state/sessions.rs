@@ -219,6 +219,12 @@ impl AppState {
         self.delete_where(id, |store| Ok(store.delete_session_if_unused(id)?))
     }
 
+    /// Whether [`Self::delete_if_unused`] would delete the session as it now stands.
+    pub fn is_deletable_unused(&self, id: &str) -> Result<bool> {
+        let live = self.live.read().expect("live sessions lock poisoned");
+        Ok(!live.launching.contains(id) && self.store.is_session_unused(id)?)
+    }
+
     fn delete_where(
         &self,
         id: &str,

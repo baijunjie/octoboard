@@ -34,6 +34,29 @@ private struct ConnectionPrompts: ViewModifier {
     #endif
   }
 
+  private func promptTitle(_ prompt: PendingPrompt) -> String {
+    switch prompt.kind {
+    case .password: l.shared("remoteDaemons.secret.password.title")
+    case .privateKeyText: l.app("devices.signIn.keyText.title")
+    case .hostKey: l.shared("remoteDaemons.hostKey.title")
+    case .deviceKey: l.shared("remoteDaemons.deviceKey.offer.title")
+    case .startDaemon: ""
+    }
+  }
+
+  /// A question of signing in or trust, answered only on the device; an application may only call it off, and not the
+  /// device key's, whose no is remembered.
+  private func promptDialog(_ prompt: PendingPrompt) -> LentDialog {
+    let cancel = l.shared("common.cancel")
+    let buttons: [LentButton] =
+      switch prompt.kind {
+      case .password, .privateKeyText: [.dismiss(cancel) { saved.cancel(prompt.id) }]
+      case .hostKey: [.dismiss(cancel) { saved.answer(prompt.id, confirmed: false) }]
+      case .deviceKey, .startDaemon: []
+      }
+    return LentDialog(subject: "\(prompt.id)", buttons: buttons)
+  }
+
   private func advance() {
     guard activeSheet == nil, let first = saved.prompts.first, confirmation == nil else { return }
     saved.presentingPromptSheet = true
@@ -78,33 +101,38 @@ private struct ConnectionPrompts: ViewModifier {
           }
         }
         .appAccent()
+        .lending(promptTitle(prompt), promptDialog(prompt), to: nil)
       }
-      .alert(
+      .lentAlert(
         l.shared("remoteDaemons.noDaemon.title"),
         isPresented: Binding(
           get: { confirmation != nil },
           set: { if !$0, let prompt = confirmation { saved.answer(prompt.id, confirmed: false) } }),
-        presenting: confirmation
+        on: nil, presenting: confirmation, watched: true
       ) { prompt in
-        Button(l.shared("remoteDaemons.noDaemon.confirm")) { saved.answer(prompt.id, confirmed: true) }
-        Button(l.shared("common.cancel"), role: .cancel) { saved.answer(prompt.id, confirmed: false) }
-      } message: { prompt in
-        Text(
-          verbatim: [
+        LentDialog(
+          message: [
             l.shared("remoteDaemons.noDaemon.subject", l.isolated(l.isolated(prompt.device.displayName))),
             l.shared("remoteDaemons.noDaemon.message"),
-          ].joined(separator: "\n\n"))
+          ].joined(separator: "\n\n"),
+          subject: "\(prompt.id)",
+          buttons: [
+            LentButton(label: l.shared("remoteDaemons.noDaemon.confirm"), effect: .confirm) {
+              saved.answer(prompt.id, confirmed: true)
+            },
+            .dismiss(l.shared("common.cancel")) { saved.answer(prompt.id, confirmed: false) },
+          ])
       }
-      .alert(
+      .lentAlert(
         l.app(notAdded?.borrowed == false ? "devices.deviceKey.notAdded.title" : "devices.borrow.notAdded.title"),
         isPresented: Binding(
           get: { notAdded != nil },
           set: { if !$0, !saved.keyNotAddedNotices.isEmpty { saved.keyNotAddedNotices.removeFirst() } }),
-        presenting: notAdded
-      ) { _ in
-        Button(l.shared("error.acknowledge"), role: .cancel) {}
-      } message: { notice in
-        Text(verbatim: l.keyNotAddedText(notice))
+        on: nil, presenting: notAdded, watched: true
+      ) { notice in
+        LentDialog(
+          message: l.keyNotAddedText(notice), subject: "\(notice.id)",
+          buttons: [.dismiss(l.shared("error.acknowledge"))])
       }
   }
 }

@@ -310,29 +310,20 @@ pub(crate) async fn switch_session_account_if(
     {
         return Err(NoLongerDue("the session has no running process now").into());
     }
-    let target_account = checked_account_reference(state, before.agent, account)?;
-    let same_account = before.account_id == target_account;
-    if !only_if
-        .recovery
-        .is_some_and(super::auto_switch::PendingRecovery::permits_current_account)
-    {
-        refuse_if_on_account(&before, &target_account)?;
-    }
-    let target_dir = state.store.account_dir(&target_account)?;
-    refuse_unless_account_usable(
+    let (target_account, target_dir) = check_switch_target(
         state,
-        before.agent,
-        target_account.as_deref(),
-        target_dir.as_deref(),
+        &before,
+        account,
+        only_if
+            .recovery
+            .is_some_and(super::auto_switch::PendingRecovery::permits_current_account),
         if only_if.usage_limited {
             AccountGate::Full
         } else {
             AccountGate::SignedIn
         },
     )?;
-    // Asked under the claim, which a change of the source's sharing counts as a session starting.
-    crate::accounts::shared_config::refuse_if_changing(state, before.account_id.as_deref())?;
-    crate::accounts::shared_config::refuse_if_changing(state, target_account.as_deref())?;
+    let same_account = before.account_id == target_account;
     let overrides =
         checked_launch_overrides(state, &before, target_account.clone(), launch_edit).await?;
 
@@ -651,6 +642,36 @@ pub(crate) fn refuse_if_on_account(session: &Session, account: &Option<String>) 
         ));
     }
     Ok(())
+}
+
+/// Refuses, with nothing changed, moving `session` to `account` for what the account stands in the
+/// way of: one that is not of its agent, that it is on already (unless `may_stay`), that `gate`
+/// turns away, or a change under way of the sharing of either account. Returns the account and its
+/// directory.
+pub(crate) fn check_switch_target(
+    state: &Arc<AppState>,
+    session: &Session,
+    account: Option<String>,
+    may_stay: bool,
+    gate: AccountGate,
+) -> Result<(Option<String>, Option<String>)> {
+    let target = checked_account_reference(state, session.agent, account)?;
+    if !may_stay {
+        refuse_if_on_account(session, &target)?;
+    }
+    let target_dir = state.store.account_dir(&target)?;
+    refuse_unless_account_usable(
+        state,
+        session.agent,
+        target.as_deref(),
+        target_dir.as_deref(),
+        gate,
+    )?;
+    // Asked under the switch's claim, which a change of the source's sharing counts as a session
+    // starting.
+    crate::accounts::shared_config::refuse_if_changing(state, session.account_id.as_deref())?;
+    crate::accounts::shared_config::refuse_if_changing(state, target.as_deref())?;
+    Ok((target, target_dir))
 }
 
 #[cfg(test)]

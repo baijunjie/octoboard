@@ -9,6 +9,7 @@ import { DaemonProvider, useDaemonStoreOrEmpty, type Daemon } from "../store";
 import { useIssueReport } from "../components/alerts/useIssueReport";
 import { Dialog } from "../components/dialog/Dialog";
 import { dialogAround } from "../components/dialog/dialogElement";
+import { dialogChoice } from "../components/dialog/dialogSnapshot";
 import { useFocusWhenShown } from "../components/dialog/dialogHooks";
 import { openSessionModelFromAnywhere } from "../dialogs/sessionModelLauncher";
 import { ErrorAlertBody, alertTitle } from "../components/dialog/ErrorAlertBody";
@@ -93,6 +94,8 @@ function ErrorAlertHost(): React.ReactElement | null {
       key={error.id}
       alert
       keyboardDismissHeld
+      // Acknowledging loses the user's own unsent text, so only they may.
+      lending={error.attached ? "readable" : "confirmable"}
       headerLeading={<ModalStatusIcon status={acknowledgedNotice ? "warning" : "danger"} />}
       title={alertTitle(t, error)}
       onClose={() => errorAlerts.acknowledge()}
@@ -103,7 +106,7 @@ function ErrorAlertHost(): React.ReactElement | null {
         {unexpected && issue.link}
         {action && <RecoveryControl action={action} session={session} />}
         {own && <Button variant={acknowledgement ? "secondary" : "primary"} onPress={() => { errorAlerts.acknowledge(); own.onPress(); }}>{own.label}</Button>}
-        {acknowledgement && <Button variant={acknowledgedNotice ? "primary" : "danger"} onPress={() => errorAlerts.acknowledge()}>{t("error.acknowledge")}</Button>}
+        {acknowledgement && <Button {...dialogChoice("acknowledge", "dismiss")} variant={acknowledgedNotice ? "primary" : "danger"} onPress={() => errorAlerts.acknowledge()}>{t("error.acknowledge")}</Button>}
       </>}
     >
       <span ref={inside} hidden />

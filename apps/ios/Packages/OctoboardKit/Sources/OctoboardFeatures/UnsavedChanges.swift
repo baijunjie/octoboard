@@ -29,6 +29,7 @@ private struct UnsavedChangesModifier: ViewModifier {
   let onDiscard: () -> Void
   @Environment(\.localizer) private var l
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.deviceClient) private var client
   @State private var asking = false
   /// The way out the question was asked for; nil for Back.
   @State private var pending: UnsavedLeave?
@@ -60,14 +61,18 @@ private struct UnsavedChangesModifier: ViewModifier {
           leave.go()
         }
       }
-      .confirmationDialog(l.shared("unsavedChanges.title"), isPresented: $asking, titleVisibility: .visible) {
-        Button(l.shared("unsavedChanges.discard"), role: .destructive) {
-          onDiscard()
-          if let pending { pending.go() } else { dismiss() }
-        }
-        Button(l.shared("unsavedChanges.keep"), role: .cancel) {}
-      } message: {
-        Text(verbatim: l.shared("unsavedChanges.message"))
+      .lentConfirmationDialog(l.shared("unsavedChanges.title"), isPresented: $asking, on: client) {
+        LentDialog(
+          message: l.shared("unsavedChanges.message"),
+          // What was typed is discarded only by the person at the device.
+          localOnly: true,
+          buttons: [
+            LentButton(label: l.shared("unsavedChanges.discard"), role: .destructive, effect: .destroy) {
+              onDiscard()
+              if let pending { pending.go() } else { dismiss() }
+            },
+            .dismiss(l.shared("unsavedChanges.keep")),
+          ])
       }
   }
 }

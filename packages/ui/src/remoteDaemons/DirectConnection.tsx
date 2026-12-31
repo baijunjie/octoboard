@@ -291,7 +291,7 @@ export function SavedRoutes({ entry, direct, status, onAddSsh, addSshRef }: { ad
     {editing === "rename" && <Dialog title={t("sidebar.project.rename")} onClose={close} submitLabel={t("common.save")} submitDisabled={!name.trim() || name.trim() === entry.name} busy={rename.busy} onSubmit={() => void rename.run(() => change("rename"))}>
       <TextInput autoFocus label={t("remoteDaemons.form.name")} value={name} onChange={setName} />
     </Dialog>}
-    {editing === "remove" && <ConfirmDialog errorTitle={t("remoteDaemons.direct.removeFailed")} title={t("remoteDaemons.direct.remove")} message={t("remoteDaemons.direct.removeBoth")} confirmLabel={t("common.remove")} destructive onCancel={close} onConfirm={() => change("remove")} />}
+    {editing === "remove" && <ConfirmDialog lending="local" errorTitle={t("remoteDaemons.direct.removeFailed")} title={t("remoteDaemons.direct.remove")} message={t("remoteDaemons.direct.removeBoth")} confirmLabel={t("common.remove")} destructive onCancel={close} onConfirm={() => change("remove")} />}
   </>;
 }
 

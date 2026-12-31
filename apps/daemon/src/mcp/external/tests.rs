@@ -257,8 +257,8 @@ async fn a_connector_discovers_user_tools_and_reads_and_messages_an_owned_sessio
     }
     assert!(find("issue_external_mcp_token").is_none());
     assert!(find("rename_external_mcp_token").is_none());
-    let requests = tool_value(call(port, &token, "list_session_requests", json!({})).await);
-    assert_eq!(requests["requests"], json!([]));
+    let requests = tool_value(call(port, &token, "list_pending_actions", json!({})).await);
+    assert_eq!(requests["actions"], json!([]));
     let schema = &find("get_session").unwrap()["inputSchema"];
     assert!(schema["required"]
         .as_array()
@@ -285,7 +285,12 @@ async fn a_connector_discovers_user_tools_and_reads_and_messages_an_owned_sessio
         .await,
     );
     assert_eq!(waiting["status"], "waiting_user");
-    assert_eq!(waiting["pending_question_set"]["id"], set.id);
+    let asked = format!("questions:{}", set.id);
+    assert!(waiting["pending_actions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|action| action["action_id"] == asked.as_str()));
     assert_eq!(waiting["timed_out"], false);
     assert_ne!(waiting["revision"], record["revision"]);
 
@@ -303,7 +308,8 @@ async fn a_connector_discovers_user_tools_and_reads_and_messages_an_owned_sessio
         )
         .await,
     );
-    assert_eq!(sent["type"], "ack");
+    assert_eq!(sent["status"], "done");
+    assert_eq!(sent["session"]["session"], "mine");
     let echoed = output_containing(&live, instruction);
     assert!(echoed.contains(instruction), "{echoed}");
     assert!(
@@ -319,18 +325,16 @@ async fn a_connector_discovers_user_tools_and_reads_and_messages_an_owned_sessio
         ),
         (
             "open_session",
-            json!({ "workspace_id": "workspace-1", "type": "issue_external_mcp_token" }),
+            json!({ "workspace": "workspace-1", "type": "issue_external_mcp_token" }),
         ),
     ] {
         let refusal = call(port, &token, tool, args).await;
         assert_eq!(refusal["isError"], true, "{refusal}");
-        assert!(
-            refusal["content"][0]["text"]
-                .as_str()
-                .unwrap()
-                .contains("Unknown tool or argument"),
-            "{refusal}"
-        );
+        let message = tool_error(refusal)["error"]["message"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert!(message.starts_with("Unknown "), "{message}");
     }
     let listed = settings(&state, RequestBody::GetExternalMcp).await;
     assert_eq!(listed.tokens.len(), 1);
@@ -618,17 +622,17 @@ async fn opening_either_session_kind_as_the_user_returns_the_launch_failure() {
                 &token,
                 "open_session",
                 json!({
-                    "workspace_id": "workspace-1",
-                    "project_id": project,
+                    "workspace": "workspace-1",
+                    "project": project,
                     "agent": AgentId::TEST,
                     "account": "default",
                     "title": "From a connector",
-                    "task": "Start the review"
+                    "prompt": "Start the review"
                 }),
             )
             .await,
         );
-        assert_eq!(refused["type"], "error");
+        let refused = &refused["error"];
         assert_eq!(refused["code"], "directory_unreachable", "{refused}");
         assert_eq!(refused["params"]["path"], path.to_string_lossy().as_ref());
         let mut deleted = Vec::new();
@@ -677,9 +681,8 @@ async fn model_listing_and_account_switch_accept_the_default_account_alias() {
         )
         .await,
     );
-    assert_eq!(models["type"], "agent_models");
     assert_eq!(models["account"], Value::Null);
-    assert_eq!(models["models"][0]["id"], "test-model");
+    assert_eq!(models["models"][0]["model"], "test-model");
 
     // The default account resolves to the account already in use, so the switch needs no launch.
     let refused = tool_error(
@@ -691,6 +694,7 @@ async fn model_listing_and_account_switch_accept_the_default_account_alias() {
         )
         .await,
     );
+    let refused = &refused["error"];
     assert_eq!(refused["code"], "session_already_on_account", "{refused}");
     assert_eq!(refused["params"]["session"], "already-on-default");
     set_enabled(&state, false).await;
@@ -762,7 +766,7 @@ async fn workspace_and_project_reads_supply_account_settings_for_their_updates()
         )
         .await,
     );
-    assert_eq!(updated["type"], "ack");
+    assert_eq!(updated["status"], "done", "{updated}");
     let reread = get_workspace().await;
     assert_eq!(reread["name"], "Renamed workspace");
     assert_eq!(reread["accounts"], workspace["accounts"]);
@@ -792,20 +796,20 @@ async fn workspace_and_project_reads_supply_account_settings_for_their_updates()
         )
         .await,
     );
-    assert_eq!(updated["type"], "ack");
+    assert_eq!(updated["status"], "done", "{updated}");
     let reread = get_project().await;
     assert_eq!(reread["name"], "Renamed project");
     assert_eq!(reread["accounts"], project["accounts"]);
     set_enabled(&state, false).await;
 }
 
-#[test]
-fn a_git_refresh_reply_removes_url_credentials_from_its_error() {
+#[tokio::test]
+async fn a_git_refresh_reply_removes_url_credentials_from_its_error() {
     use crate::protocol::{GitActivity, GitStatus};
 
-    let reply = super::tools::reply_value(Event::ProjectGitRechecked {
-        id: None,
-        status: Some(GitStatus {
+    let (state, _dir) =
+        crate::test_support::workspace_with_project_and_accounts("external-mcp-git-refresh");
+    state.publish_git_status(GitStatus {
             project: "project-1".into(),
             repository: true,
             branch: Some("main".into()),
@@ -819,148 +823,34 @@ fn a_git_refresh_reply_removes_url_credentials_from_its_error() {
                     .into(),
             ),
             error_code: None,
+    });
+    let reply = super::results::answer(
+        &state,
+        super::results::Effect::Project(Some("project-1".into())),
+        Some(Event::ProjectGitRechecked {
+            id: None,
+            status: None,
         }),
-    })
+        Vec::new(),
+    )
+    .await
     .unwrap();
-    assert_eq!(reply["type"], "project_git_rechecked");
-    assert_eq!(reply["status"]["branch"], "main");
+    assert_eq!(reply["status"], "done");
+    assert_eq!(reply["project"]["git_status"]["branch"], "main");
     assert_eq!(
-        reply["status"]["error"],
+        reply["project"]["git_status"]["error"],
         "fatal: unable to access 'https://example.test/repo.git/': The requested URL returned error: 403"
     );
     assert!(!reply.to_string().contains("fixture-password"));
 }
 
+mod answers;
+mod catalogue;
+mod confirmation_details;
+mod confirmations;
+mod device_dialogs;
+mod folder_trust;
 mod internet;
-
-#[test]
-fn external_project_updates_accept_settings_but_do_not_accept_directory_changes() {
-    use crate::test_support::host_path;
-
-    let known = |args: Value| {
-        super::catalogue::known_arguments("update_project", args.as_object().unwrap())
-    };
-
-    assert!(known(json!({
-        "project": "project-1",
-        "name": "Renamed project",
-        "base_versions": { "name": 1 },
-    })));
-    assert!(!known(json!({
-        "project": "project-1",
-        "path": host_path("/projects/new"),
-    })));
-    assert!(!known(json!({
-        "project": "project-1",
-        "move_from": host_path("/projects/old"),
-    })));
-    assert!(!known(json!({
-        "project": "project-1",
-        "migration_check": "empty",
-    })));
-}
-
-#[tokio::test]
-async fn external_mcp_can_answer_a_listed_project_migration_request_only_once() {
-    use crate::mcp::dispatch;
-    use crate::mcp::test_support::{arguments, hub_session, wait_for_request};
-    use crate::test_support::workspace_with_project_and_accounts;
-    use std::path::PathBuf;
-
-    let (state, dir) = workspace_with_project_and_accounts("external-mcp-migration-approval");
-    let project = state.store.require_project("project-1").unwrap();
-    let source = PathBuf::from(&project.path);
-    let destination = dir.join("destination");
-    std::fs::create_dir(&source).unwrap();
-    std::fs::write(source.join("keep.txt"), "preserve").unwrap();
-    state.store.insert_session(&hub_session("a")).unwrap();
-    let _live = running(&state, "a");
-
-    let port = set_enabled(&state, true).await.port();
-    let (_, token) = issue(&state, "Connector").await;
-    initialize(port, &token).await;
-    let list =
-        || async { tool_value(call(port, &token, "list_session_requests", json!({})).await) };
-    assert_eq!(list().await["requests"], json!([]));
-
-    for approve in [false, true] {
-        let waiting = {
-            let state = state.clone();
-            let input = arguments(json!({ "project": project.id, "path": destination }));
-            tokio::spawn(
-                async move { dispatch::call(&state, "a", "migrate_project", &input).await },
-            )
-        };
-        wait_for_request(&state, "a").await;
-        let pending = list().await;
-        let requests = pending["requests"].as_array().unwrap();
-        assert_eq!(requests.len(), 1);
-        let asked = &requests[0];
-        assert_eq!(asked["action"], "migrate_project");
-        assert_eq!(asked["project"], project.id);
-        assert_eq!(asked["session"], "a");
-        assert_eq!(
-            asked["migration"],
-            json!({
-                "source": source,
-                "destination": destination,
-                "check": "missing",
-            })
-        );
-        let id = asked["request_id"].as_str().expect("a request ID");
-        assert!(source.is_dir());
-        assert!(!destination.try_exists().unwrap());
-
-        let answered = tool_value(
-            call(
-                port,
-                &token,
-                "answer_session_request",
-                json!({ "request_id": id, "approve": approve }),
-            )
-            .await,
-        );
-        assert_eq!(answered["type"], "ack");
-        let result = waiting.await.unwrap();
-        if approve {
-            assert_eq!(
-                result.unwrap()["path"],
-                destination.to_string_lossy().as_ref()
-            );
-        } else {
-            assert!(result.unwrap_err().to_string().contains("user refused"));
-        }
-
-        let replay = tool_error(
-            call(
-                port,
-                &token,
-                "answer_session_request",
-                json!({ "request_id": id, "approve": true }),
-            )
-            .await,
-        );
-        assert_eq!(replay["code"], "session_request_answered", "{replay}");
-        assert_eq!(list().await["requests"], json!([]));
-        if approve {
-            assert!(!source.try_exists().unwrap());
-            assert_eq!(
-                std::fs::read_to_string(destination.join("keep.txt")).unwrap(),
-                "preserve",
-            );
-            assert_eq!(
-                state.store.require_project(&project.id).unwrap().path,
-                destination.to_string_lossy(),
-            );
-        } else {
-            assert!(source.is_dir());
-            assert!(!destination.try_exists().unwrap());
-            assert_eq!(
-                state.store.require_project(&project.id).unwrap().path,
-                project.path
-            );
-        }
-    }
-
-    set_enabled(&state, false).await;
-}
+mod pending_actions;
+mod results;
+mod support;

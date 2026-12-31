@@ -404,6 +404,45 @@ impl Items {
     }
 }
 
+/// Whether `target`, which names the locked worktree `item`, forces it as it stands.
+fn covers_locked(target: &SessionBranchTarget, item: &SessionBranchItem) -> bool {
+    target.state == SessionBranchState::Locked && (!item.uncommitted || target.uncommitted)
+}
+
+/// Whether `target`, which names the branch `item`, forces it at the commit it points at.
+fn covers_branch(target: &SessionBranchTarget, item: &SessionBranchItem) -> bool {
+    target.tip == item.tip
+}
+
+/// For each of `items`, as a [`Reads::Inspection`] plan lists them, whether a removal forcing
+/// `forced` takes it, as [`carry_out`] decides.
+pub(crate) fn goes(items: &[SessionBranchItem], forced: &[SessionBranchTarget]) -> Vec<bool> {
+    let named = |item: &SessionBranchItem| forced.iter().find(|target| names(target, item));
+    let worktree_goes = |item: &SessionBranchItem| match item.state {
+        // Held back.
+        SessionBranchState::Failed => false,
+        SessionBranchState::Locked => named(item).is_some_and(|target| covers_locked(target, item)),
+        _ => true,
+    };
+    items
+        .iter()
+        .map(|item| match item.kind {
+            SessionBranchKind::Worktree => worktree_goes(item),
+            SessionBranchKind::Branch => {
+                let held = items.iter().any(|other| {
+                    other.kind == SessionBranchKind::Worktree
+                        && other.repository == item.repository
+                        && other.branch == item.branch
+                        && !worktree_goes(other)
+                });
+                !held
+                    && (item.state == SessionBranchState::Removable
+                        || named(item).is_some_and(|target| covers_branch(target, item)))
+            }
+        })
+        .collect()
+}
+
 /// The outside worktrees go to the Trash first, a locked one unlocked after where the repository
 /// survives, so that the prune after can drop its record. Then, where the repository survives, the
 /// records the moves left behind are pruned and every branch no worktree still has checked out is
@@ -433,9 +472,7 @@ pub(crate) fn carry_out(
             if removal.survives {
                 item.uncommitted = changes(git, &root).unwrap_or(true);
             }
-            if target.state != SessionBranchState::Locked
-                || (item.uncommitted && !target.uncommitted)
-            {
+            if !covers_locked(target, &item) {
                 left.push(item);
                 continue;
             }
@@ -504,7 +541,7 @@ pub(crate) fn carry_out(
         if named.is_some() {
             item.tip = tip(git, &removal.repo, &name);
         }
-        let flag = if named.is_some_and(|target| target.tip == item.tip) {
+        let flag = if named.is_some_and(|target| covers_branch(target, &item)) {
             "-D"
         } else if is_merged(git, &removal.repo, &name) {
             "-d"

@@ -12,6 +12,7 @@ import { FadeOverflow } from "../components/text/FadeOverflow";
 import { useListMotion } from "../components/motion/useListMotion";
 import { Modal, ModalCloseButton, openingFocus, setKeyboardModality, SearchField, Tab, TabList, TabListContainer, TabPanel, Tabs, Tooltip } from "../primitives";
 import { dialogAround } from "../components/dialog/dialogElement";
+import { useLentDialog } from "../components/dialog/lentDialog";
 import { tryEachFrame } from "../components/focus/tryEachFrame";
 import { useEscapeWhileTooltipOpen } from "../components/dialog/useEscapeWhileTooltipOpen";
 import type { PlainMessageKey } from "../i18n/catalog";
@@ -249,6 +250,8 @@ function SettingsDialogContent({ initialSection = SETTINGS_SECTION_IDS[0], navig
   const focusedOnOpen = useRef(false);
   const markerRef = useRef<HTMLSpanElement>(null);
   useEscapeWhileTooltipOpen(() => dialogAround(markerRef), onClose);
+  // Settings is not lent itself; a dialog it covers is taken back while it stands over it.
+  useLentDialog(() => dialogAround(markerRef), "none");
 
   // Find takes focus to the search field, its text selected. A listener on the dialog element, as the file viewer's
   // find has: a modal in front of Settings is its own element, so a key pressed in it never reaches this one.

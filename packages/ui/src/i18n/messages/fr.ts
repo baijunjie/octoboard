@@ -802,6 +802,7 @@ export const fr: Translation<"one" | "many" | "other"> = {
   "daemon.no_merge_base": "{left} et {right} n’ont aucun commit en commun. Il n’existe donc aucune base de comparaison.",
   "daemon.no_merge_base_shallow": "Aucun commit commun à {left} et {right} n’a été trouvé. Ce dépôt est un clone superficiel. L’historique permettant d’en trouver un manque peut-être.",
   "daemon.invalid_change": "Cette modification ne désigne aucun élément lisible.",
+  "daemon.client_dialog_refused": "Une boîte de dialogue de cette fenêtre n’a pas pu être publiée pour les autres applications.",
   "daemon.clean_filtered": "{path} passe par le filtre clean {filter}. Le contenu à l’origine de cette modification ne peut donc pas être lu.",
   "daemon.git_failed": "{git} n’a pas pu lire ceci : {detail}",
   "daemon.terminal_input_lost": "Le terminal s’est déconnecté avant d’avoir reçu toute la saisie. Vérifiez sa ligne de saisie avant de continuer.",

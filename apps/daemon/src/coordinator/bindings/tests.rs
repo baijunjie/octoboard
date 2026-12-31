@@ -482,6 +482,31 @@ fn assert_busy_refusal(
     assert_eq!(coded.params.get("owner").map(String::as_str), owner);
 }
 
+/// A session that may not be bound, for what it is or for the claim on it, is told so whether or
+/// not the owner it names exists.
+#[tokio::test]
+async fn a_binding_refused_for_the_session_itself_says_nothing_of_the_owner() {
+    use SessionStatus::Idle;
+    let (state, _dir, _live) = binding_fixture(
+        "binding-refused-before-owner",
+        vec![
+            hub_session("hub", Idle),
+            project_session("loner", AgentId::CLAUDE, Idle),
+            bound_session("plain", Idle, "hub"),
+        ],
+        &["hub", "loner", "plain"],
+    );
+    let refused = |session: &str, code| {
+        let err = bind_session(&state, session, "no-such-session").expect_err(session);
+        assert_eq!(code_of(&err), code, "{session}: {err}");
+    };
+
+    refused("hub", error_code::HUB_SESSION_NEVER_BOUND);
+    refused("plain", error_code::SESSION_ALREADY_BOUND);
+    let _claim = state.begin_switch("loner").unwrap();
+    refused("loner", error_code::SESSION_CHANGING);
+}
+
 /// A session, or an owner, under a handoff or switch claim is refused a binding change that
 /// involves it, and nothing changes; once the claim is released the same change goes through.
 #[tokio::test]

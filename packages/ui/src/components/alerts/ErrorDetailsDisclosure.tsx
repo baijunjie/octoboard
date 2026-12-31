@@ -14,7 +14,8 @@ export function DetailsDisclosure({ label, indented = false, children }: { label
   const t = useT();
   const triggerId = useId();
   return (
-    <div className="min-w-0 max-w-full">
+    // Raw error text is left out of what a dialog lends; an item's own details are part of what it asks.
+    <div className="min-w-0 max-w-full" data-dialog-omit={label === undefined || undefined}>
       <TextDisclosure code={!indented} id={triggerId} label={label ?? t("error.diagnostics")} contentClassName="flex min-w-0 max-w-full flex-col gap-3">
         <DiagnosticLabelContext.Provider value={triggerId}>{children}</DiagnosticLabelContext.Provider>
       </TextDisclosure>

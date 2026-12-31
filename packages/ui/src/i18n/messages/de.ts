@@ -820,6 +820,7 @@ export const de: Translation<"one" | "other"> = {
   "daemon.no_merge_base": "{left} und {right} haben keinen gemeinsamen Commit. Es gibt daher keine Vergleichsbasis.",
   "daemon.no_merge_base_shallow": "Es wurde kein gemeinsamer Commit von {left} und {right} gefunden. Dieses Repository ist ein flacher Klon. Die benötigte Historie fehlt möglicherweise.",
   "daemon.invalid_change": "Diese Änderung nennt kein lesbares Objekt.",
+  "daemon.client_dialog_refused": "Ein Dialog dieses Fensters konnte nicht für andere Anwendungen veröffentlicht werden.",
   "daemon.clean_filtered": "{path} durchläuft den Clean-Filter {filter}. Der Inhalt, auf dem diese Änderung beruht, kann daher nicht gelesen werden.",
   "daemon.git_failed": "{git} konnte dies nicht lesen: {detail}",
   "daemon.terminal_input_lost": "Das Terminal wurde getrennt, bevor es alle Eingaben übernommen hatte. Prüfe seine Eingabezeile, bevor du fortfährst.",

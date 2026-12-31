@@ -958,6 +958,26 @@ export type CliInstallMethod = "native" | "npm" | "homebrew" | "unknown";
 export type CliUpdateState = "running" | "succeeded" | "failed";
 
 /**
+ * One button of a published dialog.
+ */
+export type ClientDialogChoice = {
+  /**
+   * What `client_dialog_answered` names the button by.
+   */
+  id: string,
+  /**
+   * The button's label as the client shows it.
+   */
+  label: string,
+  effect: ClientDialogEffect,
+};
+
+/**
+ * What pressing a button of a published dialog does.
+ */
+export type ClientDialogEffect = "dismiss" | "confirm" | "destroy" | "other";
+
+/**
  * Which side of its cells a table column's values sit on, in the reading direction.
  */
 export type ColumnAlign = "start" | "end";
@@ -2973,6 +2993,11 @@ export type Event = {
   "type": "session_opened",
   id: string | null,
   session: Session,
+}
+| {
+  "type": "client_dialog_answered",
+  dialog: string,
+  choice: string,
 }
 | {
   "type": "dir_listing",
@@ -8145,6 +8170,28 @@ export type Request = {
   expected_path?: string,
 }
   | {
+  "type": "publish_client_dialog",
+  dialog: string,
+  /**
+   * What the client calls itself, to tell the user's devices apart.
+   */
+  client: string,
+  title: string,
+  /**
+   * The dialog's text and the state of its options, as shown.
+   */
+  message?: string,
+  /**
+   * The dialog can be confirmed only on the device.
+   */
+  local_only?: boolean,
+  choices: Array<ClientDialogChoice>,
+}
+  | {
+  "type": "withdraw_client_dialog",
+  dialog: string,
+}
+  | {
   "type": "ping"
 }
   | {
@@ -9764,6 +9811,28 @@ export type RequestBody = {
   "type": "restore_project_changes",
   project: string,
   expected_path?: string,
+}
+| {
+  "type": "publish_client_dialog",
+  dialog: string,
+  /**
+   * What the client calls itself, to tell the user's devices apart.
+   */
+  client: string,
+  title: string,
+  /**
+   * The dialog's text and the state of its options, as shown.
+   */
+  message?: string,
+  /**
+   * The dialog can be confirmed only on the device.
+   */
+  local_only?: boolean,
+  choices: Array<ClientDialogChoice>,
+}
+| {
+  "type": "withdraw_client_dialog",
+  dialog: string,
 }
 | {
   "type": "ping"

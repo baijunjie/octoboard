@@ -365,6 +365,11 @@ pub mod error_code {
     pub const SESSION_OWNER_CHANGING: Code = Code("session_owner_changing");
     /// A lock change raced an archive or deletion. The client may retry once it finishes.
     pub const SESSION_LOCK_BUSY: Code = Code("session_lock_busy");
+    /// A `publish_client_dialog` that was not taken, the connection and its other dialogs
+    /// unaffected. `params.cause` says why: `invalid` (its contents are missing or too long),
+    /// `already_published` (a dialog stands under this id) or `too_many` (the connection has as
+    /// many published as it may).
+    pub const CLIENT_DIALOG_REFUSED: Code = Code("client_dialog_refused");
     /// The operation includes a locked session. `params.session` names it.
     pub const SESSION_LOCKED: Code = Code("session_locked");
     /// Only an archived session, or one never used, can be deleted, and not while it is starting: a

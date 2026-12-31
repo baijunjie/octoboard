@@ -801,6 +801,7 @@ export const vi: Translation<"other"> = {
   "daemon.no_merge_base": "{left} và {right} không có commit chung nên không có mốc để so sánh.",
   "daemon.no_merge_base_shallow": "Không tìm thấy commit chung giữa {left} và {right}. Kho lưu trữ này là bản sao nông nên có thể thiếu phần lịch sử chứa commit chung.",
   "daemon.invalid_change": "Thay đổi này không chỉ đến mục nào có thể đọc.",
+  "daemon.client_dialog_refused": "Không thể công bố một hộp thoại của cửa sổ này cho các ứng dụng khác.",
   "daemon.clean_filtered": "{path} đi qua bộ lọc clean {filter} nên không thể đọc nội dung gốc của thay đổi này.",
   "daemon.git_failed": "{git} không đọc được mục này: {detail}",
   "daemon.terminal_input_lost": "Terminal ngắt kết nối trước khi nhận hết nội dung đã gõ. Kiểm tra dòng nhập của terminal trước khi tiếp tục.",

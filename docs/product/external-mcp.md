@@ -1,7 +1,7 @@
 # External MCP access
 
 An app with an access token acts as the user across all workspaces. It can read conversations,
-give instructions, answer approval requests and change settings. Every token grants the same tools.
+give instructions, answer what waits for the user and change settings. Every token grants the same tools.
 Give each trusted app its own token so you can revoke its access independently.
 An app token works at the loopback address. You can also allow it at one approved
 internet address. Both addresses can be used at the same time.
@@ -78,7 +78,7 @@ scope** column shows local access for every token.
 - **Rename** changes only the name. If someone has revoked the token, the rename fails with
   `external_mcp_token_revoked` and the panel reloads the list.
 - **Revoke** asks for confirmation. Revoking an app token invalidates it at both addresses
-  and ends pending `get_session` waits there with HTTP 401. Other tokens remain valid.
+  and ends its pending waits there with HTTP 401. Other tokens remain valid.
   **Revoke a lost or exposed token immediately** and issue a replacement if needed.
 
 A failed status read offers a retry. Reconnecting to the daemon clears pending edits and
@@ -186,8 +186,8 @@ automatically. If untrusted programs can run there, pause those connectors befor
 service. Revoke a token if it may have been exposed.
 
 After initialization, `tools/list` gives the available tools and their input schemas. A successful
-`tools/call` returns JSON in a text content block. A tool failure sets `isError`. Check the result
-before repeating a write. An accepted write can finish after a disconnection, revocation or shutdown
+`tools/call` returns JSON in a text content block (see "Parameters, results and errors" below). Check
+the result before repeating a write. An accepted write can finish after a disconnection, revocation or shutdown
 of MCP access.
 
 ## Managing internet access
@@ -219,7 +219,7 @@ closes. Octoboard never falls back to another service.
 
 All apps using the managed internet address share one allowance per daemon. It accepts up to
 eight authenticated requests at once and 60 in any rolling minute, including discovery and
-`get_session` waits. Cancelling a wait frees its slot when the wait ends. The request still
+waits. Cancelling a wait frees its slot when the wait ends. The request still
 counts toward the minute limit. Reconnecting or changing the internet service keeps the
 same allowance. Requests to the loopback listener do not count, even through a separate forward.
 
@@ -270,7 +270,7 @@ It does not guarantee that a new client can connect.
   then reload profiles. A failed setup does not disable local access.
 - During connection or reconnection, wait for the address. The computer retries a lost
   connection automatically. Reconnecting never replays a call. Disconnecting ends an active
-  `get_session` wait.
+  wait.
 - If the relay refused registration, ask the administrator to verify this device. If another
   connection took over, check which computer should be registered. Use **Retry** for the
   approved profile once the problem is resolved. Retry cannot restore a withdrawn approval.
@@ -350,37 +350,59 @@ the matching HTTPS origin. Both allow an explicit port 443. The daemon allows 15
 request headers and 30 seconds to upload the body. A body timeout returns HTTP 408 and closes
 the connection. This deadline does not limit a tool's own wait.
 
+## Parameters, results and errors
+
+Tools name an object the same way in parameters and results: `workspace`, `project`, `session`, `owner` (the session
+another one reports to), `conversation` (the agent's own ID of a conversation), `task` (a scheduled task), `extension`,
+`marketplace` and `memory`. Each parameter in `tools/list` says what it is and what leaving it out means.
+
+- **A read** returns what it read.
+- **A change** returns `status` `done` with the object it made or changed, described as the matching read describes it.
+  `add_project` returns `projects`, a list. A removal returns the removed object's ID, for example
+  `{"status":"done","project":"P"}`. `set_session_model` adds its `outcome`: `unchanged`, `recorded` for the next
+  resume, or `restarted`.
+- **A call that needs confirming** returns `status` `confirmation_required` and has done nothing (see "Calls that ask
+  for confirmation first" in `docs/product/external-mcp-pending-actions.md`).
+- **A failure** sets `isError`. Its text is `{"error":{"code":"…","message":"…","params":{…}}}`, where `code` and
+  `params` are left out when the failure has none. An unknown tool, an unknown parameter and a missing required one are
+  refused this way, with the message naming it.
+
+Credentials in URLs are masked in Git remotes, package and marketplace sources, command lines of processes and
+background tasks in confirmations, the text of device dialogs, and errors. The call a permission prompt asks about is
+given as the agent wrote it, since the user has to see what they approve.
+
 ## Session tools
 
-1. Find a workspace with `list_workspaces`, including one with no projects. Use `list_projects`
+1. Call `list_pending_actions` first, and again whenever work seems held up. It lists everything that waits for the
+   user, and `answer_pending_action` answers it (see `docs/product/external-mcp-pending-actions.md`).
+2. Find a workspace with `list_workspaces`, including one with no projects. Use `list_projects`
    for all projects or filter by `workspace`. Use `list_agents` to find agents and accounts.
-2. Call `open_session` with `{"workspace_id":"W","task":"Review the release plan"}` to start a hub
-   session. Add `"project_id":"P"` for a project session. To bind it to another session, specify
-   `bound_to`. The tool waits for launch and returns `session_opened` with `session.id` or reports
+3. Call `open_session` with `{"workspace":"W","prompt":"Review the release plan"}` to start a hub
+   session. Add `"project":"P"` for a project session. To bind it to another session, specify
+   `owner`. The tool waits for launch and returns the session, whose ID is `session.session`, or reports
    the launch failure.
-3. Call `send_message` with `{"session":"S","text":"Check the release notes"}`. The session receives
+4. Call `send_message` with `{"session":"S","text":"Check the release notes"}`. The session receives
    a user message. The connector has no session identity, parent or reporting relationship.
-4. Find sessions across workspaces with `list_sessions` and `list_archived_sessions`. Supply a
+5. Find sessions across workspaces with `list_sessions` and `list_archived_sessions`. Supply a
    session ID to `get_session` or `read_session_history`. There is no caller-relative `yours`
-   filter or ownership flag. The record includes the status the user sees, `pending_question_set`
-   and `interaction`. Use `list_pages` to read the session's reports, oldest first.
-5. To wait for progress, repeat `get_session` with `{"session":"S","since":"R","timeout_seconds":20}`,
+   filter or ownership flag. The record includes the status the user sees, and those of `get_session` and
+   `list_sessions` the session's `pending_actions`. Use `list_pages` to read the session's reports, oldest first.
+6. To wait for progress, repeat `get_session` with `{"session":"S","since":"R","timeout_seconds":20}`,
    substituting the previous `revision` for `R`. See "Session records" in
    `docs/product/what-every-session-reads.md`.
-6. Use `get_question_set` and `submit_question_set` for a Questions card, `answer_interaction`
-   for an interactive prompt and `list_session_requests` and `answer_session_request` for approvals.
-   Use the current question set, interaction or request ID when answering. For a directory migration,
-   see "Requesting a migration from a hub session" in `docs/product/migrating-projects.md` for the
-   proposed paths, file operations and approval arguments.
+
+An app can answer a hub session's request to migrate a project's directory but cannot start a migration, and
+`update_project` takes no directory (see "Requesting a migration from a hub session" in
+`docs/product/migrating-projects.md`).
 
 ## Settings and other user actions
 
 `get_workspace` includes `hub_session_prompt`. The workspace's `accounts` maps each agent to an
 account ID or `null` for the default. A project's `accounts` uses `{"kind":"inherit"}`,
 `{"kind":"default"}` or `{"kind":"account","id":"…"}` per agent. These values can be used in updates.
-Omitting `account` on `open_session` allows inheritance. On `open_session` and `switch_session_account`,
-`null` or `"default"` selects the default account. For `list_agent_models`, omit `account` or
-pass `"default"` to use it.
+Omitting `account` on `open_session` allows inheritance, while `switch_session_account` requires it. On
+`open_session`, `switch_session_account` and `handoff_session`, `null` or `"default"` selects the
+default account. For `list_agent_models`, omit `account` or pass `"default"` to use it.
 
 Use `versions` from `get_workspace` or `get_project`, or `settings.versions` from `get_settings`,
 to supply `base_versions` when updating fields. A stale field can produce `write_conflict`.

@@ -517,6 +517,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
         // Both buttons answer the question and connect again; the close button ends the connection, nothing installed.
         dialogs = (
           <ConfirmDialog
+            lending="local"
             title={t("remoteDaemons.deviceKey.offer.title")}
             errorTitle={errorTitle}
             unprompted
@@ -558,6 +559,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
       case "host_key":
         dialogs = (
           <ConfirmDialog
+            lending="local"
             title={t("remoteDaemons.hostKey.title")}
             errorTitle={errorTitle}
             subject={<Message id="remoteDaemons.hostKey.subject" params={{ name }} />}
@@ -582,6 +584,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
       case "no_daemon":
         dialogs = (
           <ConfirmDialog
+            lending="local"
             title={t("remoteDaemons.noDaemon.title")}
             errorTitle={errorTitle}
             subject={<Message id="remoteDaemons.noDaemon.subject" params={{ name }} />}
@@ -595,6 +598,7 @@ export function useRemoteDaemonConnect(capability: RemoteDaemonsCapability, onCh
       case "application_not_running":
         dialogs = (
           <ConfirmDialog
+            lending="local"
             title={t("remoteDaemons.applicationNotRunning.title")}
             errorTitle={errorTitle}
             subject={<Message id="remoteDaemons.applicationNotRunning.subject" params={{ name }} />}

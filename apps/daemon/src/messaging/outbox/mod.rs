@@ -336,6 +336,16 @@ impl<P: PromptSignal> Drop for ScreenWatch<'_, P> {
 
 type MessageQueue = VecDeque<(Ticket, String, Option<Instant>)>;
 
+/// One of [`Outbox::own_queued`].
+pub(crate) struct OwnQueued {
+    pub(crate) ticket: Ticket,
+    /// The row of the store it is kept in, if it is.
+    pub(crate) row: Option<i64>,
+    /// Whether [`Outbox::take_counting_shaped`] takes it, rather than dropping it as a message
+    /// that cannot be written as text.
+    pub(crate) as_text: bool,
+}
+
 #[derive(Default)]
 pub struct Outbox {
     queues: Mutex<HashMap<String, MessageQueue>>,
@@ -1002,8 +1012,10 @@ impl Outbox {
                             .remove(&ticket);
                         let text = match shape {
                             None => text,
-                            Some(Shape::Images(pieces)) if self.carries_as_text(ticket) => {
-                                pieces_as_text(&pieces)
+                            Some(ref shape @ Shape::Images(ref pieces))
+                                if self.is_taken_as_text(ticket, shape) =>
+                            {
+                                pieces_as_text(pieces)
                             }
                             Some(_) => {
                                 tracing::warn!(session = %id, "a queued message with images or a slash command cannot be carried to the next daemon as text; it is dropped");
@@ -1919,13 +1931,13 @@ impl Outbox {
             let mut as_text = HashMap::new();
             for (ticket, _, _) in &queue {
                 match shapes.get(ticket) {
-                    Some(Shape::Images(pieces)) if self.carries_as_text(*ticket) => {
-                        as_text.insert(*ticket, pieces_as_text(pieces));
-                    }
-                    Some(_) => {
+                    Some(shape) if !self.is_taken_as_text(*ticket, shape) => {
                         dropped.insert(*ticket);
                     }
-                    None => {}
+                    Some(Shape::Images(pieces)) => {
+                        as_text.insert(*ticket, pieces_as_text(pieces));
+                    }
+                    _ => {}
                 }
             }
             (dropped, as_text)
@@ -1944,12 +1956,50 @@ impl Outbox {
         (messages, shaped.len())
     }
 
-    /// Whether the shaped message `ticket` is carried over as text ([`Self::push_octoboards_shaped`]).
-    fn carries_as_text(&self, ticket: Ticket) -> bool {
-        self.carried_as_text
+    /// Whether the message `ticket` of this shape is carried over as text
+    /// ([`Self::push_octoboards_shaped`]).
+    fn is_taken_as_text(&self, ticket: Ticket, shape: &Shape) -> bool {
+        matches!(shape, Shape::Images(_))
+            && self
+                .carried_as_text
+                .lock()
+                .expect("outbox carried lock poisoned")
+                .contains(&ticket)
+    }
+
+    /// The messages queued for the session that no composer queue's row stands for, oldest first,
+    /// with nothing taken.
+    pub(crate) fn own_queued(&self, id: &str) -> Vec<OwnQueued> {
+        let tickets: Vec<Ticket> = self
+            .queues
             .lock()
-            .expect("outbox carried lock poisoned")
-            .contains(&ticket)
+            .expect("outbox lock poisoned")
+            .get(id)
+            .map(|queue| queue.iter().map(|(ticket, _, _)| *ticket).collect())
+            .unwrap_or_default();
+        tickets
+            .into_iter()
+            .filter(|ticket| {
+                !self
+                    .composer
+                    .lock()
+                    .expect("outbox composer lock poisoned")
+                    .contains(ticket)
+            })
+            .map(|ticket| OwnQueued {
+                ticket,
+                row: self
+                    .kept
+                    .lock()
+                    .expect("outbox kept lock poisoned")
+                    .queued
+                    .get(&ticket)
+                    .copied(),
+                as_text: self
+                    .shape_of(ticket)
+                    .is_none_or(|shape| self.is_taken_as_text(ticket, &shape)),
+            })
+            .collect()
     }
 
     /// How the message `ticket`, still queued, is written besides its text, if it is shaped.

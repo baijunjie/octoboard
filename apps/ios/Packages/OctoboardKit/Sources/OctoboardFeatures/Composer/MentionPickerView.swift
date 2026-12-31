@@ -54,6 +54,7 @@ struct MentionPickerView: View {
         .autocorrectionDisabled()
         .onSubmit(of: .search) { if let first = options.first { choose(first) } }
     }
+    .lendingForm(l.shared(skills ? "composer.mention.skills" : "composer.mention.label"), on: client)
     .presentationDetents([.medium, .large])
     .onChange(of: client.store.snapshots) {
       picker.reconnected(

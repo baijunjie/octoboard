@@ -100,5 +100,5 @@ export function restartQuestion(t: Translate, providers: readonly ProviderInfo[]
 export function RemoteDaemonRestartDialog({ busy, progress, ...props }: RestartQuestion & { busy?: boolean; progress?: UpdatePhase }): React.ReactElement {
   const t = useT();
   const providers = useProviders();
-  return <ConfirmDialog {...restartQuestion(t, providers, props)} busy={busy} extraControl={busy && progress && <UpdateStatus progress={progress} />} />;
+  return <ConfirmDialog {...restartQuestion(t, providers, props)} lending="local" busy={busy} extraControl={busy && progress && <UpdateStatus progress={progress} />} />;
 }

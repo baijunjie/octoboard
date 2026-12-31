@@ -41,8 +41,11 @@ struct SessionChangeHeader: View {
 private struct BlockedView: View {
   let title: String
   let message: String
+  /// The refusal of a change that was out when the dialog lost its purpose.
+  @Binding var failure: DialogFailure?
   @Environment(\.localizer) private var l
   @Environment(\.sheets) private var sheets
+  @Environment(\.deviceClient) private var client
 
   var body: some View {
     ContentUnavailableView {
@@ -57,6 +60,14 @@ private struct BlockedView: View {
       Button(l.shared("error.acknowledge")) { sheets?.dismiss() }
         .buttonStyle(.primary)
     }
+    // Inside what lends the page, which then waits for the failure to be acknowledged.
+    .dialogFailure($failure)
+    .lending(
+      title,
+      LentDialog(
+        message: message,
+        buttons: [.dismiss(l.shared("error.acknowledge")) { sheets?.dismiss() }]),
+      to: client)
   }
 }
 
@@ -103,6 +114,7 @@ struct HandoffDialogView: View {
           form(workspace: workspace, project: session.projectId.flatMap { store.projects[$0] })
         } else {
           LoadingIndicator()
+            .dialogFailure($failure)
         }
       }
       .navigationTitle(Text(verbatim: l.shared("dialog.handoff.title")))
@@ -110,7 +122,7 @@ struct HandoffDialogView: View {
     }
     // The quota a used-up account waits on is read again as its reset passes.
     .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in clock = nowMilliseconds() }
-    .dialogFailure($failure)
+    .lendingForm(l.shared("dialog.handoff.title"), on: client)
     .interactiveDismissDisabled(busy)
   }
 
@@ -122,7 +134,9 @@ struct HandoffDialogView: View {
       context: context, defaultName: l.shared("settings.accounts.defaultName"))
     let resolved = LaunchChoices.resolve(picks, input)
     if resolved.blocked {
-      BlockedView(title: l.shared("dialog.handoff.blockedTitle"), message: l.shared("dialog.handoff.noOtherAgent"))
+      BlockedView(
+        title: l.shared("dialog.handoff.blockedTitle"), message: l.shared("dialog.handoff.noOtherAgent"),
+        failure: $failure)
     } else {
       Form {
         HandoffBackgroundWarning(count: backgroundCount)
@@ -161,20 +175,26 @@ struct HandoffDialogView: View {
       }
       .announcingHandoffBackground(backgroundCount, l)
       .task(id: retries) { await inspect() }
-      .confirmationDialog(
+      .lentConfirmationDialog(
         l.shared("dialog.incompleteLaunch.title"),
-        isPresented: Binding(get: { incomplete != nil }, set: { if !$0 { incomplete = nil } }),
-        titleVisibility: .visible
+        isPresented: Binding(get: { incomplete != nil }, set: { if !$0 { incomplete = nil } }), on: client
       ) {
-        Button(l.shared("dialog.incompleteLaunch.confirm")) {
+        incompleteLaunch {
           incomplete = nil
           send(resolved)
         }
-        Button(l.shared("common.cancel"), role: .cancel) { incomplete = nil }
-      } message: {
-        Text(verbatim: l.shared("dialog.incompleteLaunch.message", l.isolated(incomplete ?? "")))
       }
+      .dialogFailure($failure)
     }
+  }
+
+  private func incompleteLaunch(_ launch: @escaping @MainActor () -> Void) -> LentDialog {
+    LentDialog(
+      message: l.shared("dialog.incompleteLaunch.message", l.isolated(incomplete ?? "")),
+      buttons: [
+        LentButton(label: l.shared("dialog.incompleteLaunch.confirm"), effect: .confirm, action: launch),
+        .dismiss(l.shared("common.cancel")) { incomplete = nil },
+      ])
   }
 
   /// How many background tasks the original has running, as the store has it now.
@@ -337,14 +357,14 @@ struct SwitchAccountDialogView: View {
       let session = store.sessions[session.id]
       if session == nil {
         BlockedView(
-          title: l.shared("dialog.switchAccount.failedTitle"), message: l.shared("daemon.session_not_running"))
+          title: l.shared("dialog.switchAccount.failedTitle"), message: l.shared("daemon.session_not_running"),
+          failure: $failure)
       } else {
         form(entries: candidates, target: target)
       }
     }
     // The quota a used-up account waits on is read again as its reset passes.
     .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in clock = nowMilliseconds() }
-    .dialogFailure($failure)
     .interactiveDismissDisabled(busy)
   }
 
@@ -442,19 +462,52 @@ struct SwitchAccountDialogView: View {
         .disabled(busy)
       }
     }
-    .confirmationDialog(
+    .lentConfirmationDialog(
       l.shared("dialog.incompleteLaunch.title"),
-      isPresented: Binding(get: { incomplete != nil }, set: { if !$0 { incomplete = nil } }),
-      titleVisibility: .visible
+      isPresented: Binding(get: { incomplete != nil }, set: { if !$0 { incomplete = nil } }), on: client
     ) {
-      Button(l.shared("dialog.incompleteLaunch.confirm")) {
-        incomplete = nil
-        if let target { run(target, scope: effective) }
-      }
-      Button(l.shared("common.cancel"), role: .cancel) { incomplete = nil }
-    } message: {
-      Text(verbatim: l.shared("dialog.incompleteLaunch.message", l.isolated(incomplete ?? "")))
+      LentDialog(
+        message: l.shared("dialog.incompleteLaunch.message", l.isolated(incomplete ?? "")),
+        buttons: [
+          LentButton(label: l.shared("dialog.incompleteLaunch.confirm"), effect: .confirm) {
+            incomplete = nil
+            if let target { run(target, scope: effective) }
+          },
+          .dismiss(l.shared("common.cancel")) { incomplete = nil },
+        ])
     }
+    // Inside what lends the switch, which then waits for the failure to be acknowledged.
+    .dialogFailure($failure)
+    .lending(
+      l.shared("dialog.switchAccount.title"),
+      lentSwitch(
+        target, scope: effective, count: effective == .workspace ? counts.workspace : counts.session,
+        showsScope: showsScope, texts: [consequence, eligibility]),
+      to: client)
+  }
+
+  /// The switch as the form stands, in words, for the lent dialog; `texts` are the form's own explanations.
+  private func lentSwitch(
+    _ target: AccountSwitching.Entry?, scope: AccountSwitching.Scope, count: Int, showsScope: Bool, texts: [String]
+  ) -> LentDialog {
+    var lines = [l.isolated(sessionDisplayTitle(live))]
+    if let target {
+      let agent = l.providerLabel(live.agent, store.providers)
+      lines.append(l.shared("dialog.agentSettings.account", l.isolated(agent)) + ": " + target.name)
+    }
+    if showsScope {
+      let key = scope == .workspace ? "dialog.switchAccount.scopeWorkspace" : "dialog.switchAccount.scopeSession"
+      lines.append(l.shared("dialog.switchAccount.scopeLabel") + ": " + l.shared(key) + " " + l.number(count))
+    }
+    return LentDialog(
+      message: (lines + texts).joined(separator: "\n\n"), subject: target?.id ?? "",
+      buttons: [
+        LentButton(label: l.shared("common.cancel"), effect: .dismiss) { sheets?.dismiss() },
+        LentButton(
+          label: l.shared("dialog.switchAccount.confirm"), effect: .confirm,
+          isEnabled: target != nil && count != 0 && !busy
+        ) { confirm(target, scope: scope) },
+      ])
   }
 
   /// A refusal the daemon would make comes first, said in an alert with the dialog left open.
@@ -648,20 +701,22 @@ struct SessionModelDialogView: View {
         if stored == nil {
           BlockedView(
             title: l.shared("dialog.sessionModel.blockedTitle"),
-            message: l.shared("daemon.session_model_session_gone", l.isolated(title)))
+            message: l.shared("daemon.session_model_session_gone", l.isolated(title)), failure: $failure)
         } else if current.status == .archived {
           BlockedView(
             title: l.shared("dialog.sessionModel.blockedTitle"),
-            message: l.shared("daemon.session_model_session_archived", l.isolated(title)))
+            message: l.shared("daemon.session_model_session_archived", l.isolated(title)), failure: $failure)
         } else if let workspace = store.workspaces[current.workspaceId] {
           form(current, workspace: workspace)
+            .dialogFailure($failure)
         } else {
           LoadingIndicator()
+            .dialogFailure($failure)
         }
       }
       .onChange(of: stored) { _, new in if let new { lastSeen = new } }
     }
-    .dialogFailure($failure)
+    .lendingForm(l.shared("dialog.sessionModel.title"), on: client)
     .interactiveDismissDisabled(busy)
   }
 

@@ -224,6 +224,7 @@ export function UninstallCleanup(): React.ReactElement | null {
       </SettingRow>
       {(dialog === "reading" || dialog === "confirm") && inEffect && (
         <ConfirmDialog
+          lending="local"
           title={t("settings.uninstall.confirm.title")}
           errorTitle={t("settings.uninstall.confirm.failedTitle")}
           subject={<Message id="settings.uninstall.confirm.summary" />}

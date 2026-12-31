@@ -26,6 +26,7 @@ export function RotateKeyRow({ browser }: { browser: boolean }): React.ReactElem
       </SettingRow>
       {confirming && (
         <ConfirmDialog
+          lending="local"
           title={t(browser ? "settings.remoteAccess.rotate.confirmTitle" : "settings.remoteAccess.rotate.confirmTitleApp")}
           errorTitle={t("settings.remoteAccess.rotate.failedTitle")}
           message={t(browser ? "settings.remoteAccess.rotate.confirmMessageShared" : "settings.remoteAccess.rotate.confirmMessageApp")}

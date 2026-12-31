@@ -73,50 +73,45 @@ private struct DialogFailureAlert: ViewModifier {
   @Environment(\.sheets) private var sheets
   func body(content: Content) -> some View {
     content
-      .alert(
+      .lentAlert(
         failure?.title ?? l.shared("error.title"),
         // Taken off only by one of its buttons (`acknowledge`): an alert SwiftUI closes as its view goes leaves its
         // failure, which a view holding failures then hands up (`heldFailures`) rather than dropping it.
-        isPresented: Binding(get: { failure != nil }, set: { _ in }),
+        isPresented: Binding(get: { failure != nil }, set: { _ in }), on: client,
         presenting: failure
       ) { shown in
+        var buttons: [LentButton] = []
         if case .link(let link) = l.dialogRemedy(of: shown) {
-          Button {
-            acknowledge(shown)
-            openURL(link.url)
-          } label: {
-            Text(verbatim: l.shared(ErrorAlert.remedyLabelKey(.link(link))))
-          }
+          buttons.append(
+            LentButton(label: l.shared(ErrorAlert.remedyLabelKey(.link(link)))) {
+              acknowledge(shown)
+              openURL(link.url)
+            })
         }
         // An unexpected failure is reported from here, as the desktop's alert offers it.
         if let url = l.issueReportURL(shown.errors, info: info, device: client, recovery: shown.recovery) {
-          Button {
-            acknowledge(shown)
-            openURL(url)
-          } label: {
-            Text(verbatim: l.shared("error.issue.report"))
-          }
+          buttons.append(
+            LentButton(label: l.shared("error.issue.report")) {
+              acknowledge(shown)
+              openURL(url)
+            })
         }
-        Button(role: .cancel) {
-          acknowledge(shown)
-        } label: {
-          Text(verbatim: l.shared("error.acknowledge"))
-        }
-      } message: { shown in
-        switch shown.content {
-        case .text(let message): Text(verbatim: message)
-        case .daemon(let error, let extra):
-          Text(
-            verbatim: l.alertText(
-              error, issueURL: info.issueURL, signInHint: l.signInHint(of: error, device: client),
-              recovery: shown.recovery, adding: extra))
-        case .accountSwitch(let failures, let account):
-          Text(
-            verbatim: l.accountSwitchFailureText(
-              failures, account: account, issueURL: info.issueURL,
-              signInHint: { l.signInHint(of: $0, device: client) }))
-        }
+        buttons.append(.dismiss(l.shared("error.acknowledge")) { acknowledge(shown) })
+        return LentDialog(message: message(of: shown), subject: shown.id.uuidString, buttons: buttons)
       }
+  }
+
+  private func message(of shown: DialogFailure) -> String {
+    switch shown.content {
+    case .text(let message): message
+    case .daemon(let error, let extra):
+      l.alertText(
+        error, issueURL: info.issueURL, signInHint: l.signInHint(of: error, device: client),
+        recovery: shown.recovery, adding: extra)
+    case .accountSwitch(let failures, let account):
+      l.accountSwitchFailureText(
+        failures, account: account, issueURL: info.issueURL, signInHint: { l.signInHint(of: $0, device: client) })
+    }
   }
 }
 

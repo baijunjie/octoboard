@@ -150,21 +150,18 @@ struct FileViewerScreen: View {
       // A failure with the system's own text is a sheet, where that text stays behind Error details as a failure's
       // details do on the desktop, and the sentence stays in view; an alert cannot hold a disclosure, and a second
       // alert raised from the first's button is not reliably shown.
-      .alert(
+      .lentAlert(
         alert?.title ?? "",
-        isPresented: Binding(get: { alert != nil && alert?.details == nil }, set: { _ in alert = nil })
+        isPresented: Binding(get: { alert != nil && alert?.details == nil }, set: { _ in alert = nil }), on: client
       ) {
-        Button(role: .cancel) {
-        } label: {
-          Text(verbatim: l.shared("error.acknowledge"))
-        }
-      } message: {
-        Text(verbatim: alert?.message ?? "")
+        LentDialog(
+          message: alert?.message ?? "", subject: alert?.id.uuidString ?? "",
+          buttons: [.dismiss(l.shared("error.acknowledge"))])
       }
       .toastSheet(
         item: Binding(get: { alert.flatMap(ViewerSheetFailure.init) }, set: { if $0 == nil { alert = nil } })
       ) { failure in
-        ViewerFailureSheet(failure: failure) { alert = nil }
+        ViewerFailureSheet(client: client, failure: failure) { alert = nil }
       }
   }
 
@@ -630,8 +627,9 @@ private struct ViewerSheetFailure: Identifiable {
 /// A failure that carries the system's own text: its title and sentence, the text behind Error details, and the button
 /// that dismisses it. Like the error alert it stands for, it stays until dismissed on purpose.
 private struct ViewerFailureSheet: View {
+  let client: DeviceClient
   let failure: ViewerSheetFailure
-  let dismiss: () -> Void
+  let dismiss: @MainActor () -> Void
   @Environment(\.localizer) private var l
 
   var body: some View {
@@ -655,6 +653,10 @@ private struct ViewerFailureSheet: View {
     }
     .presentationDetents([.medium, .large])
     .interactiveDismissDisabled()
+    .lending(
+      failure.title,
+      LentDialog(message: failure.message, buttons: [.dismiss(l.shared("error.acknowledge"), action: dismiss)]),
+      to: client)
   }
 }
 

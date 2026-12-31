@@ -116,17 +116,14 @@ pub(crate) async fn handoff_session_with(
     let hold = state.hold_outbox(&request.session);
     let original = state.session_record(&request.session)?;
     super::bindings::refuse_unless_still_askers(&original, request.asked_by.as_deref())?;
-    refuse_unless_it_can_be_handed_off(state, &original, request.agent)?;
-    // Its conversation is read from its account's directory, which a change of sharing moves.
-    crate::accounts::shared_config::refuse_if_changing(state, original.account_id.as_deref())?;
 
     let key = Uuid::new_v4().to_string();
     // The process may report readiness before the handoff has finished moving its place.
     let first = state.reserve_first_message(&key)?;
     let open = receiving_request(state, &original, &request, Some(key.clone()));
 
-    // Refused here for what opening would refuse, before the package is read and written.
-    super::open::check_open(state, &open).await?;
+    // Refused here, before the package is read and written.
+    check_handoff(state, &original, &open).await?;
 
     // The original's brief is not kept anywhere, so the package has none; the first user message in
     // its conversation is the same text.
@@ -193,6 +190,22 @@ pub(crate) async fn handoff_session_with(
     // as it does on every path out of here once the place has moved.
     drop(hold);
     Ok(moved)
+}
+
+/// Refuses, with nothing changed, a handoff of `original` by opening `open`, its receiving
+/// session: what [`refuse_unless_it_can_be_handed_off`] refuses, a change under way of the sharing
+/// of the account its conversation is read from, and what opening `open` would refuse. Returns the
+/// account the receiving session would open on.
+pub(crate) async fn check_handoff(
+    state: &Arc<AppState>,
+    original: &Session,
+    open: &OpenRequest,
+) -> Result<Option<String>> {
+    let agent = open.agent.unwrap_or(original.agent);
+    refuse_unless_it_can_be_handed_off(state, original, agent)?;
+    // Its conversation is read from its account's directory, which a change of sharing moves.
+    crate::accounts::shared_config::refuse_if_changing(state, original.account_id.as_deref())?;
+    super::open::check_opening_account(state, open).await
 }
 
 /// The error for the original's archive failing once the work has moved to `receiving`. It nests
@@ -602,18 +615,52 @@ fn take_forwarded(state: &Arc<AppState>, original: &str, receiving: &str) -> Vec
     );
     let in_queue: Vec<i64> = queued.iter().filter_map(|(_, row)| *row).collect();
     let mut texts: Vec<String> = queued.into_iter().map(|(text, _)| text).collect();
-    match state.store.kept_messages(original) {
-        Ok(kept) => texts.extend(
-            kept.into_iter()
-                .filter(|(row, _)| !in_queue.contains(row))
-                .map(|(_, text)| text),
-        ),
+    match kept_beside(state, original, &in_queue) {
+        Ok(kept) => texts.extend(kept.into_iter().map(|(_, text)| text)),
         Err(err) => tracing::warn!(
             session = %original, %err,
             "reading the messages kept for the original session failed"
         ),
     }
     texts
+}
+
+/// The messages kept in the store for the session `original` in rows other than `queued`.
+fn kept_beside(state: &AppState, original: &str, queued: &[i64]) -> Result<Vec<(i64, String)>> {
+    Ok(state
+        .store
+        .kept_messages(original)?
+        .into_iter()
+        .filter(|(row, _)| !queued.contains(row))
+        .collect())
+}
+
+/// The messages delivery holds for the session `original`, apart from its composer queue, each
+/// under a name that lasts while it waits, with nothing taken. With `forwarded_only`, those a
+/// handoff would forward, which leaves out the ones that cannot be written as text.
+pub(crate) fn held_by_delivery(
+    state: &AppState,
+    original: &str,
+    forwarded_only: bool,
+) -> Result<Vec<String>> {
+    let mut queued = state.own_queued(original);
+    if forwarded_only {
+        queued.retain(|message| message.as_text);
+    }
+    let mut held: Vec<String> = queued
+        .iter()
+        .map(|message| match message.row {
+            Some(row) => format!("row:{row}"),
+            None => format!("ticket:{}", message.ticket),
+        })
+        .collect();
+    // A row the queue stands for is counted with the queue, whether it is forwarded or not.
+    let kept = state.store.kept_messages(original)?.into_iter();
+    held.extend(
+        kept.filter(|(row, _)| !state.outbox.is_row_queued(*row))
+            .map(|(row, _)| format!("row:{row}")),
+    );
+    Ok(held)
 }
 
 /// Removes the originals once forwarding after a failed archive has taken responsibility for them.

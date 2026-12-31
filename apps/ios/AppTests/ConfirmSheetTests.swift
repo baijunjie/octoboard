@@ -1,3 +1,4 @@
+import OctoboardClient
 import SwiftUI
 import Testing
 import UIKit
@@ -124,10 +125,11 @@ import UIKit
   private func barShowsRed(destructive: Bool, holding: Bool, _ scheme: ColorScheme) async throws -> Bool {
     let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
     let window = UIWindow(windowScene: scene)
+    let client = ConnectedDevices().add(id: "d", name: "Mac", link: ScriptedLink(deviceID: "d"))
     window.rootViewController = UIHostingController(
       rootView: ConfirmSheet(
         title: "Title", subject: "Subject", confirmLabel: "Remove", destructive: destructive, holding: holding,
-        extra: { EmptyView() }, onConfirm: { false }
+        client: client, extra: { EmptyView() }, onConfirm: { false }
       ).environment(\.colorScheme, scheme))
     window.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
     window.isHidden = false

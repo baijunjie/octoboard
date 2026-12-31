@@ -183,10 +183,14 @@ pub(super) fn describe_session_shown(
     if let Some(caller) = caller {
         description["yours"] = json!(session.bound_to.as_deref() == Some(caller.id.as_str()));
     } else {
-        let visible = state.wire_session(session.clone());
-        description["status"] = json!(visible.status);
-        description["interaction"] = json!(visible.interaction);
-        description["pending_question_set"] = json!(visible.pending_question_set);
+        // An external application names the agent's own conversation by the word it opens a
+        // session on one with.
+        if let Some(fields) = description.as_object_mut() {
+            if let Some(conversation) = fields.remove("agent_session_id") {
+                fields.insert("conversation".to_owned(), conversation);
+            }
+        }
+        description["status"] = json!(state.wire_session(session.clone()).status);
     }
     insert_own_launch(&mut description, session);
     Ok((description, shown))

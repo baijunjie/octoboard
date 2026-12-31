@@ -75,6 +75,8 @@
     {"code":"binary_not_found","params":{"detail":"Permission denied (os error 13)"},"message":"m","expected":{"kind":"actionable","recovery":"access"},"additional":null,"systemCause":null,"acknowledged":false},
     {"code":"clean_filtered","params":{"session":"s1"},"message":"m","expected":{"kind":"actionable","recovery":"scope"},"additional":null,"systemCause":null,"acknowledged":false},
     {"code":"clean_filtered","params":{"detail":"Permission denied (os error 13)"},"message":"m","expected":{"kind":"actionable","recovery":"access"},"additional":null,"systemCause":null,"acknowledged":false},
+    {"code":"client_dialog_refused","params":{"session":"s1"},"message":"m","expected":{"kind":"unexpected"},"additional":null,"systemCause":null,"acknowledged":false},
+    {"code":"client_dialog_refused","params":{"detail":"Permission denied (os error 13)"},"message":"m","expected":{"kind":"actionable","recovery":"access"},"additional":null,"systemCause":null,"acknowledged":false},
     {"code":"command_not_found","params":{"session":"s1"},"message":"m","expected":{"kind":"actionable","recovery":"none"},"additional":null,"systemCause":null,"acknowledged":false},
     {"code":"command_not_found","params":{"detail":"Permission denied (os error 13)"},"message":"m","expected":{"kind":"actionable","recovery":"access"},"additional":null,"systemCause":null,"acknowledged":false},
     {"code":"command_not_recognised","params":{"session":"s1"},"message":"m","expected":{"kind":"actionable","recovery":"none"},"additional":null,"systemCause":null,"acknowledged":false},

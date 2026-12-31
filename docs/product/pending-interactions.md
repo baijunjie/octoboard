@@ -4,7 +4,8 @@ While a session waits on the user, its agent shows a prompt in its conversation 
 of its own ask-the-user tool. The daemon reads that prompt off the agent's screen, publishes it to its clients as the
 session's `interaction`, and takes the user's answer from a client (`answer_interaction`), which it presses into the
 agent's conversation view key by key. In Octoboard's desktop, browser and iOS clients, users answer these prompts
-directly in the agent's terminal.
+directly in the agent's terminal. An external app can answer them for the user (see "Answering an action" in
+`docs/product/external-mcp-pending-actions.md`).
 
 ## Which agents publish their prompts
 

@@ -295,7 +295,9 @@ sets `host.access_via` per connection and filters owner-key addresses from acces
   attached file's, each with the connection's own `session::upload::Uploads` of its family,
   the browse reads with `browse::lane::Lane`, `read_reply_part` and a request's `part_bytes` included, and the three
   conversation requests, handed to the connection's own worker in `coordinator/conversation_feed.rs`; all are picked
-  out by their `type` before the ordinary request path, and the coordinator's arms for those forms only refuse),
+  out by their `type` before the ordinary request path, and the coordinator's arms for those forms only refuse.
+  `publish_client_dialog` and `withdraw_client_dialog` are handled in frame order, and a connection's end drops the
+  dialogs it published),
   `terminal.rs` the terminal socket (a per-connection `Registration` settles the
   attach's precedence at its deadline in a task of its own and lets the client go however the connection ends; for a
   held terminal, a call that may resize it runs on a blocking thread), `callbacks.rs` the hook, prompt-context, git-ref, revert-gate,
@@ -332,7 +334,7 @@ sets `host.access_via` per connection and filters owner-key addresses from acces
   unless `GENERATION` is raised. `mod.rs` holds the record, the check and the test on the real files, `norm.rs` reads a
   schema node as the values it accepts, `compare.rs` compares two of them by direction, and `release:version` refreshes
   the snapshot ([`apps/desktop/scripts/`](../../apps/desktop/scripts/README.md)). `attachments.rs` `AttachmentLimits`, the snapshot's `attachments` field whose presence says the daemon takes attached files. `conversation.rs` the wire types of the live conversation feed (its entries, tool calls with the changes they make to files, and
-  page limits, and `CONVERSATION_REQUEST_TYPES`, the requests a connection serves itself), `interaction.rs` (the wire types of a session's pending prompt, `PendingInteraction` in `Session.interaction`: a permission prompt's choices or an ask-the-user tool's questions, and the `QuestionAnswer` an `answer_interaction` carries), `questions.rs` (the wire types of a session's unanswered set of decision questions: `QuestionSet` with its `QuestionImage`s, and `PendingQuestionSet`, which `Session.pending_question_set` carries; the set's content is a `PageContent`). `page_content/` is a report page's
+  page limits, and `CONVERSATION_REQUEST_TYPES`, the requests a connection serves itself), `client_dialogs.rs` (a button of a dialog a client lends to external applications), `interaction.rs` (the wire types of a session's pending prompt, `PendingInteraction` in `Session.interaction`: a permission prompt's choices or an ask-the-user tool's questions, and the `QuestionAnswer` an `answer_interaction` carries), `questions.rs` (the wire types of a session's unanswered set of decision questions: `QuestionSet` with its `QuestionImage`s, and `PendingQuestionSet`, which `Session.pending_question_set` carries; the set's content is a `PageContent`). `page_content/` is a report page's
   content: the `Component` tree a session sends with `show_page` (a report, which takes no input) or, with input fields, as a question set's content, and the `Submission` a set's answers come to.
   `kinds.rs` holds each stored kind with the JSON Schema `show_page` enforces and `page_guide` hands out, `check.rs` is the
   validator that reads those schemas and names the failing path (and kind), `rules.rs` the cross-checks a schema cannot
@@ -398,7 +400,7 @@ sets `host.access_via` per connection and filters owner-key addresses from acces
   memory, the one place its entry rules and operations live for every caller: the sessions' memory tools, the clients'
   requests of the same names (its `requests` submodule), a project's removal and the configuration import; a write goes
   through the `*_and_announce` functions, which tell every client), `processes`
-  (listing, stopping and keeping the process trees a client sees), `messages` (the user's own `send_message`, whose content is its `segments`, and `send_command`; `shaped_message` turns the segments into the message's text and, with images, the `Shape::Images` pieces in the order the user placed them), `skills` (`list_session_skills`: the skills a session's agent offers the client's skill picker, listed through `AgentProvider::skills` from the session's working directory, account directory and compatibility sources, on a thread of its own and waited for within a deadline), `composer` (the session composer's queue: the requests that create, update, mode, move, withdraw, transfer to another session of the same level (`in_transfer_scope`) and send a queued message and set a session's default send mode, and the sending itself, by the daemon once the session is idle or at once by the user, resuming a session that has no process; every message goes through `messaging::delivery` as the user's own, its blocks set apart by blank lines as it is written (its `paragraph_breaks` submodule), and `composer::after_drain` is what a drain of the session's delivery queue calls back; the queue's state is `state/composer.rs`, and `state/composer/box_waits.rs` what clients are told of the messages waiting on an input box, the queue's and the held ones), `interactions` (`answer_interaction`: the user's answer to a session's published prompt, pressed by `session/interaction/press.rs`), `auto_switch` (moving a session off an
+  (listing, stopping and keeping the process trees a client sees), `messages` (the user's own `send_message`, whose content is its `segments`, and `send_command`; `shaped_message` turns the segments into the message's text and, with images, the `Shape::Images` pieces in the order the user placed them), `skills` (`list_session_skills`: the skills a session's agent offers the client's skill picker, listed through `AgentProvider::skills` from the session's working directory, account directory and compatibility sources, on a thread of its own and waited for within a deadline), `composer` (the session composer's queue: the requests that create, update, mode, move, withdraw, transfer to another session of the same level (`in_transfer_scope`) and send a queued message and set a session's default send mode, and the sending itself, by the daemon once the session is idle or at once by the user, resuming a session that has no process; every message goes through `messaging::delivery` as the user's own, its blocks set apart by blank lines as it is written (its `paragraph_breaks` submodule), and `composer::after_drain` is what a drain of the session's delivery queue calls back; the queue's state is `state/composer.rs`, and `state/composer/box_waits.rs` what clients are told of the messages waiting on an input box, the queue's and the held ones), `interactions` (`answer_interaction`: the user's answer to a session's published prompt, pressed by `session/interaction/press.rs`), `client_dialogs` (the blocking dialogs connected clients lend to external applications, `AppState::client_dialogs`: held in memory as long as the publishing connection and answered once; the client performs the effect), `auto_switch` (moving a session off an
   account whose usage limit stopped a turn, reached by lower layers through `AppState`'s hooks).
   `account_switch::switch_session_account_if` uses `AppState::raise_switch_notice` to register the automatic switch's
   standing notice under the claim once the replacement process is up. `validate` holds the checks
@@ -1389,9 +1391,18 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
     and reports signing failures separately from tunnel status. Both endpoints use the shared router in
     `mod.rs`. Its `authorize` middleware checks the app grant and applies the daemon-wide `RemoteCalls`
     admission budget to internet requests before dispatch.
-    `catalogue.rs` selects the user tools. `tools.rs` uses the shared MCP reads and sends writes through
-    `coordinator::handle_for_connector`. A cancelled connection releases its pending reads while accepted writes
-    run to completion in their own tasks.
+    `catalogue.rs` is the explicit list of the user's tools (`CONTROL` for those that are control requests) and checks
+    a call's arguments; `catalogue/parameters.rs` holds where a tool's parameters differ from the wire's (public names,
+    hidden and required fields, descriptions). `tools.rs` dispatches a call, using the shared MCP reads and sending
+    writes through `coordinator::handle_naming_for_connector`. `results.rs` words the answers: no control event or wire
+    name reaches the caller, a change answers with what it made or changed, and URL credentials are masked.
+    A cancelled connection releases its pending reads while accepted writes run to completion in their own tasks.
+    `pending.rs` is the one list of what waits for the user's decision and the one place it is answered
+    (`list_pending_actions`, `answer_pending_action`): session requests, folder trust, sessions' prompts and question
+    sets, lent device dialogs and confirmations; `get_session` and `list_sessions` summarize it.
+    `confirmations.rs` holds the calls that wait to be confirmed (in memory, each answered once, expiring),
+    `confirmations/review.rs` says which calls need it and what each shows, following what the window asks about, and
+    `confirmations/survey.rs` collects what a call would reach.
   - `dispatch.rs` checks and runs one call through the same coordinator and reporting functions the control socket uses.
   - `tools/` has one file per tool or small group of related tools, named for it — for example `sessions.rs`,
     `messaging.rs`, `archive.rs`, `bindings.rs`, `handoff.rs`, `transfer/` (branches and process trees), `settings.rs`,
@@ -1408,7 +1419,8 @@ another process, `/proc/<pid>/exe`, on Linux alone; `image_source`, for the
     scheduled task tools of a hub session and a project coordinator, whose five writes go through
     `session_request` unless `auto_approve_scheduled_task_changes` is on), and the reads
     (`reads.rs`, `project_changes.rs`, `project_branches.rs`, `session_branches.rs`). `reads::session_details`
-    shares session revision and progress waiting between the internal and external `get_session` tools.
+    shares session revision and progress waiting between the internal and external `get_session` tools; the external
+    server passes it its `Decisions`, what waits on the user, which also wakes the wait.
     `relaunch.rs` supplies the wording of relaunch results. `project_browse.rs` resolves the project a repository
     read may touch and runs its browse request.
   - `lookup.rs` reads the arguments of a call (including the per-agent ones) and finds the records they name,
@@ -1540,6 +1552,18 @@ them is `docs/README.md`, "Coding conventions".
   `src/mcp/external/catalogue.rs` embeds `contracts/protocol/control-input.schema.json` at compile time for tools backed
   by control requests. After regenerating that schema, use a separate `pnpm test:rust -p octoboardd mcp::external`
   invocation to check `tools/list` with the updated inputs.
+- A new tool of the external MCP server (`src/mcp/external/`): one that changes something is a control request first,
+  listed by its `type` in `CONTROL` of `catalogue.rs`, with its parameters described, and its wire fields hidden or
+  renamed, in `catalogue/parameters.rs` (`tests/catalogue.rs` holds every wire field to shown or hidden and every
+  parameter to a description), and what it acts on named in `results::Effect::of`. A tool of the server's own is added
+  to `catalogue()` with an arm in `tools.rs`. Answering something that waits on the user is no tool of its own but a
+  kind in `pending.rs`, in both `list` and `answer`; a source that changes without an event `read` watches needs its
+  wake-up there and in `Watch`.
+- An operation the window confirms, offered as an external tool: add it to `needs_review` and to `review` in
+  `src/mcp/external/confirmations/review.rs`, collecting what it reaches in `survey.rs` as facts a later review is
+  compared by, refusing through the coordinator's check-only functions (see "Shared entry points") rather than
+  repeating their rules, and saying "confirmation first" in its `CONTROL` description
+  (`every_tool_that_can_ask_for_confirmation_says_so`).
 - A new code the daemon names a failure or notice by: a `pub const` of the matching module in `src/protocol/codes.rs`
   (the only place a core `Code` is made); a code only one provider raises is a `ProviderCode` const in
   `src/providers/<id>.rs`, listed in that descriptor's `codes`. The UI's record and wording go in the same change (the
@@ -1769,6 +1793,8 @@ helpers' doc comments.
 | Where the files Octoboard keeps for a session's agent (pasted images, attached files) are saved, running or interrupted | `session::scratch::files_home` (`src/session/scratch.rs`): the scratch directory while the process runs, the composer directory (`AppState::composer_dir`) for an interrupted session |
 | Move the files of a message put on the composer queue to where they outlive the process, or copy them into another session's composer directory for a transfer | `session::queued_files` (`src/session/queued_files.rs`): `plan` reserves names. `Planned::abandon` releases them or `Planned::commit` stages copies. Call `Moved::finish_off_runtime` on acceptance to remove the originals or `Moved::undo` on definite refusal to discard the copies. Dropping `Moved` keeps both when delivery is uncertain. For transfers use `copy_between` and `Copied::discard` on refusal |
 | Ask the user a set of decision questions, or take the answers to one | `coordinator::questions` (`src/coordinator/questions.rs`): `ask` for the `ask_questions` tool, `withdraw_pending` for `withdraw_questions`, `submit_question_set` for the answers; no other code writes the `question_sets` table |
+| Refuse an operation before the user is asked about it, changing and claiming nothing | The coordinator's check-only functions, beside each operation: `workspaces::check_deletion`, `projects::check_deletion`, `lifecycle::check_deletable`, `bindings::check_binding`, `check_release` and `refuse_if_claimed`, `account_switch::check_switch_target`, `handoff::check_handoff`, `model_change::restarted_by_change`, `open::account_to_open`; `AppState::refuse_if_claimed` for a session under a claim |
+| Tell which branches and worktrees of an inspection a removal with given forced targets takes | `branch_cleanup::remove::goes` for an archive or deletion, `branch_cleanup::project::goes` for a project's removal |
 | Refuse images in a message to an agent that takes none, or too many | `require_message_images` (`src/coordinator/messages.rs`), which the composer's messages and a question set's answers both go through |
 | Read the local image files a tool call attaches | `ImageSource` (`src/mcp/tools/local_images.rs`), shared by `show_page` and `ask_questions` |
 | A running session's scratch directory, or a folder under it, for files Octoboard keeps for its agent (pasted images, attached files) | `session::scratch` (`src/session/scratch.rs`): `scratch_of` (refused with `unknown_session` or `session_not_running`) and `subdirectory`, which makes only the folder and never the scratch directory above it, so a process that ended meanwhile is `session_not_running` and nothing is left orphaned; `not_running` is that refusal |

@@ -58,6 +58,7 @@ pub mod auto_switch;
 pub mod bindings;
 #[cfg(test)]
 mod checked_write_tests;
+pub(crate) mod client_dialogs;
 pub(crate) mod composer;
 pub mod conversation_feed;
 pub(crate) mod direct;
@@ -184,7 +185,15 @@ pub async fn handle_deferred(
     caller: Option<&direct::host::Caller>,
 ) -> Result<(Option<Event>, Option<Followup>)> {
     let mut followup = None;
-    let reply = handle_inner(state, request_id, body, Some(&mut followup), caller).await?;
+    let reply = handle_inner(
+        state,
+        request_id,
+        body,
+        Some(&mut followup),
+        caller,
+        &mut Vec::new(),
+    )
+    .await?;
     Ok((reply, followup))
 }
 
@@ -211,7 +220,18 @@ pub(crate) async fn handle_for_connector(
     state: &Arc<AppState>,
     body: RequestBody,
 ) -> Result<Option<Event>> {
-    handle_inner(state, None, body, None, None).await
+    handle_inner(state, None, body, None, None, &mut Vec::new()).await
+}
+
+/// As [`handle_for_connector`], with the ids of what a request answered by a bare ack made or
+/// saved: a new workspace, the projects added, a memory entry.
+pub(crate) async fn handle_naming_for_connector(
+    state: &Arc<AppState>,
+    body: RequestBody,
+) -> Result<(Option<Event>, Vec<String>)> {
+    let mut made = Vec::new();
+    let reply = handle_inner(state, None, body, None, None, &mut made).await?;
+    Ok((reply, made))
 }
 
 async fn handle_inner(
@@ -220,6 +240,7 @@ async fn handle_inner(
     body: RequestBody,
     followup: Option<&mut Option<Followup>>,
     caller: Option<&direct::host::Caller>,
+    made: &mut Vec<String>,
 ) -> Result<Option<Event>> {
     let reveal = matches!(&body, RequestBody::RevealProjectPath { .. });
     match body {
@@ -247,7 +268,7 @@ async fn handle_inner(
             // name or an account is not first held up asking an agent for its models.
             let icon = check_new_workspace(state, &new)?;
             check_new_workspace_launch(state, &new).await?;
-            store_new_workspace(state, new, icon)?;
+            made.push(store_new_workspace(state, new, icon)?.id);
             Ok(None)
         }
 
@@ -304,7 +325,7 @@ async fn handle_inner(
             description,
             git_workflow,
         } => {
-            add_project(
+            let added = add_project(
                 state,
                 AddProjectRequest {
                     workspace_id,
@@ -328,6 +349,7 @@ async fn handle_inner(
                 },
             )
             .await?;
+            made.extend(added.into_iter().map(|project| project.id));
             Ok(None)
         }
 
@@ -1579,7 +1601,7 @@ async fn handle_inner(
                 content,
                 local,
             };
-            memory::requests::save(state, &scope, id, version, draft)?;
+            made.push(memory::requests::save(state, &scope, id, version, draft)?.id);
             Ok(None)
         }
 
@@ -2124,6 +2146,35 @@ async fn handle_inner(
 
         RequestBody::RemoveAgent { agent } => {
             remove_agent(state, agent)?;
+            Ok(None)
+        }
+
+        RequestBody::PublishClientDialog {
+            dialog,
+            client,
+            title,
+            message,
+            local_only,
+            choices,
+        } => {
+            let caller = caller.ok_or_else(client_dialogs::no_connection)?;
+            state.client_dialogs.publish(
+                caller,
+                client_dialogs::ClientDialog {
+                    dialog,
+                    client,
+                    title,
+                    message,
+                    local_only,
+                    choices,
+                },
+            )?;
+            Ok(None)
+        }
+
+        RequestBody::WithdrawClientDialog { dialog } => {
+            let caller = caller.ok_or_else(client_dialogs::no_connection)?;
+            state.client_dialogs.withdraw(caller, &dialog);
             Ok(None)
         }
 

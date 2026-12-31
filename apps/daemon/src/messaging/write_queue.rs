@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 
-use super::outbox::{ComposerLeft, Drain, FirstTicket, HoldKind, PromptSignal, Ticket};
+use super::outbox::{ComposerLeft, Drain, FirstTicket, HoldKind, OwnQueued, PromptSignal, Ticket};
 use crate::messaging::texts::SenderNote;
 use crate::protocol::{
     notice_code, AgentId, CodedError, Event, Notice, QueuedMessageFailureKind, SessionStatus,
@@ -1242,6 +1242,11 @@ impl AppState {
     /// it left out because they cannot be written as text.
     pub fn take_queued_counting_shaped(&self, id: &str) -> (Vec<(String, Option<i64>)>, usize) {
         self.outbox.take_counting_shaped(id)
+    }
+
+    /// See [`crate::messaging::outbox::Outbox::own_queued`].
+    pub(crate) fn own_queued(&self, id: &str) -> Vec<OwnQueued> {
+        self.outbox.own_queued(id)
     }
 
     /// How many messages are queued for a session and not yet written into it.

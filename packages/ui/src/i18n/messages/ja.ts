@@ -815,6 +815,7 @@ export const ja: Translation<"other"> = {
   "daemon.no_merge_base": "{left} と {right} には共通のコミットがないため、比較できません。",
   "daemon.no_merge_base_shallow": "{left} と {right} の共通コミットが見つかりませんでした。このリポジトリはシャロークローンのため、共通コミットを示す履歴が不足している可能性があります。",
   "daemon.invalid_change": "この変更には、読み取り可能な内容がありません。",
+  "daemon.client_dialog_refused": "この{appWindow}のダイアログを他のアプリケーションに公開できませんでした。",
   "daemon.clean_filtered": "{path} は {filter} clean フィルタで処理されるため、この変更の元の内容を読み取れません。",
   "daemon.git_failed": "{git} で読み取れませんでした: {detail}",
   "daemon.terminal_input_lost": "入力内容をすべて受け取る前に、ターミナルの接続が切れました。続ける前に、ターミナルの入力行を確認してください。",

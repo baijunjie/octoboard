@@ -383,6 +383,7 @@ fn the_user_is_told_of_what_was_not_kept_on_purpose() {
         tip: None,
         detail: None,
         cause: None,
+        deletable_once_free: false,
     };
     let kept = target(&item(SessionBranchState::UncommittedChanges, true));
     for (left, forced, keep, told) in [
@@ -469,6 +470,7 @@ fn an_agent_is_told_each_item_left_in_plain_text_with_its_reason() {
         tip: None,
         detail: None,
         cause: None,
+        deletable_once_free: false,
     };
     assert_eq!(
         for_agent(&[item]),
@@ -495,10 +497,78 @@ fn a_client_is_told_each_item_left_as_structured_data() {
         tip: None,
         detail: Some("error: refused".to_string()),
         cause: None,
+        deletable_once_free: false,
     };
     let parsed: Value = serde_json::from_str(&for_client(&[item])).unwrap();
     assert_eq!(
         parsed,
         json!([{ "kind": "branch", "name": "a,b", "branch": "a,b", "state": "failed", "uncommitted": false, "detail": "error: refused", "cause": null }])
     );
+}
+
+#[tokio::test]
+async fn what_a_removal_is_foreseen_to_take_is_what_it_takes() {
+    const STATES: [&str; 4] = ["clean", "dirty", "submodule", "locked"];
+    for forcing in [false, true] {
+        let fixture = Fixture::new(&format!("cleanup-foreseen-{forcing}"));
+        let mut roots = Vec::new();
+        for (state, merged) in STATES
+            .iter()
+            .flat_map(|state| [(*state, false), (*state, true)])
+        {
+            let branch = format!("{state}-{merged}");
+            let root = fixture.worktree(&branch, "s1");
+            if !merged {
+                commit_in(&root);
+            }
+            match state {
+                "dirty" => std::fs::write(root.join("new.txt"), "untracked\n").unwrap(),
+                // The sign git refuses a removal for.
+                "submodule" => std::fs::create_dir(
+                    fixture
+                        .repo
+                        .join(".git/worktrees")
+                        .join(&branch)
+                        .join("modules"),
+                )
+                .unwrap(),
+                "locked" => fixture.lock(&root),
+                _ => {}
+            }
+            roots.push(root);
+        }
+        // Held by the main worktree too, which no listing shows.
+        fixture.worktree("unlisted", "s1");
+        git(
+            &fixture.repo,
+            &["switch", "-q", "--ignore-other-worktrees", "unlisted"],
+        );
+        let archived = [session("s1", SessionStatus::Archived)];
+        let shown = fixture.inspect(&archived).await;
+        let forced: Vec<SessionBranchTarget> = if forcing {
+            shown.iter().map(target).collect()
+        } else {
+            Vec::new()
+        };
+
+        let foreseen = goes(&shown, &forced);
+        let left = fixture.remove(&archived, &forced).await;
+
+        for (item, foreseen) in shown.iter().zip(foreseen) {
+            let stayed = left.iter().any(|left| {
+                (left.kind, &left.branch, &left.path) == (item.kind, &item.branch, &item.path)
+            });
+            assert_eq!(foreseen, !stayed, "forcing {forcing}: {item:?}");
+        }
+        assert!(fixture.has_branch("unlisted"), "forcing {forcing}");
+        assert!(
+            !fixture.has_branch("clean-true"),
+            "forcing {forcing}: a merged branch goes with its worktree"
+        );
+        assert_eq!(
+            !fixture.has_branch("dirty-true"),
+            forcing,
+            "forcing {forcing}"
+        );
+    }
 }

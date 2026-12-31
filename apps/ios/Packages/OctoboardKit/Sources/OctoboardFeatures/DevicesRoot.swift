@@ -554,6 +554,7 @@ public struct DevicesRoot<Empty: View>: View {
       Task.detached(priority: .utility) { FileCopies.removeLeftovers() }
       await model.notifications.refresh()
     }
+    .environment(\.activeDeviceClient, model.activeDevice)
     .environment(\.appInfo, model.info)
     .environment(\.localizer, l)
     .environment(\.locale, l.locale)
@@ -719,56 +720,59 @@ struct ErrorAlert: ViewModifier {
     let l = devices.localizer(for: current, using: appLocalizer)
     let command = current.flatMap(CommandFailure.init)
     let alert = details == nil ? current : nil
-    content.alert(
-      alert.map { l.alertTitle(of: $0) } ?? l.shared("error.title"),
-      isPresented: Binding(
-        get: { alert != nil },
-        // Opening the log dismisses the system alert without acknowledging its failure.
-        set: { if !$0, command == nil, let alert, errors.current?.id == alert.id { errors.dismissCurrent() } }),
-      presenting: alert
-    ) { _ in
+    let title = alert.map { l.alertTitle(of: $0) } ?? l.shared("error.title")
+    let isPresented = Binding(
+      get: { alert != nil },
+      // Opening the log dismisses the system alert without acknowledging its failure.
+      set: { if !$0, command == nil, let alert, errors.current?.id == alert.id { errors.dismissCurrent() } })
+    content.lentAlert(
+      title, isPresented: isPresented, on: current.flatMap { device(of: $0) }, presenting: alert, watched: true
+    ) { presented in
+      var buttons: [LentButton] = []
       if case .link(let link) = errors.currentRemedy {
-        Button(l.shared(Self.remedyLabelKey(.link(link)))) { openURL(link.url) }
+        buttons.append(LentButton(label: l.shared(Self.remedyLabelKey(.link(link)))) { openURL(link.url) })
       }
       // An unexpected failure is reported from here, as the desktop's alert offers it.
       if let current,
         let url = l.issueReportURL(
           current.error, info: info, device: device(of: current), recovery: current.recovery)
       {
-        Button {
-          openURL(url)
-        } label: {
-          Text(verbatim: l.shared("error.issue.report"))
-        }
+        buttons.append(LentButton(label: l.shared("error.issue.report")) { openURL(url) })
       }
       // Content the failure hands back (a dropped queued message) is copied from here, since an alert's text cannot be
       // selected.
       if let content = current?.content {
-        Button {
-          copyToPasteboard(content)
-          devices.toasts.success(kind: "copied", l.shared("common.copied"))
-        } label: {
-          Text(verbatim: l.shared("common.copy"))
-        }
+        buttons.append(
+          LentButton(label: l.shared("common.copy")) {
+            copyToPasteboard(content)
+            devices.toasts.success(kind: "copied", l.shared("common.copied"))
+          })
       }
       if let command {
-        Button(l.shared("error.diagnostics")) { details = command }
+        buttons.append(LentButton(label: l.shared("error.diagnostics")) { details = command })
       }
-      Button(role: .cancel) {
-        if let command, errors.current?.id == command.id { errors.dismissCurrent() }
-      } label: {
-        Text(verbatim: l.shared("error.acknowledge"))
-      }
-    } message: { presented in
+      buttons.append(
+        .dismiss(l.shared("error.acknowledge")) {
+          // Without a log the alert's closing acknowledges too, and only the first of the two finds the failure.
+          if errors.current?.id == presented.id { errors.dismissCurrent() }
+        })
       // A provider with no login flow says how to log in with the agent's own command.
       let hint = errors.currentSignInHint.map { l.signInHint(agent: $0.agent, displayedDir: $0.dir) }
-      Text(
-        verbatim: command?.message(using: l, issueURL: info.issueURL)
-          ?? Self.message(presented, hint: hint, store: store(of: presented), l: l, issueURL: info.issueURL))
+      let message =
+        command?.message(using: l, issueURL: info.issueURL)
+        ?? Self.message(presented, hint: hint, store: store(of: presented), l: l, issueURL: info.issueURL)
+      let redacted = Self.redactedMessage(
+        presented, hint: hint, store: store(of: presented), l: l, issueURL: info.issueURL)
+      return LentDialog(message: message, redactedMessage: redacted, subject: "\(presented.id)", buttons: buttons)
     }
     .toastSheet(item: $details) { item in
       CommandFailureSheet(item: item, position: $position)
         .environment(\.localizer, l)
+        // The log itself is not published.
+        .lending(
+          l.shared("error.diagnostics"),
+          LentDialog(buttons: [.dismiss(CloseButton.name(nil, l)) { details = nil }]),
+          to: device(of: item.failure))
     }
   }
 
@@ -809,6 +813,17 @@ struct ErrorAlert: ViewModifier {
     lines.append(
       l.alertText(failure.error, issueURL: issueURL, signInHint: hint, recovery: failure.recovery, adding: after))
     return lines.joined(separator: "\n\n")
+  }
+
+  /// `message` without the content the failure hands back, which is the user's own unsent text; nil where it hands
+  /// back none.
+  static func redactedMessage(
+    _ failure: PresentedError, hint: String?, store: DeviceStore?, l: Localizer, issueURL: String
+  ) -> String? {
+    guard failure.content != nil else { return nil }
+    var bare = failure
+    bare.content = nil
+    return message(bare, hint: hint, store: store, l: l, issueURL: issueURL)
   }
 
   /// "Session: …" and "Project: …" or "Workspace: …" for the session `id`; none where the device no longer holds it

@@ -229,7 +229,8 @@ struct DeleteArchivedSheet: View {
           + (scope.project == nil && all.count > direct.count
             ? [l.app("archiveView.deleteAll.alsoUnder", l.number(all.count - direct.count))] : [])),
       confirmLabel: l.shared("dialog.deleteArchived.confirm"), destructive: true,
-      holding: options.isHolding(ids) || direct.contains(where: \.locked)
+      holding: options.isHolding(ids) || direct.contains(where: \.locked), client: client,
+      details: deletionLines(options, many: true, store: store, l)
     ) {
       DeletionChoices(client: client, options: options, many: true)
     } onConfirm: {

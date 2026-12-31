@@ -52,6 +52,7 @@ private struct SessionColourSheet: View {
         }
       }
     }
+    .lendingForm(l.shared("sidebar.session.colour"), on: client)
     .presentationDetents([.medium, .large])
   }
 

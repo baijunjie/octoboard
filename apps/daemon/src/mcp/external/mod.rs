@@ -1,8 +1,11 @@
 //! An external application acts as the user on its approved endpoint. Neither the launch key nor a session's MCP token grants access here.
 
 mod catalogue;
+mod confirmations;
 pub(crate) mod enrollment;
 mod internet;
+pub(in crate::mcp) mod pending;
+mod results;
 mod tools;
 
 use anyhow::Result;
@@ -44,6 +47,7 @@ pub(crate) struct Access {
     directory: std::path::PathBuf,
     revoked: watch::Sender<()>,
     calls: RemoteCalls,
+    confirmations: confirmations::Confirmations,
 }
 
 impl Access {
@@ -56,6 +60,7 @@ impl Access {
             profile_read_gate: std::sync::Mutex::default(),
             revoked: watch::Sender::default(),
             calls: RemoteCalls::new(),
+            confirmations: confirmations::Confirmations::new(),
         }
     }
 }
@@ -247,6 +252,7 @@ pub(crate) async fn manage(
                 state.store.set_external_mcp(false, port)?;
                 stop_listener(remote.take().map(|service| service.listener)).await;
                 stop_listener(serving.take()).await;
+                state.external_mcp.confirmations.clear();
             }
             enabled = on;
         }
@@ -306,6 +312,7 @@ pub(crate) async fn manage(
         RequestBody::DisableExternalMcpInternet => {
             state.store.set_internet_audience(None)?;
             stop_listener(remote.take().map(|service| service.listener)).await;
+            state.external_mcp.confirmations.clear();
         }
         RequestBody::IssueExternalMcpInternetToken { name, audience } => {
             // Refreshing the managed files never changes where a grant is issued.
@@ -336,6 +343,7 @@ pub(crate) async fn manage(
             if !allow {
                 // Recheck pending internet calls. Local calls keep their grant.
                 state.external_mcp.revoked.send_replace(());
+                state.external_mcp.confirmations.clear();
             }
         }
         RequestBody::RenameExternalMcpToken { token_id, name } => {
@@ -351,6 +359,7 @@ pub(crate) async fn manage(
         RequestBody::RevokeExternalMcpToken { token_id } => {
             state.store.revoke_external_mcp_token(&token_id)?;
             state.external_mcp.revoked.send_replace(());
+            state.external_mcp.confirmations.clear();
         }
         _ => anyhow::bail!("expected an external MCP management request"),
     }
@@ -540,9 +549,11 @@ struct UserClient {
 
 impl ServerHandler for UserClient {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_server_info(
-            Implementation::new("octoboard", env!("CARGO_PKG_VERSION")).with_title("Octoboard"),
-        )
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(
+                Implementation::new("octoboard", env!("CARGO_PKG_VERSION")).with_title("Octoboard"),
+            )
+            .with_instructions(catalogue::INSTRUCTIONS)
     }
 
     async fn list_tools(

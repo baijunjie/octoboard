@@ -164,3 +164,55 @@ async fn revocation_rolls_back_a_paired_write_without_affecting_other_writers() 
     state.store.set_auto_pull_repositories(true).unwrap();
     assert!(state.store.auto_pull_repositories().unwrap());
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_withdrawal_never_overtakes_its_publication_and_the_connections_end_drops_the_rest() {
+    let (state, _dir) = app_state_for_sockets("control-dialog-order");
+    let base = serve(&state, Admission::local()).await;
+    let (mut socket, _) = connect_async(format!("{base}/control")).await.unwrap();
+    let publish = |dialog: String| {
+        json!({
+            "type": "publish_client_dialog", "id": format!("publish-{dialog}"),
+            "dialog": dialog, "client": "Laptop", "title": "Quit?", "choices": [],
+        })
+    };
+    for index in 0..50 {
+        let dialog = format!("d{index}");
+        socket
+            .feed(Wire::Text(publish(dialog.clone()).to_string()))
+            .await
+            .unwrap();
+        let withdraw = json!({
+            "type": "withdraw_client_dialog", "id": format!("withdraw-{dialog}"),
+            "dialog": dialog,
+        });
+        socket.feed(Wire::Text(withdraw.to_string())).await.unwrap();
+    }
+    let last = publish("left".to_string()).to_string();
+    socket.send(Wire::Text(last)).await.unwrap();
+    tokio::time::timeout(PATIENCE, async {
+        while let Some(frame) = socket.next().await {
+            let Wire::Text(text) = frame.unwrap() else {
+                continue;
+            };
+            let event: Value = serde_json::from_str(&text).unwrap();
+            assert_ne!(event["type"], "error", "{event}");
+            if event["id"] == "publish-left" {
+                return;
+            }
+        }
+        panic!("closed before the last reply")
+    })
+    .await
+    .unwrap();
+    let listed = state.client_dialogs.list();
+    assert_eq!(listed.len(), 1, "{listed:?}");
+
+    let mut changes = state.client_dialogs.changes();
+    drop(socket);
+    tokio::time::timeout(PATIENCE, changes.changed())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(state.client_dialogs.list().is_empty());
+}

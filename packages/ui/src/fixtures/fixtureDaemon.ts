@@ -179,6 +179,7 @@ export function createFixtureDaemon(scenario: Fixture): FixtureDaemon {
     onMemoryChange: memoryListeners.subscribe,
     onExtensionChange: extensionListeners.subscribe,
     onScheduledTaskRun: scheduledRuns.subscribe,
+    onClientDialogAnswered: () => () => {},
     dismissTrustPrompt: (session) =>
       store.setState((state) => ({ trustPrompts: state.trustPrompts.filter((p) => p.session !== session) })),
     reconnect: () => {},

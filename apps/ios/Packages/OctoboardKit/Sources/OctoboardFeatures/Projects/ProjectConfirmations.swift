@@ -52,7 +52,7 @@ struct RemoveProjectDialog: View {
       subject: l.shared("dialog.removeProject.subject", l.isolated(project.name)),
       message: l.shared(trash ? "dialog.removeProject.messageTrash" : "dialog.removeProject.message", named: [:]),
       confirmLabel: l.shared(plan.running.isEmpty ? "common.remove" : "dialog.removeProject.confirmRunning"),
-      destructive: true, holding: inspecting, failure: $failure
+      destructive: true, holding: inspecting, client: client, details: details(plan), failure: $failure
     ) {
       if !plan.running.isEmpty {
         Section(l.app("projectDialog.runningHeading")) { running(plan) }
@@ -93,6 +93,34 @@ struct RemoveProjectDialog: View {
       placeMemory = model
       await model.follow(client)
     }
+  }
+
+  /// The sheet's lists and options in words, as it is lent.
+  private func details(_ plan: ProjectRemovalPlan) -> [String] {
+    var lines: [String] = []
+    if !plan.running.isEmpty {
+      lines.append(l.app("projectDialog.runningHeading"))
+      lines += plan.running.map { session in
+        let title = SessionFormat.title(session)
+        return title.isEmpty ? session.id : title
+      }
+    }
+    lines.append(lentOption(l.app("projectDialog.removeTrash"), isOn: trash))
+    if trash {
+      lines.append(l.app("projectDialog.removeTrashHint"))
+      if !plan.along.isEmpty {
+        lines.append(l.app("projectDialog.along"))
+        lines += plan.along.map { $0.branch ?? $0.path ?? $0.repository }
+      }
+    }
+    if memoryOffered, let placeMemory {
+      lines.append(lentOption(l.shared("dialog.removeProject.memory"), isOn: deleteMemory))
+      lines.append(
+        l.shared(
+          "dialog.removeProject.memoryHint", placeMemory.memory.index.count,
+          l.pathText([l.shared("settings.title"), l.shared("settings.section.memory")])))
+    }
+    return lines
   }
 
   private func running(_ plan: ProjectRemovalPlan) -> some View {
@@ -180,17 +208,20 @@ private struct RestoreConfirmation: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .confirmationDialog(
+      .lentConfirmationDialog(
         l.shared("dialog.restoreProjectChanges.title"),
-        isPresented: $asked.presentingQuestion(about: project, by: \.id),
-        titleVisibility: .visible, presenting: asked
+        isPresented: $asked.presentingQuestion(about: project, by: \.id), on: client, presenting: asked
       ) { project in
-        Button(l.shared("dialog.restoreProjectChanges.confirm"), role: .destructive) { restore(project) }
-        Button(l.shared("common.cancel"), role: .cancel) {}
-      } message: { project in
-        Text(
-          verbatim: l.shared("dialog.restoreProjectChanges.subject", l.isolated(project.name)) + "\n\n"
-            + l.shared("dialog.restoreProjectChanges.message"))
+        LentDialog(
+          message: l.shared("dialog.restoreProjectChanges.subject", l.isolated(project.name)) + "\n\n"
+            + l.shared("dialog.restoreProjectChanges.message"),
+          subject: project.id,
+          buttons: [
+            LentButton(label: l.shared("dialog.restoreProjectChanges.confirm"), role: .destructive, effect: .destroy) {
+              restore(project)
+            },
+            .dismiss(l.shared("common.cancel")),
+          ])
       }
       .onChange(of: client.store.projects[project.id]?.path) { _, path in
         if asked?.id == project.id && asked?.path != path { asked = nil }
@@ -227,18 +258,20 @@ private struct MergeQuestion: ViewModifier {
   func body(content: Content) -> some View {
     content
       .background { PresentedOverWindow.Reader(window: window).accessibilityHidden(true) }
-      .alert(
+      .lentAlert(
         l.shared("dialog.pullMerge.title"),
         isPresented: Binding(get: { questions.showsMerge }, set: { if !$0 { questions.mergeClosed() } }),
-        presenting: questions.merge
+        on: client, presenting: questions.merge, onScreen: questions.appeared
       ) { asked in
-        Button(l.shared("dialog.pullMerge.confirm")) { merge(asked) }
-        Button(l.shared("common.cancel"), role: .cancel) {}
-      } message: { asked in
-        Text(
-          verbatim: l.shared(
+        LentDialog(
+          message: l.shared(
             "dialog.pullMerge.subject", l.isolated(asked.name), l.shared("dialog.pullMerge.ahead", asked.ahead),
-            l.shared("dialog.pullMerge.behind", asked.behind)) + "\n\n" + l.shared("dialog.pullMerge.message"))
+            l.shared("dialog.pullMerge.behind", asked.behind)) + "\n\n" + l.shared("dialog.pullMerge.message"),
+          subject: asked.project,
+          buttons: [
+            LentButton(label: l.shared("dialog.pullMerge.confirm"), effect: .confirm) { merge(asked) },
+            .dismiss(l.shared("common.cancel")),
+          ])
       }
       .onChange(of: questions.hasMerge(where: isGone), initial: true) { _, gone in
         if gone { questions.dropMerges(where: isGone) }
@@ -354,6 +387,7 @@ struct RenameProjectDialog: View {
       }
     }
     .dialogFailure($failure)
+    .lendingForm(l.shared("dialog.renameProject.title"), on: client)
   }
 
   private func save() {
@@ -426,6 +460,7 @@ struct BranchPickerDialog: View {
       }
     }
     .dialogFailure($failure)
+    .lendingForm(l.shared("sidebar.project.switchBranch"), on: client)
     .task { await load() }
   }
 

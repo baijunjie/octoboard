@@ -174,14 +174,14 @@ struct QuestionsPanel: View {
         }
       }
     }
-    .alert(
+    .lentAlert(
       l.shared("questions.submitFailedTitle"),
-      isPresented: Binding(get: { questions.submitFailure != nil }, set: { if !$0 { questions.submitFailure = nil } })
+      isPresented: Binding(get: { questions.submitFailure != nil }, set: { if !$0 { questions.submitFailure = nil } }),
+      on: client
     ) {
-    } message: {
-      if let error = questions.submitFailure {
-        Text(verbatim: SessionFormat.title(session) + "\n" + l.failureSentence(error))
-      }
+      LentDialog(
+        message: questions.submitFailure.map { SessionFormat.title(session) + "\n" + l.failureSentence($0) },
+        buttons: [.dismiss(l.shared("error.acknowledge"), isDrawn: false) { questions.submitFailure = nil }])
     }
   }
 

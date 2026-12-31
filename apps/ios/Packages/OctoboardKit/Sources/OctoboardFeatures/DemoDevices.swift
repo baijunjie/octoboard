@@ -157,7 +157,8 @@
                 "type": "project_git_rechecked", "id": request.id.map { $0 as any Sendable } ?? NSNull(),
                 "status": status,
               ]))
-          } else if !DemoAcceptance.answer(request, on: connection)
+          } else if !DemoClientDialogs.answer(request, on: connection)
+            && !DemoAcceptance.answer(request, on: connection)
             && !DemoQuestions.answer(request, on: connection) && !DemoPanels.answer(request, on: connection)
             && !DemoTerminalOutput.answer(request, on: connection) && !DemoRecords.answer(request, on: connection)
             && !DemoQueue.answer(request, on: connection)
@@ -353,6 +354,7 @@
         playDeltas(on: laptop)
       }
       if defaults.bool(forKey: "demoContextEvents") { followContextEvents(on: laptop) }
+      DemoClientDialogs.follow(laptop)
       if defaults.bool(forKey: "demoSessionTurns") { followSessionTurns(on: laptop, client: first) }
       #if os(iOS)
         if PasteClipboard.demo != nil { followClipboardEvents() }

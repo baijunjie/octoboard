@@ -40,6 +40,12 @@ pub struct SessionBranchItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub cause: Option<SessionBranchCause>,
+    /// For a branch, whether it is merged and held by no worktree but listed ones, so that it
+    /// goes once all of those do. Not part of the wire: only the daemon's own preview of a removal
+    /// reads it.
+    #[serde(skip)]
+    #[cfg_attr(test, ts(skip), schemars(skip))]
+    pub deletable_once_free: bool,
 }
 
 /// Why a `failed` [`SessionBranchItem`] is left, as a client words it.
@@ -76,7 +82,8 @@ pub enum SessionBranchState {
     Submodules,
     /// A branch not merged into its upstream, or into `HEAD` when it has none.
     Unmerged,
-    /// A branch checked out in a worktree that stays.
+    /// A branch checked out in a worktree that does not go without asking. A merged one goes all the
+    /// same once every worktree holding it is forced.
     CheckedOut,
     /// A locked worktree.
     Locked,

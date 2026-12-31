@@ -1109,6 +1109,38 @@ pub async fn pending_prompts(state: &AppState) -> Vec<Event> {
         .collect()
 }
 
+/// Names one launch's screen as it was put to someone who answers later: another launch of the
+/// session, or its project at another path, has another name.
+fn sighting(live: &LiveSession, project: &Project) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    for part in [&live.id, &live.launch_id, &project.id, &project.path] {
+        hash.update(part.len().to_le_bytes());
+        hash.update(part.as_bytes());
+    }
+    format!("{:x}", hash.finalize())
+}
+
+/// The [`sighting`] of the screen session `id` is waiting at, for [`confirm_sighted`].
+pub(crate) fn waiting_sighting(state: &AppState, id: &str) -> Option<String> {
+    waiting_project_sessions(state)
+        .into_iter()
+        .find(|(live, _, _)| live.id == id)
+        .map(|(live, _, project)| sighting(&live, &project))
+}
+
+/// [`confirm`] for an answer given away from the dialog: refused with `trust_not_waiting` unless
+/// the session still waits at the screen `seen` names. Records the project's permission, or the
+/// parent folder's with `trust_parent_dir`, as the dialog does.
+pub(crate) async fn confirm_sighted(
+    state: &Arc<AppState>,
+    session_id: &str,
+    seen: &str,
+    trust_parent_dir: bool,
+) -> Result<()> {
+    confirm_screen(state, session_id, true, trust_parent_dir, Some(seen)).await
+}
+
 /// The user's go-ahead for one session's screen, from the dialog a `trust_prompt` opened, whichever
 /// agent is asking. Refused unless that session is a running project session still waiting at its
 /// screen — a stale dialog, a session that has since gone, or a request naming something else
@@ -1122,6 +1154,16 @@ pub async fn confirm(
     session_id: &str,
     remember: bool,
     trust_parent_dir: bool,
+) -> Result<()> {
+    confirm_screen(state, session_id, remember, trust_parent_dir, None).await
+}
+
+async fn confirm_screen(
+    state: &Arc<AppState>,
+    session_id: &str,
+    remember: bool,
+    trust_parent_dir: bool,
+    seen: Option<&str>,
 ) -> Result<()> {
     let session = state.session_record(session_id)?;
     let Some(live) = state.live_session(session_id) else {
@@ -1146,6 +1188,9 @@ pub async fn confirm(
     };
     let _location = state.hold_project_location(project_id)?;
     let project = state.store.require_project(project_id)?;
+    if seen.is_some_and(|seen| sighting(&live, &project) != seen) {
+        return Err(not_waiting());
+    }
 
     let directory = if trust_parent_dir {
         Some(parent_to_trust(state, &project.path).await?)

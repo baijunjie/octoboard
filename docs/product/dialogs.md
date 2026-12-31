@@ -3,9 +3,9 @@
 How a dialog — a form dialog, a confirmation, an error alert or a failure modal — is titled, where keyboard focus starts
 in it, where a question the user did not ask for stands among other dialogs, what its confirm button says, what Enter
 does in it, what it and its controls do while a request it started runs — with how a button anywhere in the window shows
-that its action is running — how it changes size while open, and how a disclosure in its body looks. What an open dialog puts
-out of reach in the rest of the window is in "What an open dialog, menu or popover covers" in
-`docs/product/window-layout.md`; error alerts and failure modals themselves are in `docs/product/error-alerts.md`.
+that its action is running — how it changes size while open, how a disclosure in its body looks, and what of an open
+dialog an external app can see and answer. What an open dialog puts out of reach in the rest of the window is in "What
+an open dialog, menu or popover covers" in `docs/product/window-layout.md`; error alerts and failure modals themselves are in `docs/product/error-alerts.md`.
 
 ## A dialog's title
 
@@ -208,3 +208,61 @@ the text a session wrote, a license text), which stands flush with the trigger, 
 
 A form dialog's collapsed **Advanced** section, and the welcome screen's disclosure of the tools not detected (see
 `docs/product/welcome-screen.md`), keep a different trigger: a small muted button with a chevron after its label.
+
+## Dialogs lent to external apps
+
+A dialog open in the desktop application, a browser window or the iOS app can hold up the user while they are away from
+that device. Each of them therefore lends its open dialog to the daemon it is connected to, and an app connected through
+external MCP sees it as a `device_dialog` action it can answer for the user (see
+`docs/product/external-mcp-pending-actions.md`).
+
+**What is lent** depends on the dialog:
+
+| Dialog | What the app sees | What it can choose |
+|---|---|---|
+| A confirmation | Title, text, the state of its options, and its buttons | Any button that is enabled |
+| An error alert or a failure modal | Title and text | Acknowledging it; its other buttons stay on the device |
+| An alert that hands back text the user wrote and has not sent | Title and text, that content left out | Nothing |
+| A form | Its title | Nothing, so nothing typed is lost |
+| A confirmation only the device may give (below) | Its title. The iOS app also gives the text of one about the connected device. | Only the buttons that dismiss it |
+| A folder trust prompt or a session request | Not lent: the daemon lists the decision itself, once for all devices | — |
+| On the desktop and in a browser, Settings and the dialogs that show an MCP token or a pairing invitation | Not lent | — |
+
+What the user typed is never sent. Of the composer queue's messages that a confirmation shows, only the count is. On the
+desktop and in a browser the text under **Error details** is left out. In the iOS app the account switch sheet, which
+only picks from what is there, is lent as a confirmation.
+
+**Only the person at the device can confirm** the following. An external app can dismiss them at most:
+
+- access and pairing: turning on MCP, internet, remote or Direct access, approving or removing a device, revoking a
+  token;
+- credentials and connections: rotating the access key, host and device keys, and the questions of a connection to a
+  remote device, such as updating or restarting its daemon;
+- signing an account in, and removing an account;
+- quitting or restarting with sessions running;
+- using a usage limit reset;
+- a provider's risky setting, such as full access;
+- discarding unsaved changes in a form;
+- opening a conversation in the agent's own application, and the clean-up before uninstalling;
+- any confirmation that asks for a word to be typed.
+
+This limits the dialog alone. Where external MCP has a tool for the same operation, such as `delete_workspace`, the app
+can still call it, with a confirmation of its own.
+
+**Which dialog is lent.** On the desktop and in a browser it is only the dialog on top, and none while a request it
+started runs. In the iOS app a dialog under another one offers no choices, and nothing is lent while the app is locked. A
+dialog there that concerns no connected device, such as adding or connecting to a device, is lent to the device whose
+sessions are shown, by its title and the buttons that dismiss it alone.
+
+**How an answer is carried out:**
+
+- The daemon passes the answer on and does nothing else. The device presses the button itself, as a press there would.
+- A dialog is answered once, and only as it stood when the app read it. Once its text, options or buttons change, it is a
+  new action, and an answer to the earlier one does nothing. One still open after an answer is listed again.
+- A dialog is lent until it closes or the device's connection to the daemon ends. After reconnecting, the device lends
+  what is still open.
+- A failure to lend a dialog is not shown and leaves it usable on the device. With a daemon that does not support
+  lending, nothing is lent.
+
+**Limits**: 16 dialogs per connection, and 8 choices, 2 KiB of title, 32 KiB of text and 1 KiB per button label for each.
+Longer text is cut.

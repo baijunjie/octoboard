@@ -42,7 +42,8 @@ export function ErrorAlertBody({ alert, issueGuidance, descriptionId }: { alert:
         still open, both sessions running), not a remedy of the failure. */}
       {!alert.failures?.length && also && (alert.classification.kind === "unexpected" || also !== alert.classification.recovery) && <p><RecoveryGuidance recovery={also} /></p>}
       {/* After the explanation and the remedies, outside the description (`descriptionId`): a labelled block of its own. */}
-      {alert.attached}
+      {/* The user's own text, which an external application reading the alert is not sent. */}
+      {alert.attached && <div className="contents" data-dialog-omit>{alert.attached}</div>}
       {alert.details ? <DetailsDisclosure>{alert.details}</DetailsDisclosure> : null}
     </>
   );

@@ -105,5 +105,5 @@ export function RemoteDaemonMismatchDialog({ direct, name, mismatch, update, bus
       onCancel: onClose,
     };
   }
-  return <ConfirmDialog {...props} busy={busy} extraControl={busy && progress && <UpdateStatus progress={progress} />} />;
+  return <ConfirmDialog {...props} lending="local" busy={busy} extraControl={busy && progress && <UpdateStatus progress={progress} />} />;
 }

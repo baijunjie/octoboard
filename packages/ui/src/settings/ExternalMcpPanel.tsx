@@ -138,7 +138,7 @@ function McpControls({ epoch, polled, onIssued }: {
       {action === "port" && value?.configured_port !== undefined && <PortDialog initialPort={value.configured_port}
         title={t("settings.remoteAccess.port.change")} description={t("settings.externalMcp.portHelp")} failure={failed}
         save={async (port) => update(await request({ type: "set_external_mcp_port", port }))} onClose={close} />}
-      {action === "enable" && <ConfirmDialog destructive title={t("settings.externalMcp.enableTitle")} errorTitle={failed} errorRecovery={appDataRecovery}
+      {action === "enable" && <ConfirmDialog lending="local" destructive title={t("settings.externalMcp.enableTitle")} errorTitle={failed} errorRecovery={appDataRecovery}
         message={<>
           <p>{t("settings.externalMcp.access")}</p>
           <p>{t("settings.externalMcp.tokenLifetime")}</p>
@@ -255,7 +255,7 @@ function McpGrants({ value, destination, onIssued, update, retry }: GrantCallbac
             onIssued({ secret: reply.secret, id: reply.issued_token_id, destination: target, address: target ? target.address : reply.address });
           }
         }} />}
-      {action && "revoke" in action && <ConfirmDialog destructive title={t("settings.externalMcp.revokeTitle")} errorTitle={failed} errorRecovery={appDataRecovery}
+      {action && "revoke" in action && <ConfirmDialog lending="local" destructive title={t("settings.externalMcp.revokeTitle")} errorTitle={failed} errorRecovery={appDataRecovery}
         subject={scope(action.revoke)}
         message={<p><Message id="settings.externalMcp.revokeBody" params={{ name: <InlineReference wrap dir="auto">{action.revoke.name}</InlineReference> }} /></p>}
         confirmLabel={t("settings.externalMcp.revoke")} onCancel={close} onConfirm={async () => {
@@ -281,7 +281,8 @@ function IssuedToken({ address, secret, onClose }: Issued & { onClose: () => voi
     },
   }, null, 2);
   return (
-    <Dialog size="sm" title={t("settings.externalMcp.token")} onClose={onClose}
+    // Not lent: closing it loses the token.
+    <Dialog lending="none" size="sm" title={t("settings.externalMcp.token")} onClose={onClose}
       footer={config ? <>
         {handoffFrom(`#${CSS.escape(copyConfig)}`)}
         <CopyButton id={copyConfig} variant="secondary" text={config} beforeCopyText={t("settings.externalMcp.copyConfig")} failedText={failedText}>

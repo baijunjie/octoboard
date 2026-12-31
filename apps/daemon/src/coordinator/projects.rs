@@ -1023,6 +1023,41 @@ async fn prepare_relocation(
     })
 }
 
+/// Refuses, with nothing changed, the removal of `project` for what stands in its way before its
+/// folder is looked at: the place of its memory in use (with `delete_memory`), a locked session,
+/// and a running or starting one (with `stop_sessions`, only a starting one).
+pub(crate) fn check_deletion(
+    state: &Arc<AppState>,
+    project: &Project,
+    stop_sessions: bool,
+    delete_memory: bool,
+) -> Result<()> {
+    if delete_memory {
+        super::memory::refuse_while_place_in_use(
+            &state.store,
+            &project.host_id,
+            &project.path,
+            Some(&project.id),
+        )?;
+    }
+    let in_project = |session: &Session| session.project_id.as_deref() == Some(&project.id);
+    ensure_unlocked(state.store.list_sessions()?.into_iter().filter(in_project))?;
+    // A session still being launched has no process to stop, so it refuses either way.
+    let refused = if stop_sessions {
+        state.has_launching_sessions_where(in_project)?
+    } else {
+        state.has_live_sessions_where(in_project)?
+    };
+    if refused {
+        return Err(CodedError::raised(
+            error_code::PROJECT_HAS_RUNNING_SESSIONS,
+            "this project still has running or starting sessions; archive the running ones, or wait for the starting ones to finish",
+            &[],
+        ));
+    }
+    Ok(())
+}
+
 /// Removes the project `id` as a `delete_project` request asks: refused while one of its sessions
 /// is locked, or is running or still starting (with `stop_sessions`, only one still starting).
 /// With `trash_directory` its folder goes to the Trash first, and what goes along with the folder
@@ -1046,29 +1081,8 @@ pub(super) async fn delete_project(
     let admission = state.admit_change()?;
     let _removal = state.claim_session_removal();
     let deleted = state.store.require_project(&id)?;
-    if delete_memory {
-        super::memory::refuse_while_place_in_use(
-            &state.store,
-            &deleted.host_id,
-            &deleted.path,
-            Some(&deleted.id),
-        )?;
-    }
+    check_deletion(state, &deleted, stop_sessions, delete_memory)?;
     let in_project = |session: &Session| session.project_id.as_deref() == Some(&id);
-    ensure_unlocked(state.store.list_sessions()?.into_iter().filter(in_project))?;
-    // A session still being launched has no process to stop, so it refuses either way.
-    let refused = if stop_sessions {
-        state.has_launching_sessions_where(in_project)?
-    } else {
-        state.has_live_sessions_where(in_project)?
-    };
-    if refused {
-        return Err(CodedError::raised(
-            error_code::PROJECT_HAS_RUNNING_SESSIONS,
-            "this project still has running or starting sessions; archive the running ones, or wait for the starting ones to finish",
-            &[],
-        ));
-    }
     // Checked before any session is stopped, so a refusal leaves everything as it was.
     let to_trash = if trash_directory {
         project::directory_to_trash(

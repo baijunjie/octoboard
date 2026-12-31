@@ -48,7 +48,8 @@ a workspace.
 | A worktree with initialized submodules | Kept; the confirmation can force it |
 | A branch not merged as above | Kept; the confirmation can force it |
 | A worktree locked with `git worktree lock` (git's lock, not "Locking a session" in `docs/product/sessions.md`) | Kept; the confirmation can take it, under a choice of its own |
-| A branch checked out in a worktree that stays — the main worktree, a worktree not bound, or a bound one that is kept | Kept, whatever is asked |
+| A merged branch checked out in a bound worktree git refuses to remove (uncommitted changes, submodules or a lock) | Kept with that worktree; deleted with it once every worktree holding it is forced |
+| A branch checked out in a worktree the confirmation cannot force — the main worktree, one not bound, or a bound one that is never touched | Kept, whatever is asked |
 | A worktree that is a project's folder or holds one — any project's — or that is the home folder, the root of a disk or a folder holding Octoboard's own data, or of which that cannot be told (see "A worktree that is or holds a project's folder" below) | Never touched |
 
 - **A branch pushed to its upstream counts as merged into it**, so it is deleted locally even when it is merged

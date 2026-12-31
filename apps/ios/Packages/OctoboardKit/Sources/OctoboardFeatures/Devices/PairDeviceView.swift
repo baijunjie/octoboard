@@ -133,14 +133,32 @@ struct PairDeviceView: View {
           model.ssh(draft)
         }
       }
-      if failure == .permission || DirectPairing.rescan(failure) || fallback(failure) != nil {
-        Button(l.shared("common.cancel"), role: .cancel) { model.close() }
-      } else {
-        Button(l.shared("error.acknowledge")) { model.close() }
-      }
+      Button(failureDismissLabel(failure), role: offersMore(failure) ? .cancel : nil) { model.close() }
     } message: { failure in
       Text(verbatim: explanation(failure))
     }
+    // Pairing is carried out on the device; an application may only close its failure.
+    .lending(
+      model.error.map { l.app("direct." + $0.messageKey) } ?? "",
+      model.error.map { failure in
+        LentDialog(buttons: [
+          .dismiss(failureDismissLabel(failure)) {
+            model.close()
+            model.error = nil
+          }
+        ])
+      }, to: nil
+    )
+    .lendingForm(model.scanning ? l.app("devices.scanQR") : title, on: nil)
+  }
+
+  /// Whether the failure's alert offers something besides closing.
+  private func offersMore(_ failure: DirectFailure) -> Bool {
+    failure == .permission || DirectPairing.rescan(failure) || fallback(failure) != nil
+  }
+
+  private func failureDismissLabel(_ failure: DirectFailure) -> String {
+    l.shared(offersMore(failure) ? "common.cancel" : "error.acknowledge")
   }
 
   private func explanation(_ failure: DirectFailure) -> String {

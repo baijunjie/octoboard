@@ -306,7 +306,7 @@ export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel
 
   return (
     <>
-      {changedHost && <ConfirmDialog title={t("remoteDaemons.direct.verifyHost")} message={t("remoteDaemons.direct.verifyMessage")} confirmLabel={t("common.save")} errorTitle={t("remoteDaemons.error.failed.title")} onCancel={() => setChangedHost(undefined)} onConfirm={async () => {
+      {changedHost && <ConfirmDialog lending="local" title={t("remoteDaemons.direct.verifyHost")} message={t("remoteDaemons.direct.verifyMessage")} confirmLabel={t("common.save")} errorTitle={t("remoteDaemons.error.failed.title")} onCancel={() => setChangedHost(undefined)} onConfirm={async () => {
         await save(changedHost, undefined, fields.auth === "lent" ? fields.lentBy : null);
         setChangedHost(undefined);
       }} />}
@@ -414,6 +414,7 @@ export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel
               about (another pin came in, or Revert), so it never clears a different one. */}
           {clearing !== null && clearing === fields.fingerprint && (
             <ConfirmDialog
+              lending="local"
               title={t("remoteDaemons.form.fingerprint.clearConfirm.title")}
               errorTitle={t("remoteDaemons.form.saveFailedTitle")}
               message={t(entry?.auth === "device" ? "remoteDaemons.form.fingerprint.clearConfirm.message.deviceKey" : "remoteDaemons.form.fingerprint.clearConfirm.message")}
@@ -443,6 +444,7 @@ export function RemoteDaemonForm({ entry, lenders = [], lentBy, onSave, onCancel
       </form>
       {givingUp && entry && (
         <ConfirmDialog
+          lending="local"
           title={t("remoteDaemons.deviceKey.giveUp.title")}
           errorTitle={t("remoteDaemons.form.saveFailedTitle")}
           subject={<Message id="remoteDaemons.deviceKey.repoint.body" params={{ destination: <InlineReference monospace dir="ltr" wrap>{userAtHost(givingUp.question)}</InlineReference> }} />}

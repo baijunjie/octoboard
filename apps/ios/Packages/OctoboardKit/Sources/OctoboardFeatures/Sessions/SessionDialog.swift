@@ -52,6 +52,7 @@ struct SessionDialogView: View {
   private var store: DeviceStore { client.store }
 
   var body: some View {
+    let title = l.shared(projectID == nil ? "dialog.hubSession.title" : "dialog.session.title")
     NavigationStack {
       Group {
         if let workspace = store.workspaces[workspaceID] {
@@ -60,12 +61,11 @@ struct SessionDialogView: View {
           LoadingIndicator()
         }
       }
-      .navigationTitle(
-        Text(verbatim: l.shared(projectID == nil ? "dialog.hubSession.title" : "dialog.session.title"))
-      )
+      .navigationTitle(Text(verbatim: title))
       .navigationBarTitleDisplayModeInline()
     }
     .dialogFailure($failure)
+    .lendingForm(title, on: client)
     .interactiveDismissDisabled(busy)
   }
 
@@ -147,18 +147,20 @@ struct SessionDialogView: View {
         await locate(resuming: resuming, project: project)
       }
       .onReceive(Timer.publish(every: 30, on: .main, in: .common).autoconnect()) { _ in clock = nowMilliseconds() }
-      .confirmationDialog(
+      .lentConfirmationDialog(
         l.shared("dialog.incompleteLaunch.title"),
         isPresented: Binding(get: { incomplete != nil }, set: { if !$0 { incomplete = nil } }),
-        titleVisibility: .visible, presenting: incomplete
+        on: client, presenting: incomplete
       ) { pending in
-        Button(l.shared("dialog.incompleteLaunch.confirm")) {
-          incomplete = nil
-          pending.launch()
-        }
-        Button(l.shared("common.cancel"), role: .cancel) { incomplete = nil }
-      } message: { pending in
-        Text(verbatim: l.shared("dialog.incompleteLaunch.message", l.isolated(pending.name)))
+        LentDialog(
+          message: l.shared("dialog.incompleteLaunch.message", l.isolated(pending.name)),
+          buttons: [
+            LentButton(label: l.shared("dialog.incompleteLaunch.confirm"), effect: .confirm) {
+              incomplete = nil
+              pending.launch()
+            },
+            .dismiss(l.shared("common.cancel")) { incomplete = nil },
+          ])
       }
     }
   }

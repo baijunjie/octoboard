@@ -221,7 +221,8 @@ the 8 minutes run out costs that session nothing.
 ## How a request ends
 
 A request is held by the daemon, in memory only, until one of the following happens. Each closes its dialog in every
-connected window.
+connected window. An external app can approve or refuse it for the user (see "Answering an action" in
+`docs/product/external-mcp-pending-actions.md`), which ends it the same way.
 
 | Ending | What the call returns | What changes |
 |---|---|---|

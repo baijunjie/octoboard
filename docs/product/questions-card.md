@@ -380,7 +380,8 @@ the new set takes of it is carried over (see "One unanswered set per session" ab
 `docs/product/question-fields.md`). No error shows before the first press, except a `pattern` result shown on leaving its
 field; a press with a field wrong moves to the first question holding one and puts focus on that field's control, and
 from then on each field's error follows it as it changes. The daemon checks the answers again (see "Checking the
-answers in the daemon" in `docs/product/question-fields.md`).
+answers in the daemon" in `docs/product/question-fields.md`). An external app can submit a set for the user too (see
+"Answering an action" in `docs/product/external-mcp-pending-actions.md`).
 
 **While the answers are being sent**, every field of the card is shown disabled, uniformly translucent, the written
 fields' attachments and Attach files included. Submit keeps its size and shows only a centred spinner in place of its

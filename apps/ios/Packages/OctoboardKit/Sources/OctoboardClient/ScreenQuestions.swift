@@ -46,7 +46,7 @@ public final class ScreenQuestions {
   /// The merges the system once left out, which may never come up.
   private var leftOut: Set<UUID> = []
   /// Whether the merge asked about has been seen on screen.
-  @ObservationIgnored private var appeared = false
+  public private(set) var appeared = false
   @ObservationIgnored private let sleep: @Sendable (Duration) async -> Void
 
   public init(sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }) {

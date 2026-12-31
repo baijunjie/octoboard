@@ -7,6 +7,7 @@ import type { ErrorRecovery } from "../../errors/errorRecovery";
 import { Dialog } from "./Dialog";
 import { useDialogAction, useFocusWhenShown, useFocusLeavingWhenDisabled } from "./dialogHooks";
 import { dialogAround } from "./dialogElement";
+import { dialogChoice } from "./dialogSnapshot";
 import { useTrimmedField } from "../form/useTrimmedField";
 import { Button, Input, Label, ModalStatusIcon, TextField } from "../../primitives";
 
@@ -69,6 +70,13 @@ export interface ConfirmDialogProps {
    * ignoring case (`typedWordKey`), so a script without case (Chinese) works unchanged. The one string is both the
    * prompt's word and what is compared, so the two cannot drift apart: a caller never passes a second copy for either. */
   typeToConfirm?: string;
+  /** Narrows what external applications are lent, which is otherwise the dialog's text and every button (see
+   * `DialogLending`): `local` for a confirmation only the person at the device may give (pairing, device, key and
+   * credential management, remote access, signing in, opening an application, a provider's risky choice such as full
+   * access, quitting, which interrupts everything, using a reset credit, which is spent for good, and discarding
+   * changes not saved, which only who typed them gives up), `none` for one that mirrors a decision the daemon lists
+   * itself. A dialog with a text field is `local` without being told. */
+  lending?: "local" | "none";
   /** May reject — the shared error alert reports the failure and this dialog stays open, so the
    * caller does not need its own try/catch around the request. */
   onConfirm: () => Promise<void>;
@@ -105,6 +113,7 @@ export function ConfirmDialog({
   failure,
   size,
   typeToConfirm,
+  lending,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps): React.ReactElement {
@@ -163,12 +172,12 @@ export function ConfirmDialog({
   const footer = (
     <>
       {!hideCancel && (
-        <Button ref={cancelRef} type="button" variant="secondary" onPress={onCancel} autoFocus={opensOnConfirm && !confirmed}>
+        <Button ref={cancelRef} type="button" variant="secondary" {...dialogChoice("cancel", "dismiss")} onPress={onCancel} autoFocus={opensOnConfirm && !confirmed}>
           {cancelLabel ?? t("common.cancel")}
         </Button>
       )}
       {otherAction && (
-        <Button type="button" variant="secondary" pending={otherPending} onPress={pressOther}>
+        <Button type="button" variant="secondary" {...dialogChoice("other", "other")} pending={otherPending} onPress={pressOther}>
           {otherAction.label}
         </Button>
       )}
@@ -177,7 +186,7 @@ export function ConfirmDialog({
           so Enter confirms at once, unless the action is destructive or the question unprompted:
           there Enter must not be the way in, and focus stays on the dialog until the user moves it.
           A typed word takes focus for its field instead. */}
-      <Button ref={confirmRef} type="submit" variant={destructive ? "danger" : "primary"} pending={(busy && !otherPending) || waiting}
+      <Button ref={confirmRef} type="submit" variant={destructive ? "danger" : "primary"} {...dialogChoice("confirm", destructive ? "destroy" : "confirm")} pending={(busy && !otherPending) || waiting}
         disabled={!confirmed} autoFocus={opensOnConfirm && confirmed}>
         {confirmLabel ?? t("common.confirm")}
       </Button>
@@ -185,7 +194,7 @@ export function ConfirmDialog({
   );
 
   return (
-    <Dialog title={title} headerLeading={destructive || consequences !== undefined ? <ModalStatusIcon status="warning" /> : undefined} onClose={onCancel} busy={busy} footer={footer} failure={failure} resetKey={resetKey} focusesItselfOnOpen={unprompted} topLayerAtMount={topLayerAtMount} size={size} onSubmit={() => confirmed && !busy && !waiting && confirm()} alert>
+    <Dialog lending={lending ?? "confirmable"} title={title} headerLeading={destructive || consequences !== undefined ? <ModalStatusIcon status="warning" /> : undefined} onClose={onCancel} busy={busy} footer={footer} failure={failure} resetKey={resetKey} focusesItselfOnOpen={unprompted} topLayerAtMount={topLayerAtMount} size={size} onSubmit={() => confirmed && !busy && !waiting && confirm()} alert>
       {typeof message === "string" ? (
         // The separator (a space in English, nothing in Chinese) joins the message's own text node: VoiceOver drops a text
         // node that is only whitespace, and would run the two sentences together.

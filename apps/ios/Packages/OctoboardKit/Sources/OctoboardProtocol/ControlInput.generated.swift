@@ -1015,6 +1015,82 @@ extension ControlInput {
   }
 
 
+  /// One button of a published dialog.
+  public struct ClientDialogChoice: Codable, Equatable, Sendable {
+    /// What `client_dialog_answered` names the button by.
+    public var id: String
+    /// The button's label as the client shows it.
+    public var label: String
+    public var effect: ControlInput.ClientDialogEffect
+
+    public init(id: String, label: String, effect: ControlInput.ClientDialogEffect) {
+      self.id = id
+      self.label = label
+      self.effect = effect
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case id
+      case label
+      case effect
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.id = try container.decode(String.self, forKey: .id)
+      self.label = try container.decode(String.self, forKey: .label)
+      self.effect = try container.decode(ControlInput.ClientDialogEffect.self, forKey: .effect)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(id, forKey: .id)
+      try container.encode(label, forKey: .label)
+      try container.encode(effect, forKey: .effect)
+    }
+  }
+
+
+  /// What pressing a button of a published dialog does.
+  public enum ClientDialogEffect: RawRepresentable, Codable, Hashable, Sendable {
+    case dismiss
+    case confirm
+    case destroy
+    case other
+    /// A value this build does not know, which a newer daemon of the same generation may send: shown neutrally and never acted on.
+    case unrecognized(String)
+
+    public init(rawValue: String) {
+      switch rawValue {
+      case "dismiss": self = .dismiss
+      case "confirm": self = .confirm
+      case "destroy": self = .destroy
+      case "other": self = .other
+      default: self = .unrecognized(rawValue)
+      }
+    }
+
+    public var rawValue: String {
+      switch self {
+      case .dismiss: "dismiss"
+      case .confirm: "confirm"
+      case .destroy: "destroy"
+      case .other: "other"
+      case .unrecognized(let value): value
+      }
+    }
+
+    public init(from decoder: any Decoder) throws {
+      self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      try container.encode(rawValue)
+    }
+  }
+
+
   /// The change a `read_project_comparison_change` or a `read_project_commit_change` reads: its two
   /// sides, as the listing gave them.
   public struct ComparedChangeRef: Codable, Equatable, Sendable {
@@ -4562,6 +4638,18 @@ extension ControlInput {
     /// staged additions. Untracked files, ignored files and submodules are preserved. Requires
     /// client confirmation. Answered with `ack` after Git exits; commits and branch stay put.
     case restoreProjectChanges(RestoreProjectChanges)
+    /// Lends a blocking dialog this client shows to the external applications that act for the user
+    /// (`list_pending_actions` of the external MCP server), until the client withdraws it, its
+    /// connection ends or it is answered. Answered with `ack`. An answer arrives as
+    /// `client_dialog_answered`, and the client still decides whether to act on it. `dialog` is a
+    /// fresh random id: contents that change are withdrawn and published under a new one, so that
+    /// an answer never lands on text its author did not read. With `local_only` only the choices
+    /// that dismiss the dialog are offered. Refused with `client_dialog_refused` for an id
+    /// already published, contents over the limits, or a connection with too many dialogs.
+    case publishClientDialog(PublishClientDialog)
+    /// Takes back a dialog this connection published. Answered with `ack`, also for one already
+    /// gone.
+    case withdrawClientDialog(WithdrawClientDialog)
     /// The client's heartbeat: answered with `ack` and changes nothing, so that a client hears from
     /// the daemon within its heartbeat timeout even when nothing else happens.
     case ping
@@ -4773,6 +4861,8 @@ extension ControlInput {
       case .runScheduledTask: "run_scheduled_task"
       case .listScheduledTaskRuns: "list_scheduled_task_runs"
       case .restoreProjectChanges: "restore_project_changes"
+      case .publishClientDialog: "publish_client_dialog"
+      case .withdrawClientDialog: "withdraw_client_dialog"
       case .ping: "ping"
       case .shutdown: "shutdown"
       case .plannedStop: "planned_stop"
@@ -4969,6 +5059,8 @@ extension ControlInput {
       case "run_scheduled_task": self = .runScheduledTask(try RunScheduledTask(from: decoder))
       case "list_scheduled_task_runs": self = .listScheduledTaskRuns(try ListScheduledTaskRuns(from: decoder))
       case "restore_project_changes": self = .restoreProjectChanges(try RestoreProjectChanges(from: decoder))
+      case "publish_client_dialog": self = .publishClientDialog(try PublishClientDialog(from: decoder))
+      case "withdraw_client_dialog": self = .withdrawClientDialog(try WithdrawClientDialog(from: decoder))
       case "ping": self = .ping
       case "shutdown": self = .shutdown
       case "planned_stop": self = .plannedStop
@@ -5151,6 +5243,8 @@ extension ControlInput {
       case .runScheduledTask(let value): try value.encode(to: encoder)
       case .listScheduledTaskRuns(let value): try value.encode(to: encoder)
       case .restoreProjectChanges(let value): try value.encode(to: encoder)
+      case .publishClientDialog(let value): try value.encode(to: encoder)
+      case .withdrawClientDialog(let value): try value.encode(to: encoder)
       case .handoverCheck(let value): try value.encode(to: encoder)
       default: break
       }
@@ -11681,6 +11775,88 @@ extension ControlInput {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(project, forKey: .project)
         try container.encodeIfPresent(expectedPath, forKey: .expectedPath)
+      }
+    }
+
+    /// Lends a blocking dialog this client shows to the external applications that act for the user
+    /// (`list_pending_actions` of the external MCP server), until the client withdraws it, its
+    /// connection ends or it is answered. Answered with `ack`. An answer arrives as
+    /// `client_dialog_answered`, and the client still decides whether to act on it. `dialog` is a
+    /// fresh random id: contents that change are withdrawn and published under a new one, so that
+    /// an answer never lands on text its author did not read. With `local_only` only the choices
+    /// that dismiss the dialog are offered. Refused with `client_dialog_refused` for an id
+    /// already published, contents over the limits, or a connection with too many dialogs.
+    public struct PublishClientDialog: Codable, Equatable, Sendable {
+      public var dialog: String
+      /// What the client calls itself, to tell the user's devices apart.
+      public var client: String
+      public var title: String
+      /// The dialog's text and the state of its options, as shown.
+      public var message: String?
+      /// The dialog can be confirmed only on the device.
+      public var localOnly: Bool?
+      public var choices: [ControlInput.ClientDialogChoice]
+
+      public init(dialog: String, client: String, title: String, message: String? = nil, localOnly: Bool? = nil, choices: [ControlInput.ClientDialogChoice]) {
+        self.dialog = dialog
+        self.client = client
+        self.title = title
+        self.message = message
+        self.localOnly = localOnly
+        self.choices = choices
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case dialog
+        case client
+        case title
+        case message
+        case localOnly = "local_only"
+        case choices
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.dialog = try container.decode(String.self, forKey: .dialog)
+        self.client = try container.decode(String.self, forKey: .client)
+        self.title = try container.decode(String.self, forKey: .title)
+        self.message = try container.decodeIfPresent(String.self, forKey: .message)
+        self.localOnly = try container.decodeIfPresent(Bool.self, forKey: .localOnly)
+        self.choices = try container.decode([ControlInput.ClientDialogChoice].self, forKey: .choices)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(dialog, forKey: .dialog)
+        try container.encode(client, forKey: .client)
+        try container.encode(title, forKey: .title)
+        try container.encodeIfPresent(message, forKey: .message)
+        try container.encodeIfPresent(localOnly, forKey: .localOnly)
+        try container.encode(choices, forKey: .choices)
+      }
+    }
+
+    /// Takes back a dialog this connection published. Answered with `ack`, also for one already
+    /// gone.
+    public struct WithdrawClientDialog: Codable, Equatable, Sendable {
+      public var dialog: String
+
+      public init(dialog: String) {
+        self.dialog = dialog
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case dialog
+      }
+
+      public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.dialog = try container.decode(String.self, forKey: .dialog)
+      }
+
+      public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(dialog, forKey: .dialog)
       }
     }
 

@@ -368,28 +368,31 @@ private struct TaskDeletion: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .confirmationDialog(
+      .lentConfirmationDialog(
         l.shared("scheduledTasks.deleteTitle"),
-        isPresented: $deleting.presentingQuestion(about: task, by: \.id),
-        titleVisibility: .visible, presenting: deleting
+        isPresented: $deleting.presentingQuestion(about: task, by: \.id), on: client, presenting: deleting
       ) { task in
-        Button(l.shared("common.delete"), role: .destructive) {
-          deleting = nil
-          Task {
-            await ConfirmedActions.of(client).run(.deleteScheduledTask(task.id)) {
-              do {
-                _ = try await client.request(.deleteScheduledTask(.init(task: task.id)))
-              } catch {
-                failure = l.failure(error, title: l.shared("scheduledTasks.deleteFailedTitle"))
-              }
-            }
-          }
-        }
-        Button(l.shared("common.cancel"), role: .cancel) { deleting = nil }
-      } message: { task in
-        Text(
-          verbatim: l.shared("scheduledTasks.deleteSubject", l.isolated(client.store.name(of: task))) + "\n"
-            + l.shared("scheduledTasks.deleteMessage"))
+        LentDialog(
+          message: l.shared("scheduledTasks.deleteSubject", l.isolated(client.store.name(of: task))) + "\n"
+            + l.shared("scheduledTasks.deleteMessage"),
+          subject: task.id,
+          buttons: [
+            LentButton(label: l.shared("common.delete"), role: .destructive, effect: .destroy) { delete(task) },
+            .dismiss(l.shared("common.cancel")) { deleting = nil },
+          ])
       }
+  }
+
+  private func delete(_ task: ControlOutput.ScheduledTask) {
+    deleting = nil
+    Task {
+      await ConfirmedActions.of(client).run(.deleteScheduledTask(task.id)) {
+        do {
+          _ = try await client.request(.deleteScheduledTask(.init(task: task.id)))
+        } catch {
+          failure = l.failure(error, title: l.shared("scheduledTasks.deleteFailedTitle"))
+        }
+      }
+    }
   }
 }

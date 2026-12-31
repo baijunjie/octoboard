@@ -167,6 +167,10 @@ impl Caller {
             gone,
         }
     }
+    /// Whether both came over the same control connection.
+    pub(crate) fn same_connection(&self, other: &Self) -> bool {
+        self.connection == other.connection
+    }
     pub(crate) fn current(&self) -> bool {
         !self.gone.is_cancelled() && (self.revoked)().now_or_never().is_none()
     }

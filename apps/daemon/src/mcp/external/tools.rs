@@ -1,11 +1,11 @@
 //! A user's writes follow the window's coordinator requests. There is no fictitious parent
 //! session, and fields such as the sender or origin never come from tool arguments.
 
-use anyhow::{bail, ensure, Result};
+use anyhow::{anyhow, bail, ensure, Result};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
-use super::catalogue;
+use super::{catalogue, confirmations, pending, results};
 use crate::authority::Authority;
 use crate::coordinator;
 use crate::mcp::lookup::required_str;
@@ -13,27 +13,24 @@ use crate::mcp::tools::{
     agents, history, project_branches, project_changes, reads, session_branches,
 };
 use crate::mcp::views;
-use crate::protocol::{Event, MessageSegment, RequestBody};
+use crate::protocol::{error_code, Event, MessageSegment, RequestBody, Workspace};
 use crate::state::{AppState, Stamp};
 
+/// Carries out a tool call. A refusal is `{"error": {"code", "message", "params"}}`, `code` left
+/// out where there is none.
 pub(super) async fn call(
     state: &Arc<AppState>,
     name: &str,
-    mut args: Map<String, Value>,
+    args: Map<String, Value>,
 ) -> Result<Value> {
-    ensure!(
-        catalogue::known_arguments(name, &args),
-        "Unknown tool or argument. Check tools/list."
-    );
-    // Session and agent reads label the default account "default". An explicit null
-    // selects it on the control wire, while omission can inherit a project choice.
-    if matches!(
-        name,
-        "open_session" | "switch_session_account" | "list_agent_models"
-    ) && args.get("account").and_then(Value::as_str) == Some("default")
-    {
-        args.insert("account".into(), Value::Null);
-    }
+    dispatch(state, name, args)
+        .await
+        .map(results::masked)
+        .map_err(told)
+}
+
+async fn dispatch(state: &Arc<AppState>, name: &str, args: Map<String, Value>) -> Result<Value> {
+    catalogue::check_arguments(name, &args)?;
     let session = || state.session_record(required_str(&args, "session")?);
     let project = || -> Result<_> {
         Ok(state
@@ -50,24 +47,7 @@ pub(super) async fn call(
                 .collect::<Vec<_>>();
             return Ok(json!({"workspaces":entries}));
         }
-        "get_workspace" => {
-            let publication = state
-                .session_publication
-                .lock()
-                .expect("session publication lock poisoned");
-            let mut workspace = state
-                .store
-                .require_workspace(required_str(&args, "workspace")?)?;
-            state
-                .field_versions
-                .stamp_workspace(&mut workspace, Stamp::Snapshot);
-            drop(publication);
-            let mut value = views::describe_workspace(&workspace);
-            value["hub_session_prompt"] = json!(workspace.hub_session_prompt);
-            value["accounts"] = json!(workspace.accounts);
-            value["versions"] = json!(workspace.versions);
-            return Ok(value);
-        }
+        "get_workspace" => return workspace_view(state, required_str(&args, "workspace")?),
         "list_projects" => {
             let workspace = args
                 .get("workspace")
@@ -79,40 +59,22 @@ pub(super) async fn call(
                 .collect::<Vec<_>>();
             return Ok(json!({"projects":entries}));
         }
-        "get_project" => {
-            let publication = state
-                .session_publication
-                .lock()
-                .expect("session publication lock poisoned");
-            let mut project = project()?;
-            state
-                .field_versions
-                .stamp_project(&mut project, Stamp::Snapshot);
-            drop(publication);
-            let mut value = views::describe_project(state, &project)?;
-            value["accounts"] = json!(project.accounts);
-            value["versions"] = json!(project.versions);
-            return Ok(value);
-        }
-        "get_settings" => {
-            let publication = state
-                .session_publication
-                .lock()
-                .expect("session publication lock poisoned");
-            let mut settings = state.store.get_settings()?;
-            state
-                .field_versions
-                .stamp_settings(&mut settings, Stamp::Snapshot);
-            drop(publication);
-            return Ok(json!({"settings":settings}));
-        }
-        "list_session_requests" => {
-            return Ok(json!({"requests": crate::session_request::pending_events(state)}))
+        "get_project" => return project_view(state, required_str(&args, "project")?),
+        "get_settings" => return settings_view(state),
+        "list_pending_actions" => return pending::read(state, &args).await,
+        "answer_pending_action" => {
+            // Taking a decision and carrying it out belong together, whatever becomes of the call.
+            let state = state.clone();
+            return tokio::spawn(async move { Box::pin(pending::answer(&state, &args)).await })
+                .await?;
         }
         "list_agents" => return agents::list_agents(state, &args).await,
-        "list_sessions" => return reads::list_sessions(state, None, &args).await,
+        "list_sessions" => return pending::list_sessions(state, &args).await,
         "list_archived_sessions" => return reads::list_archived_sessions(state, None, &args).await,
-        "get_session" => return reads::session_details(state, session()?, None, &args).await,
+        "get_session" => {
+            let mut watch = pending::Watch::new(state);
+            return reads::session_details(state, session()?, None, &args, Some(&mut watch)).await;
+        }
         "read_session_history" => return history::for_session(state, session()?, &args).await,
         "list_session_branches" => return session_branches::for_session(state, session()?).await,
         "list_project_branches" => {
@@ -141,33 +103,107 @@ pub(super) async fn call(
             }],
         },
         name if catalogue::control(name) => {
-            args.insert("type".into(), json!(name));
-            serde_json::from_value(Value::Object(args))?
+            if let Some(asked) = Box::pin(confirmations::ask_first(state, name, &args)).await? {
+                return Ok(asked);
+            }
+            body(name, &args)?
         }
-        _ => bail!("Unknown tool"),
+        _ => bail!("Unknown tool `{name}`"),
     };
+    perform(state, body).await
+}
+
+/// The control request a tool's arguments make.
+pub(super) fn body(name: &str, arguments: &Map<String, Value>) -> Result<RequestBody> {
+    let mut wire = catalogue::wire_arguments(name, arguments);
+    wire.insert("type".into(), json!(name));
+    serde_json::from_value(Value::Object(wire)).map_err(|err| {
+        // The reader names the wire's fields, which the caller does not know.
+        let mut message = err.to_string();
+        for &(field, public) in catalogue::renames(name) {
+            message = message.replace(&format!("`{field}`"), &format!("`{public}`"));
+        }
+        anyhow!(message)
+    })
+}
+
+/// A refusal as the caller reads it.
+fn told(err: anyhow::Error) -> anyhow::Error {
+    let mut error = match serde_json::to_value(Event::from_error(None, &err)) {
+        Ok(Value::Object(event)) => event,
+        Ok(_) => return err,
+        Err(err) => return err.into(),
+    };
+    // A failure nobody gave a code carries the general one, with its message again in `params`.
+    let uncoded = error.get("code") == Some(&json!(error_code::INTERNAL_ERROR));
+    error.retain(|key, value| match key.as_str() {
+        "message" => true,
+        "code" | "params" => !uncoded && !value.is_null(),
+        _ => false,
+    });
+    error.values_mut().for_each(results::mask_text);
+    anyhow!(json!({ "error": error }))
+}
+
+/// Carries out a request as the user, past any confirmation.
+pub(super) async fn perform(state: &Arc<AppState>, body: RequestBody) -> Result<Value> {
     ensure!(
         body.authority() == Authority::Application,
         "This action requires local management access"
     );
+    let effect = results::Effect::of(state, &body)?;
     // Once accepted a write must finish even if the HTTP client disconnects midway through it.
     let state = state.clone();
     tokio::spawn(async move {
-        match Box::pin(coordinator::handle_for_connector(&state, body)).await {
-            Ok(reply) => reply_value(reply.unwrap_or(Event::Ack { id: None })),
-            Err(err) => bail!("{}", serde_json::to_string(&Event::from_error(None, &err))?),
-        }
+        let (reply, made) =
+            Box::pin(coordinator::handle_naming_for_connector(&state, body)).await?;
+        results::answer(&state, effect, reply, made).await
     })
     .await?
 }
 
-pub(super) fn reply_value(mut reply: Event) -> Result<Value> {
-    if let Event::ProjectGitRechecked {
-        status: Some(status),
-        ..
-    } = &mut reply
-    {
-        status.error = status.error.as_deref().map(views::without_credentials_in);
-    }
-    Ok(serde_json::to_value(reply)?)
+pub(super) fn workspace_view(state: &AppState, id: &str) -> Result<Value> {
+    let publication = state
+        .session_publication
+        .lock()
+        .expect("session publication lock poisoned");
+    let mut workspace: Workspace = state.store.require_workspace(id)?;
+    state
+        .field_versions
+        .stamp_workspace(&mut workspace, Stamp::Snapshot);
+    drop(publication);
+    let mut value = views::describe_workspace(&workspace);
+    value["hub_session_prompt"] = json!(workspace.hub_session_prompt);
+    value["accounts"] = json!(workspace.accounts);
+    value["versions"] = json!(workspace.versions);
+    Ok(value)
+}
+
+pub(super) fn project_view(state: &Arc<AppState>, id: &str) -> Result<Value> {
+    let publication = state
+        .session_publication
+        .lock()
+        .expect("session publication lock poisoned");
+    let mut project = state.store.require_project(id)?;
+    state
+        .field_versions
+        .stamp_project(&mut project, Stamp::Snapshot);
+    drop(publication);
+    let mut value = views::describe_project(state, &project)?;
+    value["accounts"] = json!(project.accounts);
+    value["versions"] = json!(project.versions);
+    Ok(value)
+}
+
+pub(super) fn settings_view(state: &AppState) -> Result<Value> {
+    let publication = state
+        .session_publication
+        .lock()
+        .expect("session publication lock poisoned");
+    let mut settings = state.store.get_settings()?;
+    state
+        .field_versions
+        .stamp_settings(&mut settings, Stamp::Snapshot);
+    drop(publication);
+    Ok(json!({"settings":settings}))
 }

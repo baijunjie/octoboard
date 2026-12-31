@@ -34,6 +34,7 @@ export function OpenSessionInAppDialog({ requested, label, onClose }: {
   const showProcesses = inspected.processes.length > 0;
   return (
     <ConfirmDialog
+      lending="local"
       title={label}
       subject={<Message id="dialog.openSessionInApp.subject" params={{ title: <InlineReference dir="auto" wrap>{sessionDisplayTitle(t, session)}</InlineReference> }} />}
       message={message}

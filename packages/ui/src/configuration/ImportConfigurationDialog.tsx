@@ -48,7 +48,8 @@ import {
   type ReviewState,
 } from "./importPlan";
 import { ImportProgressView } from "./ImportProgress";
-import { newImportId, NO_PROGRESS, withProgress, type ImportProgress } from "./progressState";
+import { NO_PROGRESS, withProgress, type ImportProgress } from "./progressState";
+import { randomToken } from "../values/randomToken";
 import { ImportResult, type Imported } from "./ImportResult";
 import { ImportReview } from "./ImportReview";
 import type { Region } from "./RegionTabs";
@@ -300,7 +301,8 @@ export function ImportConfigurationDialog({ onClose }: { onClose: () => void }):
     }
     const reviewing = stage;
     const importing: Stage = { kind: "importing", inspection: stage.inspection };
-    const importId = newImportId();
+    // Names this request's progress events: another window's import, broadcast to every window, never carries it.
+    const importId = randomToken();
     const send = () =>
       request({
         type: "import_configuration",

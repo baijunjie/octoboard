@@ -53,10 +53,3 @@ export function progressCount(progress: ImportProgress): { settled: number; tota
   for (const item of progress.values()) if (isSettled(item)) settled += 1;
   return { settled, total: progress.size };
 }
-
-/** A token for one import: this window's request names its progress events by it, and events of another window's import
- * (broadcast to every window) never carry it. */
-export function newImportId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}

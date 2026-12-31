@@ -224,6 +224,7 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
       {children}
       {removing && (
         <ConfirmDialog
+          lending="local"
           title={t("remoteDaemons.removeTitle")}
           errorTitle={t("remoteDaemons.removeFailedTitle")}
           subject={<Message id="remoteDaemons.removeSubject" params={{ name: <InlineReference dir="auto" wrap>{removing.name}</InlineReference> }} />}
@@ -242,6 +243,7 @@ export function RemoteDevicesProvider({ capability, list, selectedId, adding, on
       )}
       {turningKeyOff && (
         <ConfirmDialog
+          lending="local"
           title={t("remoteDaemons.deviceKey.turnOff.title")}
           errorTitle={t("remoteDaemons.deviceKey.failedTitle")}
           subject={<Message id="remoteDaemons.deviceKey.turnOff.subject" params={{ name: <InlineReference dir="auto" wrap>{turningKeyOff.name}</InlineReference> }} />}

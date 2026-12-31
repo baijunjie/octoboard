@@ -185,7 +185,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [Starting a usage window](product/starting-usage-windows.md) — kicking a usage window that has not begun counting.
 - [Codex usage limit resets](product/usage-limit-resets.md) — how a Codex account's usage limit resets are read and
   shown, redeeming one from the rail's panel or the account details dialog, and why Claude's limit resets are not shown.
-- [Folder trust](product/folder-trust.md) — the agents' trust confirmations, the trust permission and trusted folders.
+- [Folder trust](product/folder-trust.md) — the agents' trust confirmations, answering them from an external app, the trust permission and trusted folders.
 - [macOS privacy permissions](product/macos-privacy-permissions.md) — the Screen Recording and Accessibility
   permissions agents in terminals can need, and the other macOS consents programs in Octoboard's terminals can ask for.
 
@@ -267,7 +267,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [Language](product/language.md) — the offered languages, the one language each daemon holds and every window of it
   follows, how it is chosen and stored, and the windows that show no daemon.
 - [Right-to-left layout](product/right-to-left-layout.md) — what is mirrored under a right-to-left language.
-- [Dialogs](product/dialogs.md) — dialog titles, initial focus, what Enter and confirm buttons do, and where an unasked question stands among other dialogs.
+- [Dialogs](product/dialogs.md) — dialog titles, initial focus, what Enter and confirm buttons do, where an unasked question stands among other dialogs, and what is lent to external apps.
 - [Markdown in short texts](product/text-markdown.md) — the bold, italic, code, links, line breaks and lists that the
   labels, descriptions, values and cells of a question or a report take, field by field, and what stays as written.
 - [Multi-line text fields](product/multi-line-text-fields.md) — how tall a multi-line plain text field is: its starting
@@ -440,7 +440,9 @@ Use this index to find the engineering docs. For installation and how-to guides,
 - [Access settings](product/remote-access-settings.md) — pairing, renaming and revoking Direct devices, managing MCP,
   browser and SSH access, connection details, key rotation and which controls protect the active connection.
 - [External MCP access](product/external-mcp.md) — connecting apps locally or over a controlled HTTPS tunnel, granting internet access per app,
-  opening sessions, following progress and answering requests.
+  opening sessions, following progress, and the tools' parameters, results and errors.
+- [Pending actions for external apps](product/external-mcp-pending-actions.md) — how an app connected through external
+  MCP lists, waits for and answers what waits for the user, and which of its own calls need a confirmation first.
 - [Files Octoboard owns](product/files-octoboard-owns.md) — every file Octoboard writes under `~/.octoboard` and the
   desktop app's own state files, and the database's schema version check.
 - [Process holders](product/process-holders.md) — the processes that run sessions and shell terminals so they outlive

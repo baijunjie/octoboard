@@ -25,8 +25,10 @@ struct CloseButton: View {
   @Environment(\.localizer) private var l
   @ScaledMetric(relativeTo: .subheadline) private var glyph: CGFloat = 16
 
+  static func name(_ title: String?, _ l: Localizer) -> String { title ?? l.shared("common.close") }
+
   var body: some View {
-    let name = title ?? l.shared("common.close")
+    let name = Self.name(title, l)
     Group {
       if inContent {
         let side = max(touchTargetSide, glyph)

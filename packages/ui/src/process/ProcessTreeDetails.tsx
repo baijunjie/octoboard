@@ -85,7 +85,8 @@ export function ProcessTreeDetails({ tree, actions, links = false }: { tree: Pro
           parts them. */}
       <span className="sr-only">, </span>
       {webPorts.length > 0 && <><WebLinks ports={webPorts} /><span className="sr-only">, </span></>}
-      <span className={`flex min-w-0 items-end ${actions ? "min-h-6" : ""}`}>
+      {/* Left out of what a dialog lends: the facts change at every poll, and the dialog would be published anew. */}
+      <span className={`flex min-w-0 items-end ${actions ? "min-h-6" : ""}`} data-dialog-omit>
         <FadeOverflow as="span" className="block min-w-0 flex-1" titleWhenClipped={facts}>{facts}</FadeOverflow>
         {actions}
       </span>

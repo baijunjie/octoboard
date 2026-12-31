@@ -51,15 +51,13 @@ private struct StorageProblemAlert: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .alert(
+      .lentAlert(
         problemTitle,
         isPresented: Binding(
           get: { active && saved.problem != nil }, set: { if active && !$0 { saved.problem = nil } }),
-        presenting: saved.problem
-      ) { _ in
-        Button(l.shared("error.acknowledge"), role: .cancel) {}
-      } message: { problem in
-        Text(verbatim: problem.detail)
+        on: nil, presenting: saved.problem, watched: true
+      ) { problem in
+        LentDialog(message: problem.detail, buttons: [.dismiss(l.shared("error.acknowledge"))])
       }
   }
 }
@@ -235,14 +233,12 @@ struct DeviceListView<Empty: View>: View {
     #if os(iOS)
       .homeTabBar(.devices, hidden: usesHomeColumns ? homePicker != nil : accountTarget != nil)
     #endif
-    .alert(
+    .lentAlert(
       l.app("devices.settings.title"),
       isPresented: Binding(get: { settingsNote != nil }, set: { if !$0 { settingsNote = nil } }),
-      presenting: settingsNote
-    ) { _ in
-      Button(l.shared("error.acknowledge"), role: .cancel) {}
-    } message: { name in
-      Text(verbatim: settingsNoteText(name))
+      on: nil, presenting: settingsNote
+    ) { name in
+      LentDialog(message: settingsNoteText(name), buttons: [.dismiss(l.shared("error.acknowledge"))])
     }
   }
 
@@ -273,16 +269,20 @@ struct DeviceListView<Empty: View>: View {
       .onChange(of: model.cancellation.map { isConnecting($0.client) }) { _, active in
         if active == false { model.cancellation = nil }
       }
-      .alert(
+      .lentAlert(
         l.app("devices.cancelConnection.title"),
         isPresented: Binding(
           get: { model.cancellation != nil }, set: { if !$0 { model.cancellation = nil } }),
-        presenting: model.cancellation
+        on: nil, presenting: model.cancellation
       ) { request in
-        Button(l.app("devices.cancelConnection"), role: .destructive) { model.confirmCancellation(request) }
-        Button(l.app("devices.continueConnection"), role: .cancel) {}
-      } message: { request in
-        Text(verbatim: l.isolated(request.client.name))
+        LentDialog(
+          message: l.isolated(request.client.name),
+          buttons: [
+            LentButton(label: l.app("devices.cancelConnection"), role: .destructive, effect: .destroy) {
+              model.confirmCancellation(request)
+            },
+            .dismiss(l.app("devices.continueConnection")),
+          ])
       }
       .onChange(of: presentableFailure?.id, initial: true) { _, _ in
         guard let pending = presentableFailure else { return }
@@ -290,23 +290,21 @@ struct DeviceListView<Empty: View>: View {
         failure = FailureDetail(
           retry: pending.client, message: pending.message, device: saved.device(clientID: pending.client.id))
       }
-      .alert(
+      .lentAlert(
         keyNotice.map(keyNoticeTitle) ?? "",
         isPresented: Binding(
           get: { keyNotice != nil }, set: { if !$0, !saved.keyNotices.isEmpty { saved.keyNotices.removeFirst() } }),
-        presenting: keyNotice
-      ) { _ in
-        Button(l.shared("error.acknowledge"), role: .cancel) {}
-      } message: { notice in
-        Text(verbatim: l.keyRemovalText(notice.outcome, device: notice.device))
+        on: nil, presenting: keyNotice, watched: true
+      ) { notice in
+        LentDialog(
+          message: l.keyRemovalText(notice.outcome, device: notice.device), subject: notice.id.uuidString,
+          buttons: [.dismiss(l.shared("error.acknowledge"))])
       }
       .alert(
         failure?.message.title ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
         presenting: failure
       ) { detail in
-        let canRetryDirect =
-          detail.message.direct?.offersSSH == true
-          && detail.device.flatMap { saved.client(of: $0) }?.directFailure?.offersSSH == true
+        let canRetryDirect = canRetryDirect(detail)
         if let error = detail.message.direct {
           if canRetryDirect, let device = detail.device {
             Button(l.app("direct.retry")) { model.openDevice(device) }
@@ -325,15 +323,27 @@ struct DeviceListView<Empty: View>: View {
         } else if let client = detail.retry {
           Button(l.shared("connection.retry")) { model.openDevice(client) }
         }
-        Button(
-          l.shared(
-            canRetryDirect || detail.message.direct == .permission
-              ? "common.cancel" : "error.acknowledge"), role: .cancel
-        ) {}
+        Button(failureDismissLabel(detail), role: .cancel) {}
       } message: { detail in
         Text(verbatim: detail.message.text)
       }
+      // What it offers besides closing retries or changes a connection, which only the device does.
+      .lending(
+        failure?.message.title ?? "",
+        failure.map { detail in
+          LentDialog(buttons: [.dismiss(failureDismissLabel(detail)) { failure = nil }])
+        }, to: nil, watched: true
+      )
       .modifier(StorageProblemAlert(saved: saved, active: sheet?.isEditing != true))
+  }
+
+  private func canRetryDirect(_ detail: FailureDetail) -> Bool {
+    detail.message.direct?.offersSSH == true
+      && detail.device.flatMap { saved.client(of: $0) }?.directFailure?.offersSSH == true
+  }
+
+  private func failureDismissLabel(_ detail: FailureDetail) -> String {
+    l.shared(canRetryDirect(detail) || detail.message.direct == .permission ? "common.cancel" : "error.acknowledge")
   }
 
   @ToolbarContentBuilder private var addButton: some ToolbarContent {
@@ -575,7 +585,9 @@ struct DeviceListView<Empty: View>: View {
     case .scan:
       ScanView(
         onDetails: { sheet = .form(DeviceDraft($0)) },
-        onManual: { sheet = .form(DeviceDraft()) }, onCancel: { sheet = nil })
+        onManual: { sheet = .form(DeviceDraft()) }, onCancel: { sheet = nil }
+      )
+      .lendingForm(l.app("devices.scanQR"), on: nil)
     case .form(let draft):
       DeviceForm(
         attach: draft.base.flatMap { device in
@@ -651,28 +663,30 @@ struct DeviceListView<Empty: View>: View {
     of row: DeviceRowItem, from origin: Removal.Origin, @ViewBuilder content: () -> Content
   ) -> some View {
     content()
-      .confirmationDialog(
+      .lentConfirmationDialog(
         l.shared("remoteDaemons.removeTitle"),
         isPresented: Binding(
           get: { asksRemoval(of: row.id, from: origin) },
           // A late dismissal from one row must not clear what another has asked since.
           set: { if !$0, asksRemoval(of: row.id, from: origin) { removal = nil } }),
-        titleVisibility: .visible, presenting: removal.flatMap { saved.device(clientID: $0.id) }
+        on: nil, presenting: removal.flatMap { saved.device(clientID: $0.id) }
       ) { device in
-        Button(l.shared("common.remove"), role: .destructive) {
-          removal = nil
-          saved.remove(device)
-        }
-      } message: { device in
-        Text(
-          verbatim: l.sentences([
+        LentDialog(
+          message: l.sentences([
             l.shared("remoteDaemons.removeSubject", l.isolated(device.displayName)),
             l.shared("remoteDaemons.removeMessage"),
             device.direct != nil ? l.app("direct.remove") : "",
             device.mayHaveKeyLine ? l.shared("remoteDaemons.removeMessage.deviceKey") : "",
             device.mayHaveKeyLine && saved.sharesAccount(device) ? l.app("devices.borrow.othersKeep") : "",
+          ]),
+          subject: device.id.rawValue,
+          buttons: [
+            LentButton(label: l.shared("common.remove"), role: .destructive, effect: .destroy) {
+              removal = nil
+              saved.remove(device)
+            },
+            .dismiss(l.shared("common.cancel"), isDrawn: false) { removal = nil },
           ])
-        )
       }
   }
 

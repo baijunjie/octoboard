@@ -45,6 +45,7 @@ export function AccessSwitchRow({ searchId, label, description, allowed, setting
       </SettingRow>
       {confirming && (
         <ConfirmDialog
+          lending="local"
           title={confirmTitle}
           subject={target.name && <bdi dir="auto" className="[overflow-wrap:anywhere]">{target.name}</bdi>}
           errorTitle={failedTitle}

@@ -10,17 +10,19 @@ extension View {
   /// for the language's word for delete to be typed. Its confirm button is unavailable until the word is typed, and
   /// does nothing without it, whatever the system makes of an unavailable button in an alert.
   func typeToConfirmDeletion(
-    isPresented: Binding<Bool>, title: String, confirmLabel: String, message: String,
+    isPresented: Binding<Bool>, on client: DeviceClient, title: String, confirmLabel: String, message: String,
     onConfirm: @escaping () -> Void
   ) -> some View {
     modifier(
       TypeToConfirmModifier(
-        isPresented: isPresented, title: title, confirmLabel: confirmLabel, message: message, onConfirm: onConfirm))
+        isPresented: isPresented, client: client, title: title, confirmLabel: confirmLabel, message: message,
+        onConfirm: onConfirm))
   }
 }
 
 private struct TypeToConfirmModifier: ViewModifier {
   @Binding var isPresented: Bool
+  let client: DeviceClient
   let title: String
   let confirmLabel: String
   let message: String
@@ -53,6 +55,16 @@ private struct TypeToConfirmModifier: ViewModifier {
         }
       #endif
       .countedAsQuestion(isPresented)
+      // Only the device can type the word, and what is typed is never sent.
+      .lending(
+        title,
+        isPresented
+          ? LentDialog(
+            message: message, localOnly: true,
+            buttons: [.dismiss(l.shared("common.cancel")) { isPresented = false }])
+          : nil,
+        to: client
+      )
       .onChange(of: isPresented) { _, shown in if shown { typed = "" } }
   }
 }

@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 
+use super::live::LiveSessions;
 use super::sharing_lock::locked_over;
 use super::{AppState, ChangeAdmission};
 use crate::protocol::{error_code, CodedError, Session};
@@ -165,6 +166,14 @@ pub(crate) fn project_busy() -> anyhow::Error {
     )
 }
 
+fn already_starting(id: &str) -> anyhow::Error {
+    CodedError::raised(
+        error_code::SESSION_ALREADY_STARTING,
+        "this session is already being started",
+        &[("session", id)],
+    )
+}
+
 impl AppState {
     /// Hold before looking up the path, through the operation or terminal registration.
     pub(crate) fn hold_project_location(&self, id: &str) -> Result<Arc<()>> {
@@ -303,21 +312,9 @@ impl AppState {
                 }
             }
         }
-        if !live.migrating.is_empty()
-            && self
-                .store
-                .get_session(id)?
-                .and_then(|s| s.project_id)
-                .is_some_and(|project| live.migrating.contains(&project))
-        {
-            return Err(project_busy());
-        }
+        self.refuse_while_migrating(&live, id)?;
         if !live.launching.insert(id.to_string()) {
-            return Err(CodedError::raised(
-                error_code::SESSION_ALREADY_STARTING,
-                "this session is already being started",
-                &[("session", id)],
-            ));
+            return Err(already_starting(id));
         }
         drop(live);
         self.publish_account_sharing();
@@ -336,8 +333,20 @@ impl AppState {
         self.claim_switch(id)
     }
 
-    fn claim_switch(self: &Arc<Self>, id: &str) -> Result<LaunchClaim> {
-        let mut live = self.live.write().expect("live sessions lock poisoned");
+    /// Refuses as [`Self::begin_switch`] would as the session now stands, taking no claim: for a
+    /// caller that is to ask the user before the operation claims it.
+    pub fn refuse_if_claimed(&self, id: &str) -> Result<()> {
+        self.refuse_while_shutting_down()?;
+        let live = self.live.read().expect("live sessions lock poisoned");
+        self.refuse_while_migrating(&live, id)?;
+        if live.launching.contains(id) {
+            return Err(already_starting(id));
+        }
+        Ok(())
+    }
+
+    /// Refuses a session whose project's directory is being migrated.
+    fn refuse_while_migrating(&self, live: &LiveSessions, id: &str) -> Result<()> {
         if !live.migrating.is_empty()
             && self
                 .store
@@ -347,12 +356,14 @@ impl AppState {
         {
             return Err(project_busy());
         }
+        Ok(())
+    }
+
+    fn claim_switch(self: &Arc<Self>, id: &str) -> Result<LaunchClaim> {
+        let mut live = self.live.write().expect("live sessions lock poisoned");
+        self.refuse_while_migrating(&live, id)?;
         if !live.launching.insert(id.to_string()) {
-            return Err(CodedError::raised(
-                error_code::SESSION_ALREADY_STARTING,
-                "this session is already being started",
-                &[("session", id)],
-            ));
+            return Err(already_starting(id));
         }
         live.switching.insert(id.to_string());
         drop(live);

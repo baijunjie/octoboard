@@ -784,6 +784,25 @@ pub async fn check_open(state: &Arc<AppState>, request: &OpenRequest) -> Result<
         .agent)
 }
 
+/// [`check_open`], returning the account the session would open on.
+pub(super) async fn check_opening_account(
+    state: &Arc<AppState>,
+    request: &OpenRequest,
+) -> Result<Option<String>> {
+    Ok(check_open_with(state, request, AccountGate::SignedIn)
+        .await?
+        .account_id)
+}
+
+/// The account a session the user opens from `request` would open on, refusing what resolving the
+/// request refuses.
+pub(crate) fn account_to_open(
+    state: &Arc<AppState>,
+    request: &OpenRequest,
+) -> Result<Option<String>> {
+    Ok(resolve_open_with(state, request, AccountGate::OwnOpen)?.account_id)
+}
+
 /// [`check_open`] for a handoff whose opening waits on the user's choice of account, which is not
 /// refused for an account that is not logged in (the user can pick another; the refusal comes
 /// at approval). Returns the account the session would open on.

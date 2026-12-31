@@ -196,6 +196,65 @@ pub(super) fn consents(target: &SessionBranchTarget, item: &SessionBranchItem) -
         }
 }
 
+fn consented(forced: &[SessionBranchTarget], item: &SessionBranchItem) -> bool {
+    forced.iter().any(|target| consents(target, item))
+}
+
+/// The force `git worktree remove` takes the worktree `item` with, or `None` when it stays. A
+/// locked worktree takes it twice, as git asks for it.
+fn worktree_force(
+    item: &SessionBranchItem,
+    forced: &[SessionBranchTarget],
+) -> Option<&'static [&'static str]> {
+    match item.state {
+        SessionBranchState::Removable => Some(&[]),
+        SessionBranchState::UncommittedChanges | SessionBranchState::Submodules
+            if consented(forced, item) =>
+        {
+            Some(&["--force"])
+        }
+        SessionBranchState::Locked if consented(forced, item) => Some(&["--force", "--force"]),
+        _ => None,
+    }
+}
+
+/// The flag `git branch` deletes a branch with, or `None` when an unmerged one stays.
+fn branch_flag(merged: bool, consented: bool) -> Option<&'static str> {
+    match (merged, consented) {
+        (true, _) => Some("-d"),
+        (false, true) => Some("-D"),
+        (false, false) => None,
+    }
+}
+
+/// For each of `items`, as an inspection lists them, whether an archive or deletion forcing
+/// `forced` removes it.
+pub(crate) fn goes(items: &[SessionBranchItem], forced: &[SessionBranchTarget]) -> Vec<bool> {
+    let worktree_goes = |item: &SessionBranchItem| worktree_force(item, forced).is_some();
+    items
+        .iter()
+        .map(|item| match item.kind {
+            SessionBranchKind::Worktree => worktree_goes(item),
+            SessionBranchKind::Branch => {
+                let held = items.iter().any(|other| {
+                    other.kind == SessionBranchKind::Worktree
+                        && other.repository == item.repository
+                        && other.branch == item.branch
+                        && !worktree_goes(other)
+                });
+                !held
+                    && match item.state {
+                        SessionBranchState::Removable => true,
+                        SessionBranchState::Unmerged => consented(forced, item),
+                        // Listed as checked out, yet freed once the worktrees holding it go.
+                        SessionBranchState::CheckedOut => item.deletable_once_free,
+                        _ => false,
+                    }
+            }
+        })
+        .collect()
+}
+
 /// The branches some worktree of the repository has checked out now.
 fn held_branches(git: &Runner, repo: &Path) -> Result<HashSet<Vec<u8>>, String> {
     Ok(worktrees(git, repo)
@@ -216,27 +275,15 @@ pub(super) fn remove_in(
         Ok(survey) => survey,
         Err(detail) => return bound.all_failed(&detail),
     };
-    let consented = |item: &SessionBranchItem| forced.iter().any(|target| consents(target, item));
+    let consented = |item: &SessionBranchItem| consented(forced, item);
     let mut left = Vec::new();
     for WorktreeSurvey { item, root } in survey.worktrees {
-        // A locked worktree takes the force twice, as git asks for it.
-        let force: &[&OsStr] = match item.state {
-            SessionBranchState::Removable => &[],
-            SessionBranchState::UncommittedChanges | SessionBranchState::Submodules
-                if consented(&item) =>
-            {
-                &[OsStr::new("--force")]
-            }
-            SessionBranchState::Locked if consented(&item) => {
-                &[OsStr::new("--force"), OsStr::new("--force")]
-            }
-            _ => {
-                left.push(item);
-                continue;
-            }
+        let Some(force) = worktree_force(&item, forced) else {
+            left.push(item);
+            continue;
         };
         let mut args = vec![OsStr::new("worktree"), OsStr::new("remove")];
-        args.extend(force);
+        args.extend(force.iter().map(OsStr::new));
         args.extend([OsStr::new("--"), root.as_os_str()]);
         if let Err(detail) = git.write(&bound.repo, &args) {
             let still_there = worktrees(git, &bound.repo).map_or(true, |listed| {
@@ -272,10 +319,8 @@ pub(super) fn remove_in(
             item.state = SessionBranchState::CheckedOut;
             left.push(item);
             continue;
-        } else if !merged && consented(&item) {
-            "-D"
-        } else if merged {
-            "-d"
+        } else if let Some(flag) = branch_flag(merged, consented(&item)) {
+            flag
         } else {
             item.state = SessionBranchState::Unmerged;
             left.push(item);

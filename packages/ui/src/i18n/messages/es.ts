@@ -802,6 +802,7 @@ export const es: Translation<"one" | "many" | "other"> = {
   "daemon.no_merge_base": "{left} y {right} no tienen ningún commit en común, por lo que no hay una base de comparación.",
   "daemon.no_merge_base_shallow": "No se encontró ningún commit común a {left} y {right}. Este repositorio es un clon superficial, por lo que puede faltar el historial que lo mostraría.",
   "daemon.invalid_change": "Este cambio no identifica nada que se pueda leer.",
+  "daemon.client_dialog_refused": "No se pudo publicar un diálogo de esta ventana para otras aplicaciones.",
   "daemon.clean_filtered": "{path} pasa por el filtro clean {filter}, por lo que no se puede leer el contenido del que procede este cambio.",
   "daemon.git_failed": "{git} no pudo leer esto: {detail}",
   "daemon.terminal_input_lost": "El terminal se desconectó antes de recibir todo lo escrito. Comprueba su línea de entrada antes de continuar.",

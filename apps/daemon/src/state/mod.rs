@@ -336,6 +336,9 @@ pub struct SharedState {
     /// `crate::session_request`.
     /// Held in memory only: no caller outlives the daemon.
     pub session_requests: crate::session_request::SessionRequests,
+    /// The blocking dialogs connected clients lend to external applications. Held in memory only,
+    /// each as long as its connection.
+    pub(crate) client_dialogs: crate::coordinator::client_dialogs::ClientDialogs,
     /// The model lists read lately, per agent and account directory (`crate::agents::models`).
     pub agent_models: crate::agents::models::ModelCache,
     /// The plan quota last read for each account (`crate::accounts::quotas`). Held in memory only.
@@ -655,6 +658,7 @@ impl AppState {
             pasted_image_uploads: crate::session::upload::UploadBudget::images(),
             attachment_uploads: crate::session::upload::UploadBudget::attachments(),
             session_requests: Default::default(),
+            client_dialogs: Default::default(),
             agent_models: Default::default(),
             account_quotas: Default::default(),
             mcp_inventories: Default::default(),
