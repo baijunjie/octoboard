@@ -85,6 +85,7 @@ export function DeleteProjectDialog({ project, onClose }: { project: Project; on
           await request({
             type: "delete_project",
             project: project.id,
+            expected_path: project.path,
             stop_sessions: running.length > 0,
             trash_directory: trash,
             ...memoryChoice,

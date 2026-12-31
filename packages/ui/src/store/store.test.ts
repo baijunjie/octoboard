@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
-import { accountOf, markdownContent, pageOf, questionSetOf, sessionOf } from "../fixtures/builders";
+import { accountOf, gitStatusOf, markdownContent, pageOf, projectOf, questionSetOf, sessionOf } from "../fixtures/builders";
 import { DEFAULT_SETTINGS } from "./defaultSettings";
 import { offersCatchUp, offersScriptStep, offersSetting } from "./settingsOffered";
 import { BRIEF_RECONNECT, ENDLESS_RECONNECT, type ConnectionState, type ReconnectPolicy } from "../daemon-client";
@@ -1157,4 +1157,29 @@ describe("the connection tests this window has running", () => {
     trackConnectionTest(daemon.store, "e-1/db", "ended");
     expect([...daemon.store.getState().runningConnectionTests]).toEqual(["e-2/db"]);
   });
+});
+
+it("clears Git status for a moved project while retaining sessions and other projects' statuses", () => {
+  const daemon = createDaemon({ origin: "http://localhost:1234", key: "k" });
+  const project = projectOf("p", "c", "Project", { path: "/code/old" });
+  const status = gitStatusOf(project.id, { branch: "old-branch" });
+  const other = projectOf("q", "c", "Other");
+  const otherStatus = gitStatusOf(other.id);
+  const session = sessionOf("s", "c", project.id, "History", "archived");
+  client.onEvents!([
+    { type: "project_upserted", project },
+    { type: "project_upserted", project: other },
+    { type: "project_git_status", status },
+    { type: "project_git_status", status: otherStatus },
+    { type: "session_upserted", session },
+  ]);
+  client.onEvents!([{ type: "project_upserted", project: { ...project, name: "Renamed" } }]);
+  expect(daemon.store.getState().gitStatuses.get(project.id)).toEqual(status);
+
+  const moved = { ...project, name: "Renamed", path: "/code/new" };
+  client.onEvents!([{ type: "project_upserted", project: moved }]);
+  const state = daemon.store.getState();
+  expect(state.projects.get(project.id)).toEqual(moved);
+  expect(state.sessions.get(session.id)).toEqual(session);
+  expect([...state.gitStatuses.values()]).toEqual([otherStatus]);
 });

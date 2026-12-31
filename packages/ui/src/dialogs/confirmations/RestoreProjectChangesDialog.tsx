@@ -20,7 +20,7 @@ export function RestoreProjectChangesDialog({ project, onClose }: { project: Pro
       destructive
       onCancel={onClose}
       onConfirm={async () => {
-        await request({ type: "restore_project_changes", project: project.id });
+        await request({ type: "restore_project_changes", project: project.id, expected_path: project.path });
         showNotice(t("sidebar.project.changesRestored"));
         onClose();
       }}

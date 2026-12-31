@@ -279,6 +279,10 @@ and ignored files kept, and that the discard cannot be undone. Cancelling makes 
 the restore; success closes the dialog and raises a notice. A failure opens an error alert, leaving the
 confirmation available for retry after acknowledgement.
 
+The desktop, browser and iOS clients send the path the confirmation opened on in the optional
+`expected_path` field of `restore_project_changes`. If the stored path has changed or a migration is in
+progress, the daemon refuses the request with `project_location_busy` before restoring any file.
+
 Restoration covers the project's own worktree: tracked files and the index are restored to the current commit,
 `HEAD`, including tracked deletions and renames. Staged additions absent from that commit are deleted. It leaves
 untracked and ignored files, submodule worktrees and their gitlinks in the index, commits, the branch, and other

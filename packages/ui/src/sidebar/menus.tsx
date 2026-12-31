@@ -1,4 +1,4 @@
-import { AppWindow, Archive, Brain, ArrowLeftRight, Copy, Cpu, Download, Focus, Forward, Folder, FolderPlus, GitBranch, KeyRound, Link, List, Lock, LockOpen, Palette, PanelRight, Pencil, Pin, PinOff, RotateCcw, Settings2, Terminal, Trash2, Undo2, Unlink, Upload, SquareArrowOutUpRight } from "lucide-react";
+import { AppWindow, Archive, Brain, ArrowLeftRight, Copy, Cpu, Download, Focus, Forward, Folder, FolderInput, FolderPlus, GitBranch, KeyRound, Link, List, Lock, LockOpen, Palette, PanelRight, Pencil, Pin, PinOff, RotateCcw, Settings2, Terminal, Trash2, Undo2, Unlink, Upload, SquareArrowOutUpRight } from "lucide-react";
 
 import { handoffBlock, switchEntries, switchEntryBlock } from "../accounts/switchEntries";
 import type { QuotaReadings } from "../accounts/choiceEntries";
@@ -200,6 +200,7 @@ export function projectMenu(
     "separator",
     { label: t("sidebar.project.rename"), shortcut: "R", icon: Pencil, onClick: () => handlers.onOpenDialog({ kind: "rename-project", project }) },
     { label: t("sidebar.project.edit"), shortcut: "E", icon: Settings2, onClick: () => handlers.onOpenDialog({ kind: "edit-project", project }) },
+    ...(project.versions?.path !== undefined ? [{ label: t("sidebar.project.migrate"), shortcut: "T", icon: FolderInput, onClick: () => handlers.onOpenDialog({ kind: "migrate-project", project }) }] : []),
     ...(memory ? [{ label: t("sidebar.project.memory"), shortcut: "M", icon: Brain, onClick: () => handlers.onOpenDialog({ kind: "project-memory", project }) }] : []),
     "separator",
     { label: t("sidebar.project.remove"), shortcut: "D", icon: Trash2, onClick: () => handlers.onOpenDialog({ kind: "delete-project", project }), destructive: true },

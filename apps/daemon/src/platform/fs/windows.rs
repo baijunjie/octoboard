@@ -119,6 +119,38 @@ fn open_for_attributes(path: &Path, links: Links) -> io::Result<File> {
         .open(path)
 }
 
+pub fn create_staging_dir(path: &Path) -> io::Result<()> {
+    std::fs::create_dir(path)?;
+    restrict_to_owner(path)
+}
+
+pub fn copy_symlink(_entry: &Path, link: &Path, output: &Path) -> io::Result<()> {
+    use std::os::windows::fs::{symlink_dir, symlink_file, FileTypeExt};
+    if std::fs::symlink_metadata(_entry)?
+        .file_type()
+        .is_symlink_dir()
+    {
+        symlink_dir(link, output)
+    } else {
+        symlink_file(link, output)
+    }
+}
+
+/// Rename in one filesystem operation, refusing even an empty destination directory.
+pub fn move_directory_exclusive(from: &Path, to: &Path) -> io::Result<()> {
+    use windows_sys::Win32::Storage::FileSystem::MoveFileW;
+    let from: Vec<u16> = from.as_os_str().encode_wide().chain([0]).collect();
+    let to: Vec<u16> = to.as_os_str().encode_wide().chain([0]).collect();
+    if from[..from.len() - 1].contains(&0) || to[..to.len() - 1].contains(&0) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    // SAFETY: Both paths are terminated and live until the call returns.
+    if unsafe { MoveFileW(from.as_ptr(), to.as_ptr()) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 pub(super) fn host_stat(path: &Path, links: Links) -> io::Result<Stat> {
     host_stat_of(&open_for_attributes(path, links)?)
 }

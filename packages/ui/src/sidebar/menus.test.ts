@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ActionMenuEntry, ActionMenuItem, ActionMenuSubmenu } from "../components/menus/menuEntries";
 import { SessionRelativeTime } from "../components/status/SessionMetadata";
-import { accountOf, workspaceOf, gitStatusOf, sessionOf } from "../fixtures/builders";
+import { accountOf, workspaceOf, gitStatusOf, projectOf, sessionOf } from "../fixtures/builders";
 import { format } from "../i18n/catalog";
 import type { Translate } from "../i18n/catalog";
 import type { Account, GitStatus, Project, Session } from "../protocol";
@@ -615,6 +615,19 @@ function local(more: Partial<SidebarHandlers> = {}): SidebarHandlers {
 }
 
 describe("a project's menu", () => {
+  it.each(["list", "focused", "nested"] as const)("opens directory migration in the %s menu for a project with a path version", (placement) => {
+    const project = projectOf("p", "w", "Site");
+    const onOpenDialog = vi.fn();
+    const migrate = (candidate: Project) => projectMenu(t, local({ onOpenDialog }), candidate, [], { placement })
+      .find((entry): entry is ActionMenuItem => typeof entry === "object" && "onClick" in entry && entry.label === "Migrate directory");
+
+    const entry = migrate(project);
+    expect(entry).toBeDefined();
+    entry!.onClick();
+    expect(onOpenDialog).toHaveBeenCalledExactlyOnceWith({ kind: "migrate-project", project });
+    expect(migrate({ ...project, versions: {} })).toBeUndefined();
+  });
+
   const labels = (placement: MenuPlacement, gitRepository = false) =>
     projectMenu(t, local(), { id: "p" } as Project, [], { placement, gitStatus: gitRepository ? gitStatusOf("p") : undefined }).flatMap((entry) =>
       typeof entry === "object" ? [entry.label] : [],
@@ -950,13 +963,13 @@ describe("menu-only letters on direct actions", () => {
 
   it.each(["list", "focused", "nested"] as const)("keeps project letters unique in the %s menu, pinned or not", (placement) => {
     for (const pinned of [false, true]) {
-      const project = { id: "p", pinned } as Project;
+      const project = projectOf("p", "w", "Site", { pinned });
       const menu = projectMenu(t, local(), project, [], { placement, gitStatus: gitStatusOf("p"), memory: true });
       expect(letters(menu)).toEqual([
         ...(placement !== "focused" ? [[pinned ? "Unpin" : "Pin", "P"]] : []),
         ...(placement === "list" ? [["Focus mode", "F"]] : []),
         ["Copy project name", "C"], ["Copy absolute path", "A"],
-        ["Rename", "R"], ["Project settings", "E"], ["Memory", "M"], ["Remove project", "D"],
+        ["Rename", "R"], ["Project settings", "E"], ["Migrate directory", "T"], ["Memory", "M"], ["Remove project", "D"],
       ]);
       noNestedLetters(menu);
       uniqueLetters(menu);

@@ -369,7 +369,9 @@ the connection. This deadline does not limit a tool's own wait.
    `docs/product/what-every-session-reads.md`.
 6. Use `get_question_set` and `submit_question_set` for a Questions card, `answer_interaction`
    for an interactive prompt and `list_session_requests` and `answer_session_request` for approvals.
-   Use the current question set, interaction or request ID when answering.
+   Use the current question set, interaction or request ID when answering. For a directory migration,
+   see "Requesting a migration from a hub session" in `docs/product/migrating-projects.md` for the
+   proposed paths, file operations and approval arguments.
 
 ## Settings and other user actions
 

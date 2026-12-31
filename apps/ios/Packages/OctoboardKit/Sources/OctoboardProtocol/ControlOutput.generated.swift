@@ -9936,6 +9936,7 @@ extension ControlOutput {
       /// For the extension library actions: what the call asks for (see `ExtensionAsked`).
       /// Left out for every other action.
       public var `extension`: ControlOutput.ExtensionAsked?
+      public var migration: ControlOutput.ProjectMigration?
       /// The text the requesting agent wrote for the request, verbatim: for `start`, its brief
       /// as handed to the new session; for `handoff`, its note to the receiving session; for
       /// `create_scheduled_task`, the task's prompt; for `update_scheduled_task`, the new
@@ -9945,7 +9946,7 @@ extension ControlOutput {
       /// Milliseconds since the epoch, which is what orders several requests oldest first.
       public var requestedAt: Int
 
-      public init(requestId: String, session: String, action: ControlOutput.SessionRequestAction, kind: ControlOutput.SessionKind, workspace: String, project: String? = nil, agent: ControlOutput.Agent, target: String? = nil, owner: String? = nil, reopenedOwners: [String], account: String? = nil, conversation: String? = nil, branches: [String], model: Tristate<String> = .absent, effort: Tristate<String> = .absent, compatibility: [String: Bool], scheduledTask: ControlOutput.ScheduledTaskAsked? = nil, `extension`: ControlOutput.ExtensionAsked? = nil, prompt: String? = nil, requestedAt: Int) {
+      public init(requestId: String, session: String, action: ControlOutput.SessionRequestAction, kind: ControlOutput.SessionKind, workspace: String, project: String? = nil, agent: ControlOutput.Agent, target: String? = nil, owner: String? = nil, reopenedOwners: [String], account: String? = nil, conversation: String? = nil, branches: [String], model: Tristate<String> = .absent, effort: Tristate<String> = .absent, compatibility: [String: Bool], scheduledTask: ControlOutput.ScheduledTaskAsked? = nil, `extension`: ControlOutput.ExtensionAsked? = nil, migration: ControlOutput.ProjectMigration? = nil, prompt: String? = nil, requestedAt: Int) {
         self.requestId = requestId
         self.session = session
         self.action = action
@@ -9964,6 +9965,7 @@ extension ControlOutput {
         self.compatibility = compatibility
         self.scheduledTask = scheduledTask
         self.`extension` = `extension`
+        self.migration = migration
         self.prompt = prompt
         self.requestedAt = requestedAt
       }
@@ -9987,6 +9989,7 @@ extension ControlOutput {
         case compatibility
         case scheduledTask = "scheduled_task"
         case `extension`
+        case migration
         case prompt
         case requestedAt = "requested_at"
       }
@@ -10011,6 +10014,7 @@ extension ControlOutput {
         self.compatibility = try container.decode([String: Bool].self, forKey: .compatibility)
         self.scheduledTask = try container.decodeIfPresent(ControlOutput.ScheduledTaskAsked.self, forKey: .scheduledTask)
         self.`extension` = try container.decodeIfPresent(ControlOutput.ExtensionAsked.self, forKey: .`extension`)
+        self.migration = try container.decodeIfPresent(ControlOutput.ProjectMigration.self, forKey: .migration)
         self.prompt = try container.decodeIfPresent(String.self, forKey: .prompt)
         self.requestedAt = try container.decode(Int.self, forKey: .requestedAt)
       }
@@ -10035,6 +10039,7 @@ extension ControlOutput {
         try container.encode(compatibility, forKey: .compatibility)
         try container.encodeIfPresent(scheduledTask, forKey: .scheduledTask)
         try container.encodeIfPresent(`extension`, forKey: .`extension`)
+        try container.encodeIfPresent(migration, forKey: .migration)
         try container.encodeIfPresent(prompt, forKey: .prompt)
         try container.encode(requestedAt, forKey: .requestedAt)
       }
@@ -10140,17 +10145,21 @@ extension ControlOutput {
       public var agent: ControlOutput.Agent?
       /// Whether the local directory exists; absent for a remote repository probe.
       public var directoryExists: Bool?
+      /// The destination classification, only for a project migration inspection.
+      public var migration: String?
 
-      public init(id: String? = nil, agent: ControlOutput.Agent? = nil, directoryExists: Bool? = nil) {
+      public init(id: String? = nil, agent: ControlOutput.Agent? = nil, directoryExists: Bool? = nil, migration: String? = nil) {
         self.id = id
         self.agent = agent
         self.directoryExists = directoryExists
+        self.migration = migration
       }
 
       enum CodingKeys: String, CodingKey {
         case id
         case agent
         case directoryExists = "directory_exists"
+        case migration
       }
 
       public init(from decoder: any Decoder) throws {
@@ -10158,6 +10167,7 @@ extension ControlOutput {
         self.id = try container.decodeIfPresent(String.self, forKey: .id)
         self.agent = try container.decodeIfPresent(ControlOutput.Agent.self, forKey: .agent)
         self.directoryExists = try container.decodeIfPresent(Bool.self, forKey: .directoryExists)
+        self.migration = try container.decodeIfPresent(String.self, forKey: .migration)
       }
 
       public func encode(to encoder: any Encoder) throws {
@@ -10165,6 +10175,7 @@ extension ControlOutput {
         try container.encodeNullable(id, forKey: .id)
         try container.encodeNullable(agent, forKey: .agent)
         try container.encodeIfPresent(directoryExists, forKey: .directoryExists)
+        try container.encodeIfPresent(migration, forKey: .migration)
       }
     }
 
@@ -19949,6 +19960,40 @@ extension ControlOutput {
   }
 
 
+  /// The paths and inspection result to show before executing an agent's migration request.
+  public struct ProjectMigration: Codable, Equatable, Sendable {
+    public var source: String
+    public var destination: String
+    public var check: String
+
+    public init(source: String, destination: String, check: String) {
+      self.source = source
+      self.destination = destination
+      self.check = check
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case source
+      case destination
+      case check
+    }
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      self.source = try container.decode(String.self, forKey: .source)
+      self.destination = try container.decode(String.self, forKey: .destination)
+      self.check = try container.decode(String.self, forKey: .check)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(source, forKey: .source)
+      try container.encode(destination, forKey: .destination)
+      try container.encode(check, forKey: .check)
+    }
+  }
+
+
   public enum ProjectSource: RawRepresentable, Codable, Hashable, Sendable {
     case local
     case parent
@@ -23470,6 +23515,7 @@ extension ControlOutput {
 
   /// What approving a `session_request` does.
   public enum SessionRequestAction: RawRepresentable, Codable, Hashable, Sendable {
+    case migrateProject
     case start
     case reopen
     case resume
@@ -23500,6 +23546,7 @@ extension ControlOutput {
 
     public init(rawValue: String) {
       switch rawValue {
+      case "migrate_project": self = .migrateProject
       case "start": self = .start
       case "reopen": self = .reopen
       case "resume": self = .resume
@@ -23531,6 +23578,7 @@ extension ControlOutput {
 
     public var rawValue: String {
       switch self {
+      case .migrateProject: "migrate_project"
       case .start: "start"
       case .reopen: "reopen"
       case .resume: "resume"

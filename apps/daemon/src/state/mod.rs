@@ -91,8 +91,8 @@ pub use crate::messaging::write_queue::{OutboxHold, WriteHold};
 pub(crate) use auto_switch::AutoSwitchHooks;
 #[cfg(test)]
 pub(crate) use background::EMPTY_TASKS_DELAY;
-pub(crate) use claims::session_archived;
-pub use claims::{ClaimKind, LaunchClaim};
+pub(crate) use claims::{project_busy, session_archived};
+pub use claims::{ClaimKind, LaunchClaim, MigrationClaim, ProjectAssociationClaim};
 pub use clean_up_run::StartWork;
 pub(crate) use composer::WaitingOnBox;
 pub use conversation_feeds::{ConversationFeeds, FeedChannel};
@@ -444,7 +444,7 @@ pub struct SharedState {
     /// Held by every checked write (`update_settings`, `update_workspace`, `update_project` and
     /// `update_account` that carry `base_versions`, and an import's settings) from its check to its
     /// publication, so two cannot both pass the check; see [`AppState::checked_write`].
-    checked_writes: tokio::sync::Mutex<()>,
+    checked_writes: Arc<tokio::sync::Mutex<()>>,
     /// Held by `create_account` and `update_account` from their uniqueness checks to their write,
     /// so two requests cannot both pass the checks and then both write. A plain mutex and never
     /// held across an `.await`; see [`AppState::lock_account_writes`].
@@ -501,6 +501,8 @@ pub struct SharedState {
     /// ([`Self::claim_project_association`]). Held in memory only. A workspace's entry is removed
     /// when its last claim is dropped.
     project_associations: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// Short-lived directory users that have no live session or Git check claim.
+    project_locations: Mutex<HashMap<String, std::sync::Weak<()>>>,
     /// Per workspace, the look at its projects' directories that outran its deadline and whose
     /// blocking thread is still stuck (`crate::coordinator::projects`). Held in memory only.
     pub stalled_directory_passes: StalledPasses<String>,
@@ -674,7 +676,7 @@ impl AppState {
             skill_scans: Default::default(),
             events,
             field_versions: FieldVersions::default(),
-            checked_writes: tokio::sync::Mutex::new(()),
+            checked_writes: Arc::default(),
             account_writes: Mutex::new(()),
             session_publication: Mutex::new(()),
             session_removals: Mutex::new(0),
@@ -694,6 +696,7 @@ impl AppState {
             keep_awake_held: AtomicBool::new(false),
             interrupts: Mutex::new(HashSet::new()),
             project_associations: Mutex::new(HashMap::new()),
+            project_locations: Mutex::new(HashMap::new()),
             stalled_directory_passes: Default::default(),
             unresolved_removals: Default::default(),
             process_ledger,

@@ -6,7 +6,7 @@ import { FOCUSABLE } from "../components/focus/selectors";
 import { useStableHandler } from "../components/hooks/useLatest";
 import type { DialogRequest } from "../dialogs/dialogRequest";
 import type { Workspace } from "../protocol";
-import { useDaemon } from "../store";
+import { useDaemon, useDaemonStore } from "../store";
 
 /** How long after the new-workspace dialog closes the window keeps looking for the workspace it created. */
 export const CREATED_WORKSPACE_WAIT_MS = 2000;
@@ -120,8 +120,9 @@ export function useDialogRouting({
     else if (open.current || windowModalOpen || alertOpen() || held.current.length > 0) held.current.push(dialog);
     else openDialog(dialog);
   };
-  // A confirmation about a project that was removed while it waited has nothing left to ask.
-  const subjectGone = (dialog: DialogRequest) => dialog.kind === "pull-merge-project-branch" && !store.getState().projects.has(dialog.project.id);
+  // A confirmation about one directory must never apply to a replacement at the same project ID.
+  const subjectGone = (dialog: DialogRequest) => dialog.kind === "pull-merge-project-branch"
+    && store.getState().projects.get(dialog.project.id)?.path !== dialog.project.path;
   useEffect(() => {
     // `open` is cleared by `closeDialog` alone: this effect may run late, after a dialog opened in the gap that a close
     // left, and must not take that one for closed.
@@ -147,6 +148,14 @@ export function useDialogRouting({
     setDialogRequest(undefined);
     forgetSoon();
   };
+
+  const location = dialogRequest && (dialogRequest.kind === "migrate-project" || dialogRequest.kind === "delete-project" || dialogRequest.kind === "project-memory"
+    || dialogRequest.kind === "restore-project-changes" || dialogRequest.kind === "pull-merge-project-branch")
+    ? dialogRequest.project : undefined;
+  const moved = useDaemonStore((state) => !!location && state.projects.get(location.id)?.path !== location.path);
+  useEffect(() => {
+    if (moved) closeDialog(dialogRequest);
+  }, [moved, dialogRequest]);
 
   const openHubSession = (workspace_: Workspace) => openDialog({ kind: "new-hub-session", workspace: workspace_ });
   const stableOpenHubSession = useStableHandler(openHubSession);

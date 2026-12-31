@@ -166,6 +166,13 @@ pub(crate) fn publish_reread(state: &AppState, project: &Project) {
     let header = project_git(state, Pace::Scheduled)
         .map_err(|err| StepFailure::no_git(&err))
         .and_then(|git| read_header(&git, Path::new(&project.path)).map_err(StepFailure::from));
+    let Ok(_location) = state.hold_project_location(&project.id) else {
+        return;
+    };
+    if !matches!(state.store.get_project(&project.id), Ok(Some(current)) if current.path == project.path)
+    {
+        return;
+    }
     state.publish_git_reread(&project.id, header);
 }
 

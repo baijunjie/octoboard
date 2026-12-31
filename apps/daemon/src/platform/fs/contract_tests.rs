@@ -722,3 +722,23 @@ fn secret_reads_are_bounded_and_refuse_shared_keys() {
         assert_eq!(read_managed_secret(&key, 4).unwrap(), None);
     }
 }
+
+#[test]
+fn an_exclusive_directory_move_refuses_even_an_empty_destination() {
+    let dir = ScratchDir::new("fs-exclusive-directory-move");
+    let source = dir.join("source");
+    let occupied = dir.join("occupied");
+    let free = dir.join("free");
+    std::fs::create_dir(&source).unwrap();
+    std::fs::create_dir(&occupied).unwrap();
+    let source_id = identity(&source, Links::Keep).unwrap();
+    let occupied_id = identity(&occupied, Links::Keep).unwrap();
+
+    move_directory_exclusive(&source, &occupied).unwrap_err();
+    assert_eq!(identity(&source, Links::Keep).unwrap(), source_id);
+    assert_eq!(identity(&occupied, Links::Keep).unwrap(), occupied_id);
+
+    move_directory_exclusive(&source, &free).unwrap();
+    assert!(!source.try_exists().unwrap());
+    assert_eq!(identity(&free, Links::Keep).unwrap(), source_id);
+}

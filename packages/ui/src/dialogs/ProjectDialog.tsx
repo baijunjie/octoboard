@@ -79,7 +79,7 @@ export function ProjectDialog({
 }: {
   workspaceId: string;
   /** Editing an existing project when set; association details (source, directory, remote) are
-   * immutable once added. */
+   * managed outside the settings form. */
   project?: Project;
   onClose: () => void;
 }): React.ReactElement {

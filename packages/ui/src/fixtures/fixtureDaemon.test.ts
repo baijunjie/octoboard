@@ -1489,6 +1489,22 @@ describe("the fixture daemon's project restore", () => {
     expect(RESTORE_GIT.changes["restore-main"]).toHaveLength(4);
   });
 
+  it("refuses to restore changes after the project leaves the directory that was confirmed", async () => {
+    const path = "/Users/dev/Projects/search-api";
+    const daemon = createFixtureDaemon({
+      ...scenario,
+      state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project, other] }),
+      projectRestores: { [project.id]: RESTORED_PROJECT },
+    });
+    await daemon.request({ type: "update_project", project: project.id, path });
+    const restore = { type: "restore_project_changes" as const, project: project.id };
+    const read = { type: "read_project_file" as const, project: project.id, path: "README.md" };
+    await expect(daemon.request({ ...restore, expected_path: project.path })).rejects.toMatchObject({ code: "project_location_busy", params: {} });
+    await expect(daemon.request(read)).resolves.toMatchObject({ file: { text: "# Working edit\n" } });
+    await expect(daemon.request({ ...restore, expected_path: path })).resolves.toEqual({ type: "ack", id: null });
+    await expect(daemon.request(read)).resolves.toMatchObject({ file: { text: "# Search API\n" } });
+  });
+
   it("returns a configured error without changing the files", async () => {
     const error = { code: "git_restore_failed", params: { detail: "index.lock exists" }, message: "Restore failed" };
     const daemon = createFixtureDaemon({ ...scenario, projectRestores: { [project.id]: error } });

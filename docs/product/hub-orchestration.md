@@ -132,6 +132,7 @@ Besides the reads in `docs/product/what-every-session-reads.md`:
 | Tool | Arguments | What it does |
 |---|---|---|
 | `add_project` | `source` (`local` / `parent` / `git`), `path?`, `remote_url?`, `name?`, `description?`, `default_agent?`, `tags?`, `accounts?`, `launch?`, `pinned?`, `git_workflow?` | Associates one or more projects with this workspace, under the same rules as the user's own form (see "Associating a project" in `docs/product/projects.md`) and a stricter one for a URL to clone (see "Adding a project with its settings" in `docs/product/agent-settings-tools.md`). Answers with the settings of the projects it added. |
+| `migrate_project` | `project`, `path`, `inspect?` | Checks a target directory or asks for approval to migrate the project. See "Requesting a migration from a hub session" in `docs/product/migrating-projects.md`. |
 | `update_project` | `project`, `name?`, `description?`, `tags?`, `add_tags?`, `remove_tags?`, `pinned?`, `default_agent?`, `accounts?`, `launch?`, `git_workflow?` | Changes one of this workspace's projects' settings. See "Changing a project: `update_project`" in `docs/product/agent-settings-tools.md`. |
 | `get_workspace`, `update_workspace` | — / `name?`, `default_agent?`, `project_session_agent?`, `accounts?`, `launch?`, `project_session_launch?`, `icon?` | Reads or changes the calling hub session's own workspace. See "The workspace's own settings: `get_workspace` and `update_workspace`" in `docs/product/agent-settings-tools.md`. |
 | `get_settings`, `update_settings` | — / `auto_close_idle_shell_terminals?`, `auto_pull_repositories?`, `auto_delete_unresumable_archives?`, `memory_enabled?`, `interface_language?`, `default_clone_dir?`, `git_workflow?` | Reads or changes the application-wide settings. See "Application settings: `get_settings` and `update_settings`" in `docs/product/agent-settings-tools.md`. |
@@ -227,7 +228,7 @@ a hub session. Besides the reads in `docs/product/what-every-session-reads.md`:
 | `save_memory`, `list_memories`, `read_memory`, `delete_memory` | see `docs/product/memory.md` | As the hub session's, but on the memory of its project's place, without `local` (see "Project memory" in `docs/product/memory.md`). |
 | `session_moves_guide`, `scheduled_tasks_guide` | — | As the hub session's, for what the coordinator is offered. See "The guides of the tool families" below. |
 
-It has no `add_project`, and none of the tools that change a setting: `update_project`, `get_workspace`,
+Only hub sessions can add or migrate projects. The settings tools `update_project`, `get_workspace`,
 `update_workspace`, `get_settings`, `update_settings` and `settings_guide` are the hub session's alone, and so are the
 skill and plugin tools beyond the reads every session has (see `docs/product/skill-and-plugin-tools.md`).
 

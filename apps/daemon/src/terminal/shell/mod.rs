@@ -400,6 +400,10 @@ pub async fn create(
     size: term::Size,
 ) -> Result<ShellTerminal> {
     let (owner, worktree) = (target.owner(), target.worktree());
+    let _location = match &owner {
+        Owner::Project(id) => Some(state.hold_project_location(id)?),
+        Owner::Workspace(_) => None,
+    };
     let cwd = {
         let state = state.clone();
         tokio::task::spawn_blocking(move || match target {

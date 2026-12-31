@@ -552,6 +552,11 @@ async fn begin_open(
         )?;
     }
     let claim = state.begin_launch(&session.id)?;
+    // A directory change can land while account and model checks are pending.
+    let cwd = match &session.project_id {
+        Some(id) => PathBuf::from(state.store.require_project(id)?.path),
+        None => cwd,
+    };
     recorded.keep();
     // A task of nothing but whitespace is no task: no agent sends an empty prompt.
     let task = task.filter(|task| !term::is_blank_once_stripped(task));

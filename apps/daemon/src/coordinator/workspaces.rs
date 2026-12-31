@@ -304,6 +304,10 @@ pub(super) async fn delete_workspace(state: &Arc<AppState>, id: String) -> Resul
         .into_iter()
         .filter(|project| project.workspace_id == id)
         .collect();
+    let _locations = projects
+        .iter()
+        .map(|p| state.hold_project_location(&p.id))
+        .collect::<Result<Vec<_>>>()?;
     // Its sessions cascade the same way, and their saved output is Octoboard's own.
     let session_ids = session_ids_where(state, |session| session.workspace_id == id)?;
     let ruled_packages = state.store.delete_workspace(&id)?;

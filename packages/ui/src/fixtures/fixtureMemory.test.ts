@@ -23,6 +23,42 @@ const save = (target: { memory?: string; version?: number; project?: string } = 
 const savedEntry = (event: MemoryChangeEvent | undefined) => (event as Extract<MemoryChangeEvent, { type: "memory_saved" }>).entry;
 const orphanBroadcasts = (heard: MemoryChangeEvent[]) => heard.filter((event) => event.type === "orphaned_memory_list");
 
+describe("the fixture daemon's memory when a project changes directory", () => {
+  const path = "/Users/dev/code/moved";
+  const entry = entryOf("kept0000", { scope: PROJECT_SCOPE });
+  const destination = { ...PROJECT_SCOPE, path };
+
+  it("carries the entry to its new scope and preserves the entry's identity", async () => {
+    const { daemon, heard } = daemonOf({ entries: [entry] });
+    await daemon.request({ type: "update_project", project: PROJECT.id, path });
+    await expect(daemon.request({ type: "read_memory", project: PROJECT.id, memory: entry.id })).resolves.toMatchObject({
+      entry: { ...entry, scope: destination },
+    });
+    expect(orphanBroadcasts(heard)).toEqual([{ type: "orphaned_memory_list", id: null, places: [] }]);
+  });
+
+  it("refuses a removal confirmed for the previous directory and keeps the moved memory", async () => {
+    const { daemon, heard } = daemonOf({ entries: [entry] });
+    await daemon.request({ type: "update_project", project: PROJECT.id, path });
+    const remove = { type: "delete_project" as const, project: PROJECT.id, delete_memory: true };
+    await expect(daemon.request({ ...remove, expected_path: PROJECT.path })).rejects.toMatchObject({ code: "project_location_busy", params: {} });
+    await expect(daemon.request({ type: "read_memory", project: PROJECT.id, memory: entry.id })).resolves.toMatchObject({
+      entry: { ...entry, scope: destination },
+    });
+    expect(heard.map(({ type }) => type)).toEqual(["orphaned_memory_list"]);
+    await expect(daemon.request({ ...remove, expected_path: path })).resolves.toMatchObject({ type: "ack" });
+  });
+
+  it("keeps both paths' memories when the destination already has entries", async () => {
+    const existing = entryOf("alreadyp", { scope: destination });
+    const { daemon, heard } = daemonOf({ entries: [entry, existing] });
+    await daemon.request({ type: "update_project", project: PROJECT.id, path });
+    const listing = await daemon.request({ type: "list_memories", project: PROJECT.id });
+    expect(listing.memories.map(({ id }) => id)).toEqual([existing.id]);
+    expect(orphanBroadcasts(heard)).toMatchObject([{ places: [{ path: PROJECT.path, entries: 1 }] }]);
+  });
+});
+
 describe("the fixture daemon's workspace memory", () => {
   it("lists the entries most recently updated first and reads full entry details on request", async () => {
     const { daemon } = daemonOf({

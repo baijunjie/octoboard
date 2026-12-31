@@ -832,3 +832,135 @@ fn a_git_refresh_reply_removes_url_credentials_from_its_error() {
 }
 
 mod internet;
+
+#[test]
+fn external_project_updates_accept_settings_but_do_not_accept_directory_changes() {
+    use crate::test_support::host_path;
+
+    let known = |args: Value| {
+        super::catalogue::known_arguments("update_project", args.as_object().unwrap())
+    };
+
+    assert!(known(json!({
+        "project": "project-1",
+        "name": "Renamed project",
+        "base_versions": { "name": 1 },
+    })));
+    assert!(!known(json!({
+        "project": "project-1",
+        "path": host_path("/projects/new"),
+    })));
+    assert!(!known(json!({
+        "project": "project-1",
+        "move_from": host_path("/projects/old"),
+    })));
+    assert!(!known(json!({
+        "project": "project-1",
+        "migration_check": "empty",
+    })));
+}
+
+#[tokio::test]
+async fn external_mcp_can_answer_a_listed_project_migration_request_only_once() {
+    use crate::mcp::dispatch;
+    use crate::mcp::test_support::{arguments, hub_session, wait_for_request};
+    use crate::test_support::workspace_with_project_and_accounts;
+    use std::path::PathBuf;
+
+    let (state, dir) = workspace_with_project_and_accounts("external-mcp-migration-approval");
+    let project = state.store.require_project("project-1").unwrap();
+    let source = PathBuf::from(&project.path);
+    let destination = dir.join("destination");
+    std::fs::create_dir(&source).unwrap();
+    std::fs::write(source.join("keep.txt"), "preserve").unwrap();
+    state.store.insert_session(&hub_session("a")).unwrap();
+    let _live = running(&state, "a");
+
+    let port = set_enabled(&state, true).await.port();
+    let (_, token) = issue(&state, "Connector").await;
+    initialize(port, &token).await;
+    let list =
+        || async { tool_value(call(port, &token, "list_session_requests", json!({})).await) };
+    assert_eq!(list().await["requests"], json!([]));
+
+    for approve in [false, true] {
+        let waiting = {
+            let state = state.clone();
+            let input = arguments(json!({ "project": project.id, "path": destination }));
+            tokio::spawn(
+                async move { dispatch::call(&state, "a", "migrate_project", &input).await },
+            )
+        };
+        wait_for_request(&state, "a").await;
+        let pending = list().await;
+        let requests = pending["requests"].as_array().unwrap();
+        assert_eq!(requests.len(), 1);
+        let asked = &requests[0];
+        assert_eq!(asked["action"], "migrate_project");
+        assert_eq!(asked["project"], project.id);
+        assert_eq!(asked["session"], "a");
+        assert_eq!(
+            asked["migration"],
+            json!({
+                "source": source,
+                "destination": destination,
+                "check": "missing",
+            })
+        );
+        let id = asked["request_id"].as_str().expect("a request ID");
+        assert!(source.is_dir());
+        assert!(!destination.try_exists().unwrap());
+
+        let answered = tool_value(
+            call(
+                port,
+                &token,
+                "answer_session_request",
+                json!({ "request_id": id, "approve": approve }),
+            )
+            .await,
+        );
+        assert_eq!(answered["type"], "ack");
+        let result = waiting.await.unwrap();
+        if approve {
+            assert_eq!(
+                result.unwrap()["path"],
+                destination.to_string_lossy().as_ref()
+            );
+        } else {
+            assert!(result.unwrap_err().to_string().contains("user refused"));
+        }
+
+        let replay = tool_error(
+            call(
+                port,
+                &token,
+                "answer_session_request",
+                json!({ "request_id": id, "approve": true }),
+            )
+            .await,
+        );
+        assert_eq!(replay["code"], "session_request_answered", "{replay}");
+        assert_eq!(list().await["requests"], json!([]));
+        if approve {
+            assert!(!source.try_exists().unwrap());
+            assert_eq!(
+                std::fs::read_to_string(destination.join("keep.txt")).unwrap(),
+                "preserve",
+            );
+            assert_eq!(
+                state.store.require_project(&project.id).unwrap().path,
+                destination.to_string_lossy(),
+            );
+        } else {
+            assert!(source.is_dir());
+            assert!(!destination.try_exists().unwrap());
+            assert_eq!(
+                state.store.require_project(&project.id).unwrap().path,
+                project.path
+            );
+        }
+    }
+
+    set_enabled(&state, false).await;
+}

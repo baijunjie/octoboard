@@ -73,9 +73,7 @@ impl Store {
         Ok(())
     }
 
-    /// Records the user's permission (or its withdrawal) for Octoboard to press any agent's trust
-    /// confirmation for this project without asking. Its own statement rather than a field of
-    /// `update_project`, which is the user's edit of the project and never reaches this decision.
+    /// Only an explicit trust decision can grant consent. Changing the directory revokes it.
     pub fn set_project_trust_consent(&self, id: &str, consent: bool) -> Result<()> {
         self.lock().execute(
             "UPDATE projects SET trust_consent = ?2 WHERE id = ?1",
@@ -85,9 +83,7 @@ impl Store {
     }
 
     /// Records the git remote URL read from the project's repository, or clears it. Its own
-    /// statement rather than a field of `update_project`, which is the user's edit of the project:
-    /// the URL is read off the repository by the daemon, never entered by the user, and an edit
-    /// must not overwrite a value the git status sweep has just corrected.
+    /// statement so a settings edit cannot overwrite a value the Git status sweep just corrected.
     pub fn set_project_remote_url(&self, id: &str, remote_url: Option<&str>) -> Result<()> {
         self.lock().execute(
             "UPDATE projects SET remote_url = ?2 WHERE id = ?1",
@@ -100,8 +96,48 @@ impl Store {
     /// naming a provider that is not registered is kept while the project still reads as it did
     /// (the first registered provider), so an edit of anything else does not lose it.
     pub fn update_project(&self, project: &Project) -> Result<()> {
+        self.save_project(project, None, None)
+    }
+
+    pub(crate) fn save_project(
+        &self,
+        project: &Project,
+        previous: Option<&str>,
+        repository: Option<(&str, &str)>,
+    ) -> Result<()> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
+        if let Some(previous) = previous {
+            // A place can be shared by other workspaces. Never merge independent memories or
+            // reuse an ID the destination has retired.
+            let exclusive: bool = tx.query_row(
+                "SELECT NOT EXISTS (SELECT 1 FROM projects WHERE host_id = ?1 AND path IN (?2, ?3) AND id != ?4)
+                    AND NOT EXISTS (SELECT 1 FROM memories WHERE host_id = ?1 AND path = ?3)
+                    AND NOT EXISTS (SELECT 1 FROM memory_ids AS old JOIN memory_ids AS new
+                       ON old.id = new.id AND new.host_id = old.host_id
+                       WHERE old.host_id = ?1 AND old.path = ?2 AND new.path = ?3)",
+                params![project.host_id, previous, project.path, project.id], |row| row.get(0))?;
+            if exclusive {
+                for table in ["memory_ids", "memories"] {
+                    tx.execute(
+                        &format!("UPDATE {table} SET path = ?3 WHERE host_id = ?1 AND path = ?2"),
+                        params![project.host_id, previous, project.path],
+                    )?;
+                }
+            }
+            if let Some((old, new)) = repository {
+                tx.execute(
+                    "UPDATE branch_origins SET repository = ?2 WHERE repository = ?1
+                    AND responsible_session_id IN (SELECT id FROM sessions WHERE project_id = ?3)
+                    AND NOT EXISTS (SELECT 1 FROM branch_origins WHERE repository = ?2)",
+                    params![old, new, project.id],
+                )?;
+            }
+            tx.execute(
+                "UPDATE projects SET path = ?2, remote_url = ?3, trust_consent = 0 WHERE id = ?1",
+                params![project.id, project.path, project.remote_url],
+            )?;
+        }
         let changed = tx.execute(
             &format!(
                 "UPDATE projects SET name = ?2,

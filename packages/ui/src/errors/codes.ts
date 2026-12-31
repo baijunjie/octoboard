@@ -433,6 +433,9 @@ const CORE_CODES = {
   project_directory_protected: { origin: "daemon", recovery: "trash" },
   project_directory_shared: { origin: "daemon", recovery: "trash", recoveryLine: true, nameParams: ["project"], variants: { retryTrash: { nameParams: ["project"] } } },
   project_directory_trash_failed: { origin: "daemon", recovery: "trash", detailBlock: true, recoveryLine: true, variantOf: (params) => projectTrashFailedCause(params.cause) },
+  project_source_kept: { origin: "daemon", recovery: "none" },
+  project_move_failed: { origin: "daemon", recovery: "none" },
+  project_location_busy: { origin: "daemon", recovery: "none" },
   project_has_running_sessions: { origin: "daemon", recovery: "stopSessions", recoveryLine: true },
   provider_unsupported: { origin: "daemon", recovery: "none", variants: UNSUPPORTED_OPERATIONS, variantOf: (params) => params.operation !== undefined && Object.hasOwn(UNSUPPORTED_OPERATIONS, params.operation) ? params.operation : undefined },
   // A manual pull whose merge met conflicts; the daemon aborted it, so the sentence says nothing changed, and `detail`

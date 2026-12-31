@@ -82,8 +82,13 @@ project's stored path. Every project at the same place shares it, whichever work
 project and adding it again at the same path finds the same memory. Places are told apart by the stored path's text, so
 the same folder reached through another spelling of its path (a symbolic link, say) is another place.
 
-Project memory stays scoped to the project's host and path. It has no local flag and is always excluded from
-configuration exports.
+When a project changes directory, its entries and reserved entry IDs follow the stored path change only
+if no other project on that host uses either stored path, the destination has no entries and the two places
+have no reserved ID in common. Otherwise each place keeps its memory and the project reads the destination's
+memory. The old entries can then appear under "Memory left behind" below. This applies even to two spellings
+of one directory. See "Migrating a project directory" in `docs/product/migrating-projects.md`.
+
+Project memory has no local flag and is always excluded from configuration exports.
 
 Users can add entries themselves or explicitly ask a project session to remember something, even when it applies on
 other machines. For saves on the session's own initiative, its launch instructions and the memory tool's description

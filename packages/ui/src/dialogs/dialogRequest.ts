@@ -19,6 +19,7 @@ export type DialogRequest =
   /** Shows and edits the memory of the place the project is at, which every agent working there shares. */
   | { kind: "project-memory"; project: Project }
   | { kind: "new-project"; workspace: Workspace }
+  | { kind: "migrate-project"; project: Project }
   | { kind: "edit-project"; project: Project }
   | { kind: "delete-project"; project: Project }
   | { kind: "restore-project-changes"; project: Project }

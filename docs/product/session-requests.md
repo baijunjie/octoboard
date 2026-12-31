@@ -37,6 +37,9 @@ and "The confirmation of a change" in `docs/product/skill-and-plugin-tools.md`).
 ends, the outcome message and how the dialog behaves; what this doc says of the session an approval starts, its brief
 and the branches it is handed does not apply to it.
 
+A hub session's `migrate_project` request always needs explicit approval. Inspection alone creates no
+request. See "Requesting a migration from a hub session" in `docs/product/migrating-projects.md`.
+
 A hub session's `sign_in_connector` request always needs the user's approval. The sign-in then continues in the
 browser (see "Requesting an OAuth sign-in" in `docs/product/skill-and-plugin-tools.md`).
 
@@ -227,14 +230,16 @@ connected window.
 | Nobody answers within the time limit | A tool error of the same shape, saying the user did not respond within the limit. | Nothing. |
 | The request is withdrawn | A tool error saying the request was withdrawn before the user answered and nothing was started (nothing resumed, nothing claimed, nothing changed, or the task not run, for the other tools), where the call is still there to receive it. | Nothing. |
 
-The user is not asked for a reason when refusing.
+For a directory migration the approval result is described in "Requesting a migration from a hub session"
+in `docs/product/migrating-projects.md`. A request that ends without approval tells the caller the migration
+was not completed. The user is not asked for a reason when refusing.
 
 A request is **withdrawn** on the signals Octoboard sees for every agent alike:
 
 - the caller's process ends — it is interrupted, archived, deleted or exits;
 - the call's connection to the daemon is dropped;
 - the agent cancels the call over MCP, which gets it a tool error saying the call was cancelled. This holds for
-  `request_session`, `request_resume_session`, `claim_branches`, `switch_session_account`, `handoff_session`, `sign_in_connector`,
+  `request_session`, `request_resume_session`, `claim_branches`, `migrate_project`, `switch_session_account`, `handoff_session`, `sign_in_connector`,
   the scheduled task tools that write and the skill and plugin tools that write only. A switch, a handoff, a scheduled task
   change or a skill and plugin change made without asking is left to finish (see
   "Approving requests automatically" above), and so is a call of any
@@ -254,6 +259,7 @@ shown in its own dialog. Which waiting request a scheduled task change takes the
 a session's task change" in `docs/product/scheduled-tasks.md`, and which one a skill and plugin change takes the place
 of is in "The user's approval of a change" in `docs/product/skill-and-plugin-tools.md`; a request for a session, a
 switch, a handoff, a scheduled task change and a skill and plugin change never take one another's place.
+A migration request replaces only the same hub session's pending migration for the same project.
 
 A request made while an approval of a request it would take the place of — from the dialog or automatic — is being
 carried out is refused, saying the earlier request has just been approved and is being carried out, and that its
@@ -416,7 +422,7 @@ of an owner's handoff" in `docs/product/handing-off-sessions.md`, what a schedul
 confirmation of a task change" in `docs/product/scheduled-tasks.md`, and what a skill and plugin change's says is in
 "The confirmation of a change" in `docs/product/skill-and-plugin-tools.md`.
 
-On iOS, all session requests use a sheet with buttons in its navigation bar. For connector sign-in and requests to
+On iOS, supported session requests use a sheet with buttons in its navigation bar. For connector sign-in and requests to
 enable, disable or run a scheduled task, the question highlights each name separately. VoiceOver reads the question
 as one sentence. Approving `sign_in_connector` opens the sign-in page in the in-app browser. To fit the available
 space, buttons that reopen, resume, switch or hand off a session, add or remove
@@ -475,7 +481,9 @@ Every session request's dialog behaves as follows:
   comes too late shows nothing.
 - **A failed answer is titled for the answer.** Every error alert the window shows for an approval or a refusal that
   failed, the late approval above included, is titled "Could not approve the request" or "Could not refuse the
-  request", whatever code the failure carries (see "The error alert" in `docs/product/error-alerts.md`).
+  request" (see "The error alert" in `docs/product/error-alerts.md`). A migration that succeeded but kept the
+  original folder uses the migration title instead (see "Moving files and handling failures" in
+  `docs/product/migrating-projects.md`).
 - **A request the window cannot describe is not offered**: one asking for something this version of the application
   does not know, or lacking what its kind needs to be described. No dialog is shown for it, and its call ends when the
   wait runs out (see "Waiting for the answer" above).

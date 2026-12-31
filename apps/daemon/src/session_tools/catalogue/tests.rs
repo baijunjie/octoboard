@@ -258,6 +258,7 @@ fn the_tools_offered_follow_from_kind_and_binding() {
             "settings_guide",
             "add_project",
             "update_project",
+            "migrate_project",
             "get_workspace",
             "update_workspace",
             "get_settings",

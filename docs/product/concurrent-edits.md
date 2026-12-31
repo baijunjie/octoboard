@@ -15,7 +15,7 @@ Four kinds of record are edited through a form, and each keeps a version for eve
   provider declares;
 - **a workspace**: its name, both default agents, its avatar, its hub session instructions, and for each agent its
   account and its hub session and project session model, reasoning effort and each compatibility switch;
-- **a project**: its name, default agent, pin, tags, description, its own git workflow settings item by item, and for
+- **a project**: its name, directory, default agent, pin, tags, description, its own git workflow settings item by item, and for
   each agent its account, model, reasoning effort and each compatibility switch;
 - **an account**: its name, its directory, whether it is turned off and whether it shares the default configuration.
 
@@ -25,6 +25,9 @@ settings tool or an import.
 **Checked** — refused when a field they change has moved past the version they were based on:
 
 - the workspace dialog, the project dialog when editing a project, and the account dialog when editing an account;
+- a project directory migration from the project menu or approved for a hub session (see
+  "After a path change" in `docs/product/migrating-projects.md`), checked against the path version it started with.
+  The migration dialog closes when the stored path changes elsewhere.
 - the Settings switches whose value the daemon holds, the Language, When to prevent sleep, Where sessions develop
   and Delivery choices, the default clone directory and each agent's tags;
 - a configuration import that applies settings (see "Applying the import" in
@@ -36,7 +39,7 @@ on the old value is refused afterwards:
 - single actions: renaming a project with Rename, pinning or unpinning it, naming a default account, turning an
   account off or on, changing an account's sharing, changing a provider setting (an agent's permission approval or
   Claude compatibility);
-- every change a hub session makes through the settings tools (see `docs/product/agent-settings-tools.md`).
+- a hub session's settings changes other than directory migration (see `docs/product/agent-settings-tools.md`).
 
 An entry of Octoboard's memory is checked by a version of its own, one for the whole entry, whether a session's memory
 tool or the window's form saves it (see "Entries" in `docs/product/memory.md`).

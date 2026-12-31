@@ -96,8 +96,9 @@ Octoboard's own record, not any agent's trust record, and it comes in two forms;
 
 - **A project's permission** belongs to one project, is stored with it, and covers every later trust confirmation in
   that project, a resume included. It is set only by "Trust and continue" with the dialog's folder checkbox left
-  unticked, and cannot be withdrawn from the application; editing the project leaves it as it is, and removing the
-  project removes it with the association. A project starts without it.
+  unticked. Editing project settings leaves it in place. Changing the project's directory clears it, including a change
+  between two spellings of the same directory (see "After a path change" in `docs/product/migrating-projects.md`).
+  Removing the project removes it with the association. A project starts without it.
 - **A trusted folder** covers every project whose directory, as it really is on disk, is that folder or lies anywhere
   below it, in any workspace,
   including projects associated after the folder was trusted — by the user or by a hub session. It is set only by

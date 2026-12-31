@@ -106,6 +106,35 @@ where
             let note = result["note"].as_str().unwrap_or_default().to_string();
             (Some(session), result, note)
         }
+        Ask::Migration(details, version) => {
+            let id = request
+                .project
+                .as_deref()
+                .expect("a migration has a project");
+            let moving = matches!(
+                details.check.as_str(),
+                "empty" | "missing" | "copy" | "copy_empty"
+            );
+            let changes = coordinator::projects::ProjectChanges {
+                path: Some(Some(details.destination.clone())),
+                move_from: moving.then(|| details.source.clone()),
+                migration_check: Some(details.check.clone()),
+                ..Default::default()
+            };
+            let project = coordinator::projects::update_project_checked(
+                state,
+                id,
+                changes,
+                &std::collections::BTreeMap::from([("path".to_owned(), *version)]),
+            )
+            .await?;
+            let note = format!("The project directory is now {}.", project.path);
+            (
+                None,
+                json!({"project":id, "path":project.path, "note":note}),
+                note,
+            )
+        }
         Ask::Extension(change) => {
             let (result, page) = change.perform.start(())?.await?;
             browser = page;

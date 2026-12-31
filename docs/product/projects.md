@@ -293,7 +293,8 @@ own while the user's global configuration also defines one, records the global o
 
 **No URL is a normal state.** A directory that is not a git repository, and a repository with no remote configured,
 have no recorded URL, and neither is an error — the project is associated and its git status checked the same way. A
-read that cannot be made at all leaves whatever is recorded alone, and never refuses an association.
+read that cannot be made during a routine refresh leaves the stored value alone. Failure to read the URL
+never refuses an association.
 
 **When it is read.** Associating a project reads it from the directory — for a single directory, and for each
 repository a parent directory yields. A git association instead keeps the URL the request was given to clone from, and
@@ -303,17 +304,21 @@ check does" in `docs/product/project-git-status.md`). So a repository whose remo
 — `git remote set-url`, a renamed or moved repository — is followed, and a corrected value reaches every open window
 at once, as any other change to a project does.
 
-**When it is kept and when it is cleared.** A directory that cannot be seen — missing, on a volume that is not
+**When the project changes directory.** A path update reads the target repository's URL. A file move reads
+the URL from the project being moved. If this read gives no URL, the migrated project has none recorded.
+See "After a path change" in `docs/product/migrating-projects.md`.
+
+**When it is kept and when it is cleared on refresh.** A directory that cannot be seen — missing, on a volume that is not
 mounted, or replaced by something that is not a directory — keeps the recorded URL, since none of that says the
 repository stopped being one. It is cleared only when the directory is there and is no longer a git repository, or is
 a repository with no remote left.
 
 ## Editing a project
 
-Only the name, the description, the default agent, the account, the model, the reasoning effort and the compatibility
-switches, the tags and the project's own git workflow settings can be changed, besides pinning and unpinning the project. The name is changed from
-the project's Rename or Project settings, everything else from Project settings, which opens the project dialog under
-that title (see "Project rows" in `docs/product/sidebar-project-rows.md`). The description field follows the name, and
+Open **Project settings** to edit the name, description, default agent, account, model, reasoning
+effort, compatibility switches, tags and the project's own git workflow settings. Rename also changes the name.
+Pinning the project and migrating its directory have their own menu actions (see "Project rows" in
+`docs/product/sidebar-project-rows.md`). The description field follows the name, and
 the tags field sits between the description and the default agent: typing in it offers the tags already in use that the
 project lacks, in a list that opens below the field and stays open after a pick so several can be added in a row, and
 Enter adds what was typed as a tag, or the highlighted suggestion if there is one; leaving the field adds it too. The
@@ -322,11 +327,10 @@ field growing with them. Each is a picked tag (see "Picked tags" in `docs/produc
 with its remove button or with Backspace or Delete while it has focus, puts the focus in the text input. Backspace in
 the empty text input removes the last tag, one per key press (holding it down does not keep removing). Clicking the
 field's empty area puts the focus in the text input. The same field is in the dialog that associates a project, and the
-tags chosen there go on every project that association creates. The association itself — the source and the directory —
-is fixed once the project exists; a project that should point somewhere else is removed (see
-`docs/product/removing-projects.md`) and associated again. The remote URL is not editable either, and saving an edit
-never overwrites it: Octoboard keeps that value in step with the repository itself (see "The project's remote URL"
-above).
+tags chosen there go on every project that association creates. The association source stays fixed.
+To change the directory and keep the project's sessions, choose **Migrate directory** in the project menu
+(see "Migrating a project directory" in `docs/product/migrating-projects.md`). Saving Project settings leaves
+the remote URL alone. Octoboard reads it from the repository (see "The project's remote URL" above).
 
 The name cannot be cleared: saving an empty name is rejected. The description can be emptied, which leaves the project
 with none. New or changed text follows the limits in "Project names" and "The project's description" above, counted
@@ -346,13 +350,14 @@ inheriting the workspace's reference among them, and the model and the effort ba
 Saving the project dialog sends only the fields the user changed, and a field changed elsewhere while it is open shows
 the current value (see "A form while its record changes elsewhere" in `docs/product/concurrent-edits.md`).
 
-The hub session can make the same changes to its workspace's projects (see "Changing a project: `update_project`" in
+The hub session can change the same project settings in its workspace (see "Changing a project: `update_project`" in
 `docs/product/agent-settings-tools.md`), its own git workflow settings included. How the project dialog offers those
 is in "Reading and changing them" in `docs/product/git-workflow-settings.md`.
 
 ## Browsing directories
 
-**Browse** beside a directory field — the project dialog's directory or parent directory, an account's directory, a
+**Browse** beside a directory field — the project dialog's directory or parent directory, a migration's target directory,
+an account's directory, a
 configuration import's Another directory field, and Settings' **Default clone directory** — opens a directory picker on the
 path the field holds, without its surrounding spaces, when that path is absolute, is `~` or starts with `~/`; on an
 empty field or anything else, such as a relative path, it opens on the home directory.

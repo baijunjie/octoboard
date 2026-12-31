@@ -144,8 +144,8 @@ public enum ProjectGit {
     .switchProjectBranch(.init(project: project, branch: branch))
   }
 
-  public static func restoreChanges(_ project: String) -> ControlInput.RequestBody {
-    .restoreProjectChanges(.init(project: project))
+  public static func restoreChanges(_ project: String, expectedPath: String? = nil) -> ControlInput.RequestBody {
+    .restoreProjectChanges(.init(project: project, expectedPath: expectedPath))
   }
 
   /// A browse request: served on its own lane, so it goes through `DeviceClient.request(_:askedByPerson:)`.

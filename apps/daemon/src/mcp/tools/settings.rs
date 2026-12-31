@@ -12,7 +12,7 @@
 //! instructions are the user's alone and never written here. Of the Agent accounts settings, the
 //! accounts, `auto_select_account`, the providers' settings that declare `shown_to_agents`
 //! (`provider_settings`) and `agent_tags` are returned read-only, as are the trusted directories. A
-//! project's directory, source and remote are chosen when it is added and fixed afterwards.
+//! project's directory changes only with explicit approval of a separate migration request.
 
 use std::sync::Arc;
 
@@ -38,6 +38,46 @@ use crate::protocol::{
 };
 use crate::state::AppState;
 
+pub(in crate::mcp) async fn migrate_project(
+    state: &Arc<AppState>,
+    caller: &Session,
+    arguments: &Map<String, Value>,
+) -> Result<Value> {
+    let mut project = resolve_project(
+        state,
+        &caller.workspace_id,
+        required_str(arguments, "project")?,
+    )?;
+    let path = coordinator::validate::absolute_path(required_str(arguments, "path")?.trim())?;
+    let destination = path.to_string_lossy().into_owned();
+    state
+        .field_versions
+        .stamp_project(&mut project, crate::state::Stamp::Snapshot);
+    let (_, check) =
+        coordinator::projects::inspect_destination(state, project.clone(), path).await?;
+    if optional_bool(arguments, "inspect")?.unwrap_or(false) {
+        return Ok(
+            json!({"project": project.id, "source": project.path, "path": destination, "migration": check}),
+        );
+    }
+    if destination == project.path || matches!(check, "occupied" | "unavailable") {
+        bail!("choose another destination ({check})");
+    }
+    let migration = crate::protocol::ProjectMigration {
+        source: project.path,
+        destination,
+        check: check.to_owned(),
+    };
+    crate::session_request::ask_to_migrate(
+        state,
+        caller,
+        project.id,
+        migration,
+        project.versions["path"],
+    )
+    .await
+}
+
 pub(in crate::mcp) async fn update_project(
     state: &Arc<AppState>,
     hub_session: &Session,
@@ -50,6 +90,9 @@ pub(in crate::mcp) async fn update_project(
     )?;
     let default_agent = present_agent(arguments, "default_agent")?;
     let changes = ProjectChanges {
+        move_from: None,
+        migration_check: None,
+        path: None,
         name: raw_text(arguments, "name")?,
         default_agent,
         accounts: project_accounts_argument(state, arguments)?,

@@ -12,6 +12,7 @@ struct RemoveProjectDialog: View {
 
   @Environment(\.clientSettings) private var clientSettings
   @Environment(\.localizer) private var l
+  @Environment(\.dismiss) private var dismiss
   @State private var trash = false
   @State private var along: [ControlOutput.SessionBranchItem] = []
   @State private var inspection: String?
@@ -24,6 +25,7 @@ struct RemoveProjectDialog: View {
   /// The plan as it stands: the running sessions are read live from the store.
   private var plan: ProjectRemovalPlan {
     var plan = ProjectRemovalPlan(project: project.id, store: client.store)
+    plan.expectedPath = project.path
     plan.trashFolder = trash
     plan.along = along
     plan.inspection = inspection
@@ -77,6 +79,9 @@ struct RemoveProjectDialog: View {
       }
     } onConfirm: {
       await remove(plan)
+    }
+    .onChange(of: client.store.projects[project.id]?.path, initial: true) { _, path in
+      if path != project.path { dismiss() }
     }
     .task(id: trash) { await inspect() }
     .task(id: listsMemory) {
@@ -187,6 +192,9 @@ private struct RestoreConfirmation: ViewModifier {
           verbatim: l.shared("dialog.restoreProjectChanges.subject", l.isolated(project.name)) + "\n\n"
             + l.shared("dialog.restoreProjectChanges.message"))
       }
+      .onChange(of: client.store.projects[project.id]?.path) { _, path in
+        if asked?.id == project.id && asked?.path != path { asked = nil }
+      }
       .countedAsQuestion(asked?.id == project.id)
   }
 
@@ -194,7 +202,8 @@ private struct RestoreConfirmation: ViewModifier {
     Task {
       await ConfirmedActions.of(client).run(.restoreChanges(project: project.id)) {
         let restored = await client.performAndWait(
-          ProjectGit.restoreChanges(project.id), failureTitle: l.shared("dialog.restoreProjectChanges.failedTitle"),
+          ProjectGit.restoreChanges(project.id, expectedPath: project.path),
+          failureTitle: l.shared("dialog.restoreProjectChanges.failedTitle"),
           keepTitle: true)
         guard restored else { return }
         toasts?.success(kind: "sidebar.project.changesRestored", l.shared("sidebar.project.changesRestored"))

@@ -112,6 +112,10 @@ pub(crate) const SETTINGS_TOOLS: &[GuidedTool] = &[
                associate it",
     },
     GuidedTool {
+        name: "migrate_project",
+        when: "inspect a project directory migration or ask the user to approve moving or relinking it",
+    },
+    GuidedTool {
         name: "update_project",
         when: "change a project's name, description, tags, pin, default agent, accounts, model \
                and effort, or git workflow settings",

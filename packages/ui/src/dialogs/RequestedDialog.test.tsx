@@ -245,10 +245,10 @@ it("moves the project folder to the Trash only when the checkbox is selected", a
   const { daemon } = mount({ kind: "delete-project", project }, []);
   expect(checkbox().checked).toBe(false);
   await submitDialog();
-  expect(daemon.request).toHaveBeenLastCalledWith({ type: "delete_project", project: project.id, stop_sessions: false, trash_directory: false });
+  expect(daemon.request).toHaveBeenLastCalledWith({ type: "delete_project", project: project.id, expected_path: project.path, stop_sessions: false, trash_directory: false });
   act(() => checkbox().click());
   await submitDialog();
-  expect(daemon.request).toHaveBeenLastCalledWith({ type: "delete_project", project: project.id, stop_sessions: false, trash_directory: true });
+  expect(daemon.request).toHaveBeenLastCalledWith({ type: "delete_project", project: project.id, expected_path: project.path, stop_sessions: false, trash_directory: true });
 });
 
 it("moves the agent's records to the Trash only when the checkbox is selected", async () => {
@@ -1214,18 +1214,18 @@ it("takes a locked worktree, and the branch it has checked out, along with a pro
   expect(listed()).toEqual(["/r-feature on branch feature", "/r-pinned on branch pinned"]);
   // Kept, the locked worktree keeps the branch it has checked out, which is then not named.
   await submitDialog();
-  expect(vi.mocked(daemon.request)).toHaveBeenLastCalledWith({ type: "delete_project", project: project.id, stop_sessions: false, trash_directory: true });
+  expect(vi.mocked(daemon.request)).toHaveBeenLastCalledWith({ type: "delete_project", project: project.id, expected_path: project.path, stop_sessions: false, trash_directory: true });
   act(() => boxes()[1].click());
   expect(listed()).toContain("pinned");
   await submitDialog();
   expect(vi.mocked(daemon.request)).toHaveBeenLastCalledWith({
-    type: "delete_project", project: project.id, stop_sessions: false, trash_directory: true,
+    type: "delete_project", project: project.id, expected_path: project.path, stop_sessions: false, trash_directory: true,
     force_remove: [targetOf(LOCKED), targetOf(PINNED)],
   });
   // Without the folder nothing goes along, whatever was ticked for it.
   act(() => boxes()[0].click());
   await submitDialog();
-  expect(vi.mocked(daemon.request)).toHaveBeenLastCalledWith({ type: "delete_project", project: project.id, stop_sessions: false, trash_directory: false });
+  expect(vi.mocked(daemon.request)).toHaveBeenLastCalledWith({ type: "delete_project", project: project.id, expected_path: project.path, stop_sessions: false, trash_directory: false });
 });
 
 it("lists the worktrees an inspection held back as staying, and sends back its token, only with the folder", async () => {
@@ -1249,7 +1249,7 @@ it("lists the worktrees an inspection held back as staying, and sends back its t
   expect(sent(daemon, "delete_project")).toEqual([expect.objectContaining({ trash_directory: true, inspection: "token-2" })]);
   act(() => boxes()[0].click());
   await submitDialog();
-  expect(vi.mocked(daemon.request)).toHaveBeenLastCalledWith({ type: "delete_project", project: project.id, stop_sessions: false, trash_directory: false });
+  expect(vi.mocked(daemon.request)).toHaveBeenLastCalledWith({ type: "delete_project", project: project.id, expected_path: project.path, stop_sessions: false, trash_directory: false });
 });
 
 it("asks again what goes along once a project's removal with its folder is refused, holding Confirm for it, so that a retry carries out what is shown", async () => {
@@ -1283,7 +1283,7 @@ it("asks again what goes along once a project's removal with its folder is refus
   await submitDialog();
   const deletes = sent(daemon, "delete_project");
   expect(deletes).toHaveLength(2);
-  expect(deletes[1]).toEqual({ type: "delete_project", project: project.id, stop_sessions: false, trash_directory: true });
+  expect(deletes[1]).toEqual({ type: "delete_project", project: project.id, expected_path: project.path, stop_sessions: false, trash_directory: true });
 });
 
 /** The mark after the Trash option's label that says what else may go, when the lookup failed. */
@@ -1382,7 +1382,7 @@ it("forces no locked worktree once the Trash option is unticked after the locked
   expect(boxes()[1].checked).toBe(true);
   act(() => boxes()[0].click());
   await submitDialog();
-  expect(vi.mocked(daemon.request)).toHaveBeenLastCalledWith({ type: "delete_project", project: project.id, stop_sessions: false, trash_directory: false });
+  expect(vi.mocked(daemon.request)).toHaveBeenLastCalledWith({ type: "delete_project", project: project.id, expected_path: project.path, stop_sessions: false, trash_directory: false });
 });
 
 it.each([
@@ -1744,10 +1744,10 @@ describe("removing a project whose place has memory", () => {
     // The place it can be deleted later is named as a path through Settings.
     expect(document.querySelector("[role=alertdialog]")?.textContent).toContain("can be deleted later in Settings > Memory.");
     await submitDialog();
-    expect(sent(daemon, "delete_project")).toEqual([{ type: "delete_project", project: project.id, stop_sessions: false, trash_directory: false }]);
+    expect(sent(daemon, "delete_project")).toEqual([{ type: "delete_project", project: project.id, expected_path: project.path, stop_sessions: false, trash_directory: false }]);
     act(() => memoryOption()!.click());
     await submitDialog();
-    expect(sent(daemon, "delete_project").at(-1)).toEqual({ type: "delete_project", project: project.id, stop_sessions: false, trash_directory: false, delete_memory: true });
+    expect(sent(daemon, "delete_project").at(-1)).toEqual({ type: "delete_project", project: project.id, expected_path: project.path, stop_sessions: false, trash_directory: false, delete_memory: true });
   });
 
   it("leaves the option out when the place has no memory", async () => {
@@ -1765,7 +1765,7 @@ describe("removing a project whose place has memory", () => {
     expect(memoryOption()).toBeUndefined();
     expect(document.querySelector("[role=alertdialog]")?.textContent).not.toContain("memory");
     await submitDialog();
-    expect(sent(daemon, "delete_project")).toEqual([{ type: "delete_project", project: project.id, stop_sessions: false, trash_directory: false }]);
+    expect(sent(daemon, "delete_project")).toEqual([{ type: "delete_project", project: project.id, expected_path: project.path, stop_sessions: false, trash_directory: false }]);
   });
 
   it("leaves the option out while another project, of any workspace, is at the same place", async () => {

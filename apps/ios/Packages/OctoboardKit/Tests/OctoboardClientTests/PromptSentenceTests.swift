@@ -185,6 +185,14 @@ private let words = RequestSentence.Words(
     #expect(idle.request() == .deleteProject(.init(project: "p1", stopSessions: nil, trashDirectory: false)))
   }
 
+  @Test func thePathTheUserConfirmedIsSentWithTheRemoval() {
+    var plan = ProjectRemovalPlan(project: "p1", running: [])
+    plan.expectedPath = "/work/api"
+    #expect(
+      plan.request()
+        == .deleteProject(.init(project: "p1", expectedPath: "/work/api", stopSessions: nil, trashDirectory: false)))
+  }
+
   @Test func anInspectionsAnswerIsKeptForTheRemoval() throws {
     var plan = ProjectRemovalPlan(project: "p1", running: [])
     let reply = try event(

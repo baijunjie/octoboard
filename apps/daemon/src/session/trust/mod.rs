@@ -1144,6 +1144,7 @@ pub async fn confirm(
             &[],
         ));
     };
+    let _location = state.hold_project_location(project_id)?;
     let project = state.store.require_project(project_id)?;
 
     let directory = if trust_parent_dir {

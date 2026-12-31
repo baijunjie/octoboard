@@ -44,7 +44,7 @@ export const WORKSPACE_VERSIONS = versionsOf([
   ...forEachAgent((agent) => [`accounts.${agent}`, `launch.${agent}.model`, `launch.${agent}.effort`, `project_session_launch.${agent}.model`, `project_session_launch.${agent}.effort`]),
 ]);
 export const PROJECT_VERSIONS = versionsOf([
-  "name", "default_agent", "pinned", "tags", "description",
+  "name", "path", "default_agent", "pinned", "tags", "description",
   ...forEachAgent((agent) => [`accounts.${agent}`, `launch.${agent}.model`, `launch.${agent}.effort`]),
   ...GIT_WORKFLOW_ITEM_KEYS.map((item) => `git_workflow.${item}`),
   ...FIXTURE_PROVIDERS.flatMap(({ id, settings }) => settings.filter((setting) => setting.compatibility_with !== null).map((setting) => `launch.${id}.compatibility.${setting.id}`)),

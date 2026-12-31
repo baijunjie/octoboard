@@ -122,6 +122,7 @@ async fn dispatch(
         "list_projects" => reads::list_projects(state, &session, arguments).await,
         "list_workspaces" => reads::list_workspaces(state, &session),
         "add_project" => add_project(state, &session, arguments).await,
+        "migrate_project" => settings::migrate_project(state, &session, arguments).await,
         "update_project" => settings::update_project(state, &session, arguments).await,
         "get_workspace" => settings::get_workspace(state, &session),
         "update_workspace" => settings::update_workspace(state, &session, arguments).await,

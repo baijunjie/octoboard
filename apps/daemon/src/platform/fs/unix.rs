@@ -8,6 +8,39 @@ use std::path::{Path, PathBuf};
 
 use super::{AliasKind, EntryType, Identity, Links, Listed, Opens, Privacy, Stat};
 
+pub fn create_staging_dir(path: &Path) -> io::Result<()> {
+    std::fs::DirBuilder::new().mode(0o700).create(path)
+}
+
+pub fn copy_symlink(_entry: &Path, link: &Path, output: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(link, output)
+}
+
+/// Rename in one filesystem operation, refusing even an empty destination directory.
+pub fn move_directory_exclusive(from: &Path, to: &Path) -> io::Result<()> {
+    let from = std::ffi::CString::new(from.as_os_str().as_bytes())?;
+    let to = std::ffi::CString::new(to.as_os_str().as_bytes())?;
+    // SAFETY: Both strings are terminated and live until the call returns.
+    #[cfg(target_os = "macos")]
+    let result = unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) };
+    #[cfg(target_os = "linux")]
+    let result = unsafe {
+        libc::syscall(
+            libc::SYS_renameat2,
+            libc::AT_FDCWD,
+            from.as_ptr(),
+            libc::AT_FDCWD,
+            to.as_ptr(),
+            libc::RENAME_NOREPLACE,
+        )
+    };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
 pub(super) fn host_stat(path: &Path, links: Links) -> io::Result<Stat> {
     let metadata = match links {
         Links::Follow => std::fs::metadata(path)?,

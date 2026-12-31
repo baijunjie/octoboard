@@ -388,6 +388,14 @@ fn reconcile_project(
     observe: impl Fn(&Path) -> Option<Option<String>>,
 ) {
     if let Some(url) = observe(Path::new(&project.path)) {
+        let Ok(_location) = state.hold_project_location(&project.id) else {
+            return;
+        };
+        if !matches!(state.store.get_project(&project.id), Ok(Some(current)) if current.path == project.path)
+        {
+            return;
+        }
+
         record_remote_url(state, &project.id, url);
     }
 }

@@ -232,6 +232,16 @@ pub enum RequestBody {
     },
     UpdateProject {
         project: String,
+        /// Reassociate with an existing directory. The path cannot be cleared.
+        #[serde(default, deserialize_with = "present_option")]
+        #[cfg_attr(test, ts(optional), schemars(transform = super::schema::nullable))]
+        path: Option<Option<String>>,
+        /// Explicit approval to move this exact source folder to an absent path.
+        #[cfg_attr(test, ts(optional))]
+        move_from: Option<String>,
+        /// The migration result the user confirmed. A different result requires a fresh decision.
+        #[cfg_attr(test, ts(optional))]
+        migration_check: Option<String>,
         #[cfg_attr(test, ts(optional))]
         name: Option<String>,
         /// Absent leaves the project's default agent alone; an explicit `null` clears it, which is
@@ -281,6 +291,9 @@ pub enum RequestBody {
     },
     DeleteProject {
         project: String,
+        /// The path the user confirmed, to prevent a stale removal after migration.
+        #[cfg_attr(test, ts(optional))]
+        expected_path: Option<String>,
         /// Ends the project's running sessions first, as `archive_session` does, instead of
         /// refusing while there are any. Absent is false.
         #[serde(default)]
@@ -315,6 +328,9 @@ pub enum RequestBody {
     /// refused as `add_project` refuses a `local` path that is not an existing directory.
     DetectDirectoryAgent {
         path: String,
+        /// Inspect a migration destination for this project instead of detecting an agent.
+        #[cfg_attr(test, ts(optional))]
+        migration_project: Option<String>,
     },
     /// Whether the git remote `remote_url` can be read with the user's credentials, and which
     /// agent its top level is set up for, answered with `agent_detected` or, when it cannot be
@@ -2575,6 +2591,8 @@ pub enum RequestBody {
     /// client confirmation. Answered with `ack` after Git exits; commits and branch stay put.
     RestoreProjectChanges {
         project: String,
+        #[cfg_attr(test, ts(optional))]
+        expected_path: Option<String>,
     },
     /// The client's heartbeat: answered with `ack` and changes nothing, so that a client hears from
     /// the daemon within its heartbeat timeout even when nothing else happens.

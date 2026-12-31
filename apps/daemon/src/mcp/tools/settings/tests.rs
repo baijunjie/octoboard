@@ -1583,3 +1583,112 @@ async fn the_memory_switch_is_read_and_changed_through_the_tools() {
     assert_eq!(off["memory_enabled"], false);
     assert!(!state.store.memory_enabled().unwrap());
 }
+
+#[tokio::test]
+async fn project_migration_requires_explicit_hub_approval_even_with_automatic_session_approvals() {
+    use crate::mcp::test_support::{hub_session, project_session, wait_for_request};
+    use crate::protocol::{Event, SessionKind, SessionRequestAction};
+    use crate::session_request::{self, Edits};
+    use crate::test_support::{running, workspace_with_project_and_accounts};
+    use std::path::PathBuf;
+
+    let (state, dir) = workspace_with_project_and_accounts("migrate-project-approval");
+    let project = state.store.require_project("project-1").unwrap();
+    let source = PathBuf::from(&project.path);
+    let target = dir.join("target");
+    std::fs::create_dir(&source).unwrap();
+    std::fs::write(source.join("keep.txt"), "preserve").unwrap();
+    state.store.insert_session(&hub_session("a")).unwrap();
+    state
+        .store
+        .insert_session(&project_session("of-a", &project.workspace_id, Some("a")))
+        .unwrap();
+    state
+        .store
+        .insert_session(&project_session("loose", &project.workspace_id, None))
+        .unwrap();
+    state.store.set_auto_approve_session_requests(true).unwrap();
+    let _running = running(&state, "a");
+
+    let inspected = call(
+        &state,
+        "a",
+        "migrate_project",
+        &arguments(json!({
+            "project": project.id, "path": target, "inspect": true,
+        })),
+    )
+    .await
+    .unwrap();
+    assert_eq!(inspected["migration"], "missing");
+    assert_eq!(inspected["path"], target.to_string_lossy().as_ref());
+    assert!(session_request::pending_events(&state).is_empty());
+    for caller in ["of-a", "loose"] {
+        let message = refused(
+            &state,
+            caller,
+            "migrate_project",
+            json!({
+                "project": project.id, "path": target, "inspect": true,
+            }),
+        )
+        .await;
+        assert!(
+            message.contains("not a tool this session can call"),
+            "{message}"
+        );
+    }
+
+    for approve in [false, true] {
+        let waiting = {
+            let state = state.clone();
+            let input = arguments(json!({ "project": project.id, "path": target }));
+            tokio::spawn(async move { call(&state, "a", "migrate_project", &input).await })
+        };
+        let Event::SessionRequest {
+            request_id,
+            session,
+            kind: SessionKind::Project,
+            action: SessionRequestAction::MigrateProject,
+            project: Some(requested_project),
+            migration: Some(details),
+            ..
+        } = wait_for_request(&state, "a").await
+        else {
+            panic!("expected a pending project migration request");
+        };
+        assert_eq!(session, "a");
+        assert_eq!(requested_project, project.id);
+        assert_eq!(details.source, project.path);
+        assert_eq!(details.destination, target.to_string_lossy());
+        assert_eq!(details.check, "missing");
+        assert!(source.is_dir());
+        assert!(!target.try_exists().unwrap());
+        assert_eq!(
+            state.store.require_project(&project.id).unwrap().path,
+            project.path
+        );
+
+        session_request::answer(&state, &request_id, approve, Edits::default())
+            .await
+            .unwrap();
+        let result = waiting.await.unwrap();
+        if approve {
+            assert_eq!(result.unwrap()["path"], target.to_string_lossy().as_ref());
+        } else {
+            assert!(result.unwrap_err().to_string().contains("user refused"));
+            assert!(source.is_dir());
+            assert!(!target.try_exists().unwrap());
+        }
+    }
+
+    assert!(!source.try_exists().unwrap());
+    assert_eq!(
+        std::fs::read_to_string(target.join("keep.txt")).unwrap(),
+        "preserve"
+    );
+    assert_eq!(
+        state.store.require_project(&project.id).unwrap().path,
+        target.to_string_lossy()
+    );
+}

@@ -246,6 +246,21 @@ const editTaggedProject = [
   (ui: Ui) => projectActions(ui, tagged[0].name),
   (ui: Ui) => ui.press(ui.t("sidebar.project.edit")),
 ];
+const migrationProject = projectWith(tagged[0], { remote_url: "https://github.com/example/docs-site.git" });
+const migrationState = snapshotState({ workspaces: [workspace_], projects: [migrationProject, tagged[1]], sessions: [] });
+const existingMigrationDirectory = "/Users/dev/Projects/docs-site";
+const newMigrationDirectory = "/Users/dev/Projects/moved-docs-site";
+const emptyMigrationDirectory = "/Users/dev/Projects/docs-empty";
+const unknownMigrationDirectory = "/Users/dev/Projects/docs-working-copy";
+const physicalMigrationDirectory = "/Users/dev/Work/docs-site";
+const otherVolumeDirectory = "/Volumes/Archive/Projects/docs-site";
+const emptyOtherVolumeDirectory = "/Volumes/Archive/Projects/docs-empty";
+const migrateTaggedProject = (directory: string): Step[] => [
+  (ui) => projectActions(ui, migrationProject.name),
+  (ui) => ui.press(ui.t("sidebar.project.migrate")),
+  (ui) => ui.focus(ui.t("dialog.project.targetDirectory")),
+  (ui) => ui.type(directory),
+];
 
 // Long fields share one view: the textarea scrolls while both counters approach their limits.
 const nearLimitProject = projectOf("p-near-limit", workspace_.id,
@@ -1500,6 +1515,114 @@ export const dialogScenarios: Scenario[] = [
       (ui) => ui.press(ui.t("sidebar.session.archive")),
       (ui) => ui.confirm(),
     ],
+  },
+  {
+    id: "dialog-migrate-project-existing-directory",
+    group: "Projects",
+    category: "normal",
+    title: "Relink a project to a matching repository",
+    description: "The project was moved outside Octoboard. The new directory has the same repository remote and the confirmation updates the path.",
+    state: migrationState,
+    detections: {
+      [migrationProject.path]: { agent: null, directory_exists: false },
+      [existingMigrationDirectory]: { agent: null, directory_exists: true, migration: "matched" },
+    },
+    steps: [...migrateTaggedProject(existingMigrationDirectory), (ui) => ui.waitForControl(ui.t("dialog.project.relink"))],
+  },
+  {
+    id: "dialog-migrate-project-same-directory",
+    group: "Projects",
+    category: "normal",
+    title: "Use the physical path of the same directory",
+    description: "Both paths lead to the same project directory. The confirmation updates the path spelling.",
+    state: migrationState,
+    detections: { [physicalMigrationDirectory]: { agent: null, directory_exists: true, migration: "same" } },
+    steps: [...migrateTaggedProject(physicalMigrationDirectory), (ui) => ui.waitForText(ui.t("dialog.project.sameHint"))],
+  },
+  {
+    id: "dialog-migrate-project-move-directory",
+    group: "Projects",
+    category: "normal",
+    title: "Move a project into a new directory",
+    description: "The destination is available and the confirm button moves the project directory. The dialog names the effect on the files before saving.",
+    state: migrationState,
+    detections: { [newMigrationDirectory]: { agent: null, directory_exists: false, migration: "missing" } },
+    steps: [...migrateTaggedProject(newMigrationDirectory), (ui) => ui.waitForControl(ui.t("dialog.project.moveFiles"))],
+  },
+  {
+    id: "dialog-migrate-project-empty-directory",
+    group: "Projects",
+    category: "normal",
+    title: "Move a project into an existing empty directory",
+    description: "The selected directory is empty. The move uses this exact path.",
+    state: migrationState,
+    detections: { [emptyMigrationDirectory]: { agent: null, directory_exists: true, migration: "empty" } },
+    steps: [...migrateTaggedProject(emptyMigrationDirectory), (ui) => ui.waitForText(ui.t("dialog.project.emptyHint"))],
+  },
+  {
+    id: "dialog-migrate-project-copy-directory",
+    group: "Projects",
+    category: "normal",
+    title: "Copy a project into a new directory on another volume",
+    description: "The dialog describes creating missing directories and copying the files before moving the original directory to the system Trash.",
+    state: migrationState,
+    detections: { [otherVolumeDirectory]: { agent: null, directory_exists: false, migration: "copy" } },
+    steps: [
+      ...migrateTaggedProject(otherVolumeDirectory),
+      (ui) => ui.waitForText(ui.t("dialog.project.moveHint")),
+      (ui) => ui.waitForText(ui.t("dialog.project.copyHint")),
+    ],
+  },
+  {
+    id: "dialog-migrate-project-copy-empty-directory",
+    group: "Projects",
+    category: "normal",
+    title: "Copy a project into an existing empty directory on another volume",
+    description: "The dialog shows that the copy uses the selected empty directory and sends the original to the system Trash after verification.",
+    state: migrationState,
+    detections: { [emptyOtherVolumeDirectory]: { agent: null, directory_exists: true, migration: "copy_empty" } },
+    steps: [
+      ...migrateTaggedProject(emptyOtherVolumeDirectory),
+      (ui) => ui.waitForText(ui.t("dialog.project.emptyHint")),
+      (ui) => ui.waitForText(ui.t("dialog.project.copyHint")),
+    ],
+  },
+  {
+    id: "dialog-migrate-project-running-session",
+    group: "Projects",
+    category: "exceptional",
+    title: "A project with a running session",
+    description: "The target is available. The dialog explains why the Move files button is disabled while the project has an active session.",
+    state: snapshotState({
+      workspaces: [workspace_],
+      projects: [migrationProject, tagged[1]],
+      sessions: [sessionOf("s-docs-running", workspace_.id, migrationProject.id, "Review the guide", "working")],
+    }),
+    detections: { [newMigrationDirectory]: { agent: null, directory_exists: false, migration: "missing" } },
+    steps: [
+      ...migrateTaggedProject(newMigrationDirectory),
+      (ui) => ui.waitForText(ui.t("dialog.project.moveHint")),
+      (ui) => ui.waitForText(ui.t("daemon.project_has_running_sessions")),
+    ],
+  },
+  {
+    id: "dialog-migrate-project-occupied-directory",
+    group: "Projects",
+    category: "exceptional",
+    title: "A destination already associated with a project",
+    description: "The selected directory belongs to Billing Service in this workspace. The dialog prevents the migration.",
+    state: migrationState,
+    steps: [...migrateTaggedProject(tagged[1].path), (ui) => ui.waitForText(ui.t("dialog.project.occupiedHint"))],
+  },
+  {
+    id: "dialog-migrate-project-unknown-directory",
+    group: "Projects",
+    category: "exceptional",
+    title: "A destination with unverified contents",
+    description: "The directory contains files and could not be verified. Updating the path requires explicit confirmation.",
+    state: migrationState,
+    detections: { [unknownMigrationDirectory]: { agent: null, directory_exists: true, migration: "unknown" } },
+    steps: [...migrateTaggedProject(unknownMigrationDirectory), (ui) => ui.waitForText(ui.t("dialog.project.unknownHint"))],
   },
   {
     ...dialogFixture,

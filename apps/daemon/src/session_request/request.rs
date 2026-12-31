@@ -69,6 +69,7 @@ pub(crate) enum Ask {
     Change(Change),
     ScheduledTask(TaskChange),
     Extension(Box<ExtensionChange>),
+    Migration(Box<crate::protocol::ProjectMigration>, u64),
 }
 
 /// One request: what the dialog is told of it, and what an approval does.
@@ -130,6 +131,7 @@ impl Request {
             Ask::Change(change) => change.tool(),
             Ask::ScheduledTask(change) => change.tool,
             Ask::Extension(change) => change.tool,
+            Ask::Migration(..) => "migrate_project",
         }
     }
 
@@ -141,6 +143,7 @@ impl Request {
             Ask::Change(change) => change.what(),
             Ask::ScheduledTask(change) => change.what(),
             Ask::Extension(change) => change.what(),
+            Ask::Migration(..) => "project migration",
         }
     }
 
@@ -150,6 +153,7 @@ impl Request {
             Ask::Session(Action::ClaimBranches { .. })
             | Ask::Change(_)
             | Ask::ScheduledTask(_)
+            | Ask::Migration(..)
             | Ask::Extension(_) => DO_NOT_ASK_AGAIN_TO_CHANGE,
             Ask::Session(_) => DO_NOT_ASK_AGAIN,
         }
@@ -171,6 +175,7 @@ impl Request {
             Ask::Change(_) => "nothing was changed",
             Ask::ScheduledTask(change) => change.untouched(),
             Ask::Extension(_) => "nothing was changed",
+            Ask::Migration(..) => "the migration was not completed",
         }
     }
 
@@ -181,6 +186,7 @@ impl Request {
     pub(super) fn replaces(&self, other: &Request) -> bool {
         self.session == other.session
             && match (&self.ask, &other.ask) {
+                (Ask::Migration(..), Ask::Migration(..)) => self.project == other.project,
                 (Ask::Session(_), Ask::Session(_)) => true,
                 (Ask::Change(this), Ask::Change(that)) => this.same_change(that),
                 (Ask::ScheduledTask(this), Ask::ScheduledTask(that)) => {
@@ -199,6 +205,9 @@ impl Request {
     pub(super) fn approval_slot(&self) -> String {
         match &self.ask {
             Ask::Session(_) => self.session.clone(),
+            Ask::Migration(..) => {
+                Self::approval_slot_of(&self.session, &format!("migration:{:?}", self.project))
+            }
             Ask::Change(change) => Self::approval_slot_of(&self.session, &change.slot()),
             // A create has no slot of its own: each is carried out apart from the others.
             Ask::ScheduledTask(change) => Self::approval_slot_of(
@@ -230,6 +239,7 @@ impl Request {
         let mut compatibility = BTreeMap::new();
         let mut scheduled_task = None;
         let mut extension = None;
+        let mut migration = None;
         let mut prompt = None;
         let action = match &self.ask {
             Ask::Change(change) => {
@@ -250,6 +260,10 @@ impl Request {
                 scheduled_task = Some(change.asked.clone());
                 prompt = change.prompt.clone();
                 change.action
+            }
+            Ask::Migration(details, _) => {
+                migration = Some(details.clone());
+                SessionRequestAction::MigrateProject
             }
             Ask::Extension(change) => {
                 extension = Some(change.asked.clone());
@@ -313,6 +327,7 @@ impl Request {
             compatibility,
             scheduled_task,
             extension: extension.map(Box::new),
+            migration,
             prompt,
             requested_at: self.requested_at,
         }

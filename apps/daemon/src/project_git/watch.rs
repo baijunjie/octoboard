@@ -272,7 +272,7 @@ impl Watch {
             .filter(|(project, held, dirs, on_disk)| {
                 inner.held(&project.id) == held.as_ref()
                     && !(held.as_ref() == Some(dirs) && inner.settled(dirs, on_disk))
-                    && matches!(state.store.get_project(&project.id), Ok(Some(_)))
+                    && matches!(state.store.get_project(&project.id), Ok(Some(current)) if current.path == project.path)
             })
             .map(|(project, _, dirs, on_disk)| {
                 let relaid = inner.held(&project.id) != Some(&dirs);

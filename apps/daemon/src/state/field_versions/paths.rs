@@ -159,7 +159,14 @@ pub(crate) fn workspace_paths(workspace: &Workspace) -> Paths {
 pub(crate) fn project_paths(project: &Project) -> Paths {
     let value = json(project);
     let mut paths = Paths::new();
-    for name in ["name", "default_agent", "pinned", "tags", "description"] {
+    for name in [
+        "name",
+        "path",
+        "default_agent",
+        "pinned",
+        "tags",
+        "description",
+    ] {
         field(&mut paths, &value, name, &[name]);
     }
     per_agent(&mut paths, &value, "accounts");

@@ -329,6 +329,27 @@ export const noticeScenarios: Scenario[] = [
     })),
   },
   {
+    id: "session-request-migrate-project",
+    group: TRUST,
+    category: "normal",
+    title: "Request to migrate a project directory",
+    description: "The hub session asks to move Website. Review the source and destination paths before approving the file move.",
+    state: snapshotState({
+      workspaces: [workspace_],
+      projects: [web],
+      sessions: [{ ...SAMPLE.hubSession, status: "waiting_user" }],
+      sessionRequests: [requestOf({
+        action: "migrate_project",
+        session: SAMPLE.hubSession.id,
+        kind: "project",
+        workspace: workspace_.id,
+        project: web.id,
+        agent: SAMPLE.hubSession.agent,
+        migration: { source: web.path, destination: "/Users/dev/Projects/website", check: "missing" },
+      })],
+    }),
+  },
+  {
     id: "session-request-switch",
     group: TRUST,
     category: "normal",

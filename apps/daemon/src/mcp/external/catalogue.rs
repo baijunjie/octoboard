@@ -24,7 +24,7 @@ const CONTROL: &[(&str, &str)] = &[
     ("bind_session", "Choose the parent a session reports to."),
     ("delete_session", "Permanently delete an archived session."),
     ("list_agent_models", "Get the available models and efforts for an agent and account."),
-    ("answer_session_request", "Approve or decline a pending request as the user. Get its request_id from list_session_requests first."),
+    ("answer_session_request", "Approve or decline one pending agent request as the user. Review list_session_requests first. Pass its request_id and approve. For migrate_project this accepts or rejects the exact migration shown. If the request has expired or was replaced, list requests again."),
     ("list_pages", "Read the report pages of a session, oldest first."),
     ("get_question_set", "Read the pending Questions card for a session. The question_set field is null when none is open."),
     ("submit_question_set", "Answer the current Questions card as the user. Pass the question_set ID and a data object keyed by field name."),
@@ -141,7 +141,7 @@ fn catalogue() -> Vec<Tool> {
         tool("list_projects", "List project IDs, names and workspaces. Filter by workspace ID.", json!({
             "type":"object","properties":{"workspace":{"type":"string"}},"additionalProperties":false
         })),
-        tool("list_session_requests", "List pending requests that need a user decision, oldest first.", empty.clone()),
+        tool("list_session_requests", "List pending agent approvals, oldest first. Review the requesting session, action and details before calling answer_session_request. For migrate_project review migration.source, destination and check: missing/empty moves files, copy/copy_empty copies and verifies before trashing the source, same/matched/different/unknown only relinks. Verify different or unknown targets with the user. Questions cards use get_question_set and interactive prompts use get_session.", empty.clone()),
         tool("get_settings", "Get user settings and field versions.", empty),
         tool("send_message", "Send text as the user to any running session, with no parent or sender header.", json!({
             "type":"object","properties":{"session":{"type":"string"},"text":{"type":"string","minLength":1}},
@@ -187,6 +187,13 @@ fn catalogue() -> Vec<Tool> {
             .clone();
         schema.as_object_mut().unwrap().remove("description");
         schema["properties"].as_object_mut().unwrap().remove("type");
+        // Reassigning a project's directory changes its trust and memory scope.
+        if name == "update_project" {
+            let fields = schema["properties"].as_object_mut().unwrap();
+            fields.remove("path");
+            fields.remove("move_from");
+            fields.remove("migration_check");
+        }
         schema["required"]
             .as_array_mut()
             .unwrap()

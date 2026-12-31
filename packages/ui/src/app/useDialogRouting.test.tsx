@@ -433,3 +433,40 @@ it("keeps a held confirmation back when an alert is reported in the commit that 
   act(() => errorAlerts.acknowledge());
   expect(hook.shown()).toBe(website);
 });
+
+const projectDialogKinds = [
+  "delete-project", "restore-project-changes", "pull-merge-project-branch", "project-memory", "migrate-project",
+] as const;
+
+it.each(projectDialogKinds)("closes %s when the project moves to another directory", (kind) => {
+  const hook = mountWithState();
+  const project = projectOf("website", first.id, "website");
+  const dialog = kind === "pull-merge-project-branch"
+    ? { kind, project, ahead: 1, behind: 1 }
+    : { kind, project };
+  hook.open(dialog);
+  expect(hook.shown()).toBe(dialog);
+
+  const updateProject = (name: string, path: string) =>
+    act(() => hook.daemon.store.setState((state) => ({
+      projects: new Map(state.projects).set(project.id, { ...project, name, path }),
+    })));
+  updateProject("Renamed", project.path);
+  expect(hook.shown()).toBe(dialog);
+  updateProject("Renamed", "/code/moved");
+  expect(hook.shown()).toBeUndefined();
+});
+
+it("drops a queued merge confirmation when the project moves before it opens", () => {
+  const hook = mountWithState();
+  hook.open(edit);
+  hook.openWhenFree(website, api);
+  const project = projectOf("website", first.id, "Website", { path: "/code/moved" });
+  act(() => hook.daemon.store.setState((state) => ({
+    projects: new Map(state.projects).set(project.id, project),
+  })));
+  hook.close();
+
+  expect(hook.shown()).toBe(api);
+  expect(hook.rendered).not.toContain(website);
+});

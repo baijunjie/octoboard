@@ -2950,6 +2950,7 @@ export type Event = {
    * Left out for every other action.
    */
   extension?: ExtensionAsked,
+  migration?: ProjectMigration,
   /**
    * The text the requesting agent wrote for the request, verbatim: for `start`, its brief
    * as handed to the new session; for `handoff`, its note to the receiving session; for
@@ -2987,6 +2988,10 @@ export type Event = {
    * Whether the local directory exists; absent for a remote repository probe.
    */
   directory_exists?: boolean,
+  /**
+   * The destination classification, only for a project migration inspection.
+   */
+  migration?: string,
 }
 | {
   "type": "agent_models",
@@ -5935,6 +5940,15 @@ export type ProjectAccountRef = {
 };
 
 /**
+ * The paths and inspection result to show before executing an agent's migration request.
+ */
+export type ProjectMigration = {
+  source: string,
+  destination: string,
+  check: string,
+};
+
+/**
  * The choice for the project at `project` of the document's workspace at `workspace`, both indexes
  * into the document as it was sent.
  */
@@ -6718,6 +6732,18 @@ export type Request = {
   | {
   "type": "update_project",
   project: string,
+  /**
+   * Reassociate with an existing directory. The path cannot be cleared.
+   */
+  path?: string | null,
+  /**
+   * Explicit approval to move this exact source folder to an absent path.
+   */
+  move_from?: string,
+  /**
+   * The migration result the user confirmed. A different result requires a fresh decision.
+   */
+  migration_check?: string,
   name?: string,
   /**
    * Absent leaves the project's default agent alone; an explicit `null` clears it, which is
@@ -6770,6 +6796,10 @@ export type Request = {
   "type": "delete_project",
   project: string,
   /**
+   * The path the user confirmed, to prevent a stale removal after migration.
+   */
+  expected_path?: string,
+  /**
    * Ends the project's running sessions first, as `archive_session` does, instead of
    * refusing while there are any. Absent is false.
    */
@@ -6803,6 +6833,10 @@ export type Request = {
   | {
   "type": "detect_directory_agent",
   path: string,
+  /**
+   * Inspect a migration destination for this project instead of detecting an agent.
+   */
+  migration_project?: string,
 }
   | {
   "type": "probe_git_remote",
@@ -8108,6 +8142,7 @@ export type Request = {
   | {
   "type": "restore_project_changes",
   project: string,
+  expected_path?: string,
 }
   | {
   "type": "ping"
@@ -8318,6 +8353,18 @@ export type RequestBody = {
 | {
   "type": "update_project",
   project: string,
+  /**
+   * Reassociate with an existing directory. The path cannot be cleared.
+   */
+  path?: string | null,
+  /**
+   * Explicit approval to move this exact source folder to an absent path.
+   */
+  move_from?: string,
+  /**
+   * The migration result the user confirmed. A different result requires a fresh decision.
+   */
+  migration_check?: string,
   name?: string,
   /**
    * Absent leaves the project's default agent alone; an explicit `null` clears it, which is
@@ -8370,6 +8417,10 @@ export type RequestBody = {
   "type": "delete_project",
   project: string,
   /**
+   * The path the user confirmed, to prevent a stale removal after migration.
+   */
+  expected_path?: string,
+  /**
    * Ends the project's running sessions first, as `archive_session` does, instead of
    * refusing while there are any. Absent is false.
    */
@@ -8403,6 +8454,10 @@ export type RequestBody = {
 | {
   "type": "detect_directory_agent",
   path: string,
+  /**
+   * Inspect a migration destination for this project instead of detecting an agent.
+   */
+  migration_project?: string,
 }
 | {
   "type": "probe_git_remote",
@@ -9708,6 +9763,7 @@ export type RequestBody = {
 | {
   "type": "restore_project_changes",
   project: string,
+  expected_path?: string,
 }
 | {
   "type": "ping"
@@ -10505,7 +10561,7 @@ export type SessionRecordPresence = "present" | "absent" | "unknown";
 /**
  * What approving a `session_request` does.
  */
-export type SessionRequestAction = "start" | "reopen" | "resume" | "resume_record" | "claim_branches" | "switch" | "handoff" | "create_scheduled_task" | "update_scheduled_task" | "set_scheduled_task_enabled" | "delete_scheduled_task" | "run_scheduled_task" | "add_extension_marketplace" | "remove_extension_marketplace" | "install_marketplace_plugin" | "import_extension" | "install_extension_update" | "set_extension_auto_update" | "set_extension_enabled" | "delete_extension" | "set_extension_rules" | "create_connector" | "update_connector" | "update_plugin_server" | "sign_in_connector";
+export type SessionRequestAction = "migrate_project" | "start" | "reopen" | "resume" | "resume_record" | "claim_branches" | "switch" | "handoff" | "create_scheduled_task" | "update_scheduled_task" | "set_scheduled_task_enabled" | "delete_scheduled_task" | "run_scheduled_task" | "add_extension_marketplace" | "remove_extension_marketplace" | "install_marketplace_plugin" | "import_extension" | "install_extension_update" | "set_extension_auto_update" | "set_extension_enabled" | "delete_extension" | "set_extension_rules" | "create_connector" | "update_connector" | "update_plugin_server" | "sign_in_connector";
 
 /**
  * Why a `session_request` stopped waiting.

@@ -5669,6 +5669,12 @@ extension ControlInput {
 
     public struct UpdateProject: Codable, Equatable, Sendable {
       public var project: String
+      /// Reassociate with an existing directory. The path cannot be cleared.
+      public var path: Tristate<String>
+      /// Explicit approval to move this exact source folder to an absent path.
+      public var moveFrom: String?
+      /// The migration result the user confirmed. A different result requires a fresh decision.
+      public var migrationCheck: String?
       public var name: String?
       /// Absent leaves the project's default agent alone; an explicit `null` clears it, which is
       /// how the project goes back to following the workspace's project session agent (else its
@@ -5701,8 +5707,11 @@ extension ControlInput {
       /// `write_conflict`, applying nothing.
       public var baseVersions: [String: Int]?
 
-      public init(project: String, name: String? = nil, defaultAgent: Tristate<ControlInput.Agent> = .absent, accounts: [String: ControlInput.ProjectAccount?]? = nil, launch: [String: ControlInput.LaunchChange]? = nil, pinned: Bool? = nil, tags: [String]? = nil, description: Tristate<String> = .absent, gitWorkflow: ControlInput.GitWorkflowOverrideChanges? = nil, baseVersions: [String: Int]? = nil) {
+      public init(project: String, path: Tristate<String> = .absent, moveFrom: String? = nil, migrationCheck: String? = nil, name: String? = nil, defaultAgent: Tristate<ControlInput.Agent> = .absent, accounts: [String: ControlInput.ProjectAccount?]? = nil, launch: [String: ControlInput.LaunchChange]? = nil, pinned: Bool? = nil, tags: [String]? = nil, description: Tristate<String> = .absent, gitWorkflow: ControlInput.GitWorkflowOverrideChanges? = nil, baseVersions: [String: Int]? = nil) {
         self.project = project
+        self.path = path
+        self.moveFrom = moveFrom
+        self.migrationCheck = migrationCheck
         self.name = name
         self.defaultAgent = defaultAgent
         self.accounts = accounts
@@ -5716,6 +5725,9 @@ extension ControlInput {
 
       enum CodingKeys: String, CodingKey {
         case project
+        case path
+        case moveFrom = "move_from"
+        case migrationCheck = "migration_check"
         case name
         case defaultAgent = "default_agent"
         case accounts
@@ -5730,6 +5742,9 @@ extension ControlInput {
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.project = try container.decode(String.self, forKey: .project)
+        self.path = try container.decodeTristate(String.self, forKey: .path)
+        self.moveFrom = try container.decodeIfPresent(String.self, forKey: .moveFrom)
+        self.migrationCheck = try container.decodeIfPresent(String.self, forKey: .migrationCheck)
         self.name = try container.decodeIfPresent(String.self, forKey: .name)
         self.defaultAgent = try container.decodeTristate(ControlInput.Agent.self, forKey: .defaultAgent)
         self.accounts = try container.decodeIfPresent([String: ControlInput.ProjectAccount?].self, forKey: .accounts)
@@ -5744,6 +5759,9 @@ extension ControlInput {
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(project, forKey: .project)
+        try container.encodeTristate(path, forKey: .path)
+        try container.encodeIfPresent(moveFrom, forKey: .moveFrom)
+        try container.encodeIfPresent(migrationCheck, forKey: .migrationCheck)
         try container.encodeIfPresent(name, forKey: .name)
         try container.encodeTristate(defaultAgent, forKey: .defaultAgent)
         try container.encodeIfPresent(accounts, forKey: .accounts)
@@ -5758,6 +5776,8 @@ extension ControlInput {
 
     public struct DeleteProject: Codable, Equatable, Sendable {
       public var project: String
+      /// The path the user confirmed, to prevent a stale removal after migration.
+      public var expectedPath: String?
       /// Ends the project's running sessions first, as `archive_session` does, instead of
       /// refusing while there are any. Absent is false.
       public var stopSessions: Bool?
@@ -5775,8 +5795,9 @@ extension ControlInput {
       /// Absent is false, which keeps it: `list_orphaned_memories` finds it afterwards.
       public var deleteMemory: Bool?
 
-      public init(project: String, stopSessions: Bool? = nil, trashDirectory: Bool? = nil, forceRemove: [ControlInput.SessionBranchTarget]? = nil, inspection: String? = nil, deleteMemory: Bool? = nil) {
+      public init(project: String, expectedPath: String? = nil, stopSessions: Bool? = nil, trashDirectory: Bool? = nil, forceRemove: [ControlInput.SessionBranchTarget]? = nil, inspection: String? = nil, deleteMemory: Bool? = nil) {
         self.project = project
+        self.expectedPath = expectedPath
         self.stopSessions = stopSessions
         self.trashDirectory = trashDirectory
         self.forceRemove = forceRemove
@@ -5786,6 +5807,7 @@ extension ControlInput {
 
       enum CodingKeys: String, CodingKey {
         case project
+        case expectedPath = "expected_path"
         case stopSessions = "stop_sessions"
         case trashDirectory = "trash_directory"
         case forceRemove = "force_remove"
@@ -5796,6 +5818,7 @@ extension ControlInput {
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.project = try container.decode(String.self, forKey: .project)
+        self.expectedPath = try container.decodeIfPresent(String.self, forKey: .expectedPath)
         self.stopSessions = try container.decodeIfPresent(Bool.self, forKey: .stopSessions)
         self.trashDirectory = try container.decodeIfPresent(Bool.self, forKey: .trashDirectory)
         self.forceRemove = try container.decodeIfPresent([ControlInput.SessionBranchTarget].self, forKey: .forceRemove)
@@ -5806,6 +5829,7 @@ extension ControlInput {
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(project, forKey: .project)
+        try container.encodeIfPresent(expectedPath, forKey: .expectedPath)
         try container.encodeIfPresent(stopSessions, forKey: .stopSessions)
         try container.encodeIfPresent(trashDirectory, forKey: .trashDirectory)
         try container.encodeIfPresent(forceRemove, forKey: .forceRemove)
@@ -5840,23 +5864,29 @@ extension ControlInput {
     /// refused as `add_project` refuses a `local` path that is not an existing directory.
     public struct DetectDirectoryAgent: Codable, Equatable, Sendable {
       public var path: String
+      /// Inspect a migration destination for this project instead of detecting an agent.
+      public var migrationProject: String?
 
-      public init(path: String) {
+      public init(path: String, migrationProject: String? = nil) {
         self.path = path
+        self.migrationProject = migrationProject
       }
 
       enum CodingKeys: String, CodingKey {
         case path
+        case migrationProject = "migration_project"
       }
 
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.path = try container.decode(String.self, forKey: .path)
+        self.migrationProject = try container.decodeIfPresent(String.self, forKey: .migrationProject)
       }
 
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(path, forKey: .path)
+        try container.encodeIfPresent(migrationProject, forKey: .migrationProject)
       }
     }
 
@@ -11629,23 +11659,28 @@ extension ControlInput {
     /// client confirmation. Answered with `ack` after Git exits; commits and branch stay put.
     public struct RestoreProjectChanges: Codable, Equatable, Sendable {
       public var project: String
+      public var expectedPath: String?
 
-      public init(project: String) {
+      public init(project: String, expectedPath: String? = nil) {
         self.project = project
+        self.expectedPath = expectedPath
       }
 
       enum CodingKeys: String, CodingKey {
         case project
+        case expectedPath = "expected_path"
       }
 
       public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.project = try container.decode(String.self, forKey: .project)
+        self.expectedPath = try container.decodeIfPresent(String.self, forKey: .expectedPath)
       }
 
       public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(project, forKey: .project)
+        try container.encodeIfPresent(expectedPath, forKey: .expectedPath)
       }
     }
 

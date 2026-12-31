@@ -345,7 +345,7 @@ it("restores only the confirmed project and reports success", async () => {
   const { daemon, project } = await openRestoreConfirmation();
   const dialog = document.querySelector('[role="alertdialog"]')!;
   await act(async () => dialog.querySelector("form")!.requestSubmit());
-  expect(daemon.request).toHaveBeenCalledWith({ type: "restore_project_changes", project: project.id });
+  expect(daemon.request).toHaveBeenCalledWith({ type: "restore_project_changes", project: project.id, expected_path: project.path });
   expect(daemon.showNotice).toHaveBeenCalledWith("File changes restored");
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 });

@@ -97,5 +97,8 @@ private func status(_ fields: [String: any Sendable] = [:]) throws -> ControlOut
     #expect(ProjectGit.push("p1") == .pushProjectBranch(.init(project: "p1")))
     #expect(ProjectGit.switchBranch("p1", to: "dev") == .switchProjectBranch(.init(project: "p1", branch: "dev")))
     #expect(ProjectGit.restoreChanges("p1") == .restoreProjectChanges(.init(project: "p1")))
+    #expect(
+      ProjectGit.restoreChanges("p1", expectedPath: "/work/api")
+        == .restoreProjectChanges(.init(project: "p1", expectedPath: "/work/api")))
   }
 }

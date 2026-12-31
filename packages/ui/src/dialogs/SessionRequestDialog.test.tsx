@@ -1360,3 +1360,47 @@ it("refuses a sign-in without opening a browser", async () => {
   expect(dialog.sent()).toEqual([{ type: "answer_session_request", request_id: workspaceRequest.requestId, approve: false }]);
   expect(open).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["matched", "Update path"],
+  ["empty", "Move files"],
+  ["copy", "Copy and migrate"],
+  ["copy_empty", "Copy and migrate"],
+] as const)("shows both paths and the action before approving a %s migration", async (check, confirm) => {
+  const asked: SessionRequest = {
+    ...workspaceRequest,
+    action: "migrate_project",
+    kind: "project",
+    project: "p-1",
+    migration: { source: "/code/original", destination: "/code/target", check },
+  };
+  const dialog = mountPendingQuestionDialog({ sessionRequests: [asked] }, ack);
+  expect(dialog.onScreen()).toBe(true);
+  expect(dialogText()).toContain("/code/original");
+  expect(dialogText()).toContain("/code/target");
+  if (check === "copy" || check === "copy_empty") {
+    expect(dialogText()).toContain(check === "copy_empty"
+      ? "This directory is empty. Move the project files directly into it."
+      : "Create any missing directories, then move the project files here.");
+    expect(dialogText()).toContain("Across volumes, files are copied and verified before the original directory goes to");
+  }
+  expect(answers(dialog)).toEqual([]);
+
+  expect(findButton(confirm)?.disabled).toBe(false);
+  await pressButton(confirm);
+  expect(answers(dialog)).toEqual([{ type: "answer_session_request", request_id: asked.requestId, approve: true }]);
+});
+
+it("can refuse a project migration without editing the source or destination", async () => {
+  const asked: SessionRequest = {
+    ...workspaceRequest,
+    action: "migrate_project",
+    kind: "project",
+    project: "p-1",
+    migration: { source: "/code/original", destination: "/code/target", check: "missing" },
+  };
+  const dialog = mountPendingQuestionDialog({ sessionRequests: [asked] }, ack);
+  expect(findButton("Refuse")?.disabled).toBe(false);
+  await pressButton("Refuse");
+  expect(answers(dialog)).toEqual([{ type: "answer_session_request", request_id: asked.requestId, approve: false }]);
+});

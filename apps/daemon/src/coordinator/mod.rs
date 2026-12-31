@@ -333,6 +333,9 @@ async fn handle_inner(
 
         RequestBody::UpdateProject {
             project: id,
+            path,
+            move_from,
+            migration_check,
             name,
             default_agent,
             accounts,
@@ -347,6 +350,9 @@ async fn handle_inner(
                 state,
                 &id,
                 ProjectChanges {
+                    path,
+                    move_from,
+                    migration_check,
                     name,
                     default_agent,
                     accounts: accounts
@@ -370,12 +376,19 @@ async fn handle_inner(
 
         RequestBody::DeleteProject {
             project: id,
+            expected_path,
             stop_sessions,
             trash_directory,
             force_remove,
             inspection,
             delete_memory,
         } => {
+            let _location = state.hold_project_location(&id)?;
+            if let Some(expected) = expected_path {
+                if state.store.require_project(&id)?.path != expected {
+                    return Err(crate::state::project_busy());
+                }
+            }
             delete_project(
                 state,
                 id,
@@ -407,8 +420,22 @@ async fn handle_inner(
             }))
         }
 
-        RequestBody::DetectDirectoryAgent { path } => {
+        RequestBody::DetectDirectoryAgent {
+            path,
+            migration_project,
+        } => {
             let directory = absolute_path(&path)?;
+            if let Some(id) = migration_project {
+                let project = state.store.require_project(&id)?;
+                let (exists, migration) =
+                    projects::inspect_destination(state, project, directory).await?;
+                return Ok(Some(Event::AgentDetected {
+                    id: request_id,
+                    agent: None,
+                    directory_exists: Some(exists),
+                    migration: Some(migration.to_owned()),
+                }));
+            }
             let detecting = state.clone();
             let (agent, directory_exists) = tokio::task::spawn_blocking(move || {
                 let directory_exists = hostfs::directory_exists_or_creatable(&directory)?;
@@ -424,6 +451,7 @@ async fn handle_inner(
                 id: request_id,
                 agent,
                 directory_exists: Some(directory_exists),
+                migration: None,
             }))
         }
 
@@ -449,6 +477,7 @@ async fn handle_inner(
                 id: request_id,
                 agent: detected.filter(|agent| agent_is_available(state, *agent)),
                 directory_exists: None,
+                migration: None,
             }))
         }
 
@@ -1540,6 +1569,10 @@ async fn handle_inner(
             local,
             version,
         } => {
+            let _location = project
+                .as_deref()
+                .map(|id| state.hold_project_location(id))
+                .transpose()?;
             let scope = memory::requests::scope(state, workspace, project)?;
             let draft = crate::protocol::MemoryDraft {
                 summary,
@@ -1555,12 +1588,20 @@ async fn handle_inner(
             project,
             memory: id,
         } => {
+            let _location = project
+                .as_deref()
+                .map(|id| state.hold_project_location(id))
+                .transpose()?;
             let scope = memory::requests::scope(state, workspace, project)?;
             memory::requests::delete(state, &scope, &id)?;
             Ok(None)
         }
 
         RequestBody::DeleteMemories { workspace, project } => {
+            let _location = project
+                .as_deref()
+                .map(|id| state.hold_project_location(id))
+                .transpose()?;
             let scope = memory::requests::scope(state, workspace, project)?;
             memory::requests::delete_all(state, &scope)?;
             Ok(None)
@@ -1797,6 +1838,7 @@ async fn handle_inner(
         }
 
         RequestBody::PullProjectBranch { project, merge } => {
+            let _location = state.hold_project_location(&project)?;
             let project = state.store.require_project(&project)?;
             let outcome = project_git::pull::pull_project_now(state, project, merge)
                 .await
@@ -1808,6 +1850,7 @@ async fn handle_inner(
         }
 
         RequestBody::RefreshProjectGitStatus { project } => {
+            let _location = state.hold_project_location(&project)?;
             let project = state.store.require_project(&project)?;
             let status = project_git::status::recheck_project_now(state, project).await;
             Ok(Some(Event::ProjectGitRechecked {
@@ -1959,6 +2002,7 @@ async fn handle_inner(
         }
 
         RequestBody::PushProjectBranch { project } => {
+            let _location = state.hold_project_location(&project)?;
             let project = state.store.require_project(&project)?;
             let state = Arc::clone(state);
             tokio::task::spawn_blocking(move || {
@@ -1969,6 +2013,7 @@ async fn handle_inner(
         }
 
         RequestBody::SwitchProjectBranch { project, branch } => {
+            let _location = state.hold_project_location(&project)?;
             let project = state.store.require_project(&project)?;
             let state = Arc::clone(state);
             tokio::task::spawn_blocking(move || {
@@ -1978,8 +2023,15 @@ async fn handle_inner(
             Ok(None)
         }
 
-        RequestBody::RestoreProjectChanges { project } => {
+        RequestBody::RestoreProjectChanges {
+            project,
+            expected_path,
+        } => {
+            let _location = state.hold_project_location(&project)?;
             let project = state.store.require_project(&project)?;
+            if expected_path.is_some_and(|expected| expected != project.path) {
+                return Err(crate::state::project_busy());
+            }
             let state = Arc::clone(state);
             tokio::task::spawn_blocking(move || {
                 project_git::restore::restore_project(&state, &project)

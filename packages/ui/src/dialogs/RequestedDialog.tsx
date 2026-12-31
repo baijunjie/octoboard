@@ -21,6 +21,7 @@ import { UnbindSessionDialog } from "./confirmations/UnbindSessionDialog";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 import type { DialogRequest } from "./dialogRequest";
 import { HandoffDialog } from "./HandoffDialog";
+import { MigrateProjectDialog } from "./MigrateProjectDialog";
 import { ProjectDialog } from "./ProjectDialog";
 import { SessionDialog } from "./SessionDialog";
 import { SessionModelDialog } from "./SessionModelDialog";
@@ -83,6 +84,8 @@ export function RequestedDialog({
       return <DeleteWorkspaceDialog workspace={dialog.workspace} onClose={onClose} />;
     case "new-project":
       return <ProjectDialog workspaceId={dialog.workspace.id} onClose={onClose} />;
+    case "migrate-project":
+      return <MigrateProjectDialog project={dialog.project} onClose={onClose} />;
     case "edit-project":
       return <ProjectDialog workspaceId={dialog.project.workspace_id} project={dialog.project} onClose={onClose} />;
     case "restore-project-changes":

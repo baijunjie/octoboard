@@ -561,3 +561,22 @@ fn already_answered() -> anyhow::Error {
         &[],
     )
 }
+
+/// Moving files always requires an explicit decision, even when session starts are automatic.
+pub(crate) async fn ask_to_migrate(
+    state: &Arc<AppState>,
+    caller: &Session,
+    project: String,
+    migration: crate::protocol::ProjectMigration,
+    version: u64,
+) -> Result<Value> {
+    let request = Request::new(
+        caller,
+        caller.agent,
+        caller.workspace_id.clone(),
+        Some(project),
+        Ask::Migration(Box::new(migration), version),
+        false,
+    );
+    wait_for_answer(state, caller, request, ANSWER_TIME_LIMIT).await
+}

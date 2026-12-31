@@ -11,6 +11,11 @@ that repository (see "What the record is" in `docs/product/branch-responsible-se
 everything in it are left as they are**, and so are the repository's branches and worktrees, unless the user chooses to
 move the folder to the Trash as well (see "Moving the project folder to the Trash" below).
 
+To move the project or correct its path while retaining the sessions, see "Migrating a project directory" in
+`docs/product/migrating-projects.md`. The desktop, browser and iOS clients send the path the confirmation
+opened on in the optional `expected_path` field of `delete_project`. If that path has changed, removal is
+refused with `project_location_busy` before any session is ended.
+
 Removing a project asks for confirmation. **Sessions of the project that are still running do not block it.** Under
 its message the confirmation has up to four sections, each under its own heading, in this order, each set apart from
 the one above it by a divider:

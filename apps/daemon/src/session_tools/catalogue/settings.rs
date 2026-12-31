@@ -79,6 +79,16 @@ pub(super) const ADD_PROJECT: ToolDef = ToolDef {
     },
 };
 
+pub(super) const MIGRATE_PROJECT: ToolDef = ToolDef {
+    name: "migrate_project",
+    description: "Inspect or request a directory migration for a project in this workspace. Use only when the user asks. With inspect=true, returns the destination check without making changes. Otherwise waits for explicit user approval. Give the exact final path. An empty or missing directory receives the project files. Across volumes the verified copy replaces the original, which goes to Trash. An existing project directory only updates the association. Sessions must stop first.",
+    schema: || object_schema(json!({
+        "project": {"type":"string", "description":"Project ID or unambiguous project name."},
+        "path": {"type":"string", "description":"Final project directory, absolute or starting with ~/."},
+        "inspect": {"type":"boolean", "description":"Only inspect the destination. No approval or changes."},
+    }), &["project", "path"]),
+};
+
 pub(super) const UPDATE_PROJECT: ToolDef = ToolDef {
     name: "update_project",
     description: "Change settings of one of this workspace's projects; what is omitted is left \

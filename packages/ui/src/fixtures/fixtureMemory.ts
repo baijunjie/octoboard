@@ -2,7 +2,7 @@
 // project shows), the listing and reads, a user's saves and deletions, the places whose memory no project is at any more,
 // and the changes a session makes, which every client hears of from `memory_saved`, `memories_deleted` and
 // `orphaned_memory_list`.
-import type { MemoryEntry, MemoryIndexEntry, MemoryScope, OrphanedMemory } from "../protocol";
+import type { MemoryEntry, MemoryIndexEntry, MemoryScope, OrphanedMemory, Project } from "../protocol";
 import type { MemoryChangeEvent } from "../store";
 import { neverReplied, type FixtureContext, type Handlers } from "./fixtureContext";
 
@@ -36,19 +36,20 @@ function newMemoryId(taken: ReadonlySet<string>): string {
   }
 }
 
-/** What `delete_project` asks of the memory: refusing before anything is done, and the memory's part once the project is
- * gone. */
+/** Project changes that affect which place's memory the project reads. */
 export interface ProjectMemoryHooks {
   /** Refuses with `memory_place_in_use` a removal that deletes the place's memory while another project is at the place. */
   refuseRemoval: (project: string, deleteMemory: boolean | undefined) => void;
   /** Deletes the place's memory when the removal asks for it, and tells every client what is left behind. */
   removed: (project: string, deleteMemory: boolean | undefined) => void;
+  /** Carries an unshared memory to an empty place and announces what is left behind. */
+  relocated: (before: Project, after: Project) => void;
 }
 
 /** The replies about the memories, `hear`, which a scenario's step calls for a change a session made (it is applied to
  * what the daemon holds and delivered to `deliver`, the window's listeners, as the connection delivers the daemon's
  * broadcasts; a save or deletion the user makes is delivered the same way before it is acknowledged), and the hooks of
- * `delete_project`.
+ * project removal and directory changes.
  *
  * A request names exactly one of a workspace and a project; a project names the memory of the place it is at, which the
  * fixture reads from the project's record. The daemon holds a save to the rules of an entry (the form checks the same
@@ -62,6 +63,7 @@ export function createMemoryReplies(
   deliver: (event: MemoryChangeEvent) => void,
 ): { replies: Handlers; hear: (event: MemoryChangeEvent) => void; projects: ProjectMemoryHooks } {
   const staged = scenario.memory;
+  let unheard = [...staged?.unheard ?? []];
   /** What the daemon holds, by scope and then id. */
   const held = new Map<string, Map<string, MemoryEntry>>();
   const entriesOf = (scope: MemoryScope): Map<string, MemoryEntry> => {
@@ -73,10 +75,10 @@ export function createMemoryReplies(
   for (const entry of staged?.entries ?? []) entriesOf(entry.scope).set(entry.id, entry);
   /** The entries as the daemon has them now: those the window did not hear of take the place of what it was told. */
   const current = (scope: MemoryScope, id: string): MemoryEntry | undefined =>
-    staged?.unheard?.find((entry) => scopeKey(entry.scope) === scopeKey(scope) && entry.id === id) ?? entriesOf(scope).get(id);
+    unheard.find((entry) => scopeKey(entry.scope) === scopeKey(scope) && entry.id === id) ?? entriesOf(scope).get(id);
   /** The ids a memory holds or would hold had it heard of every change, which a new entry does not take. */
   const used = (scope: MemoryScope): Set<string> =>
-    new Set([...entriesOf(scope).keys(), ...(staged?.unheard ?? []).filter((entry) => scopeKey(entry.scope) === scopeKey(scope)).map((entry) => entry.id)]);
+    new Set([...entriesOf(scope).keys(), ...unheard.filter((entry) => scopeKey(entry.scope) === scopeKey(scope)).map((entry) => entry.id)]);
   const unknownEntry = (memory: string): never => fail({ code: "unknown_memory", params: { memory }, message: `the memory has no entry ${memory}` });
   /** Whether a save was refused for a changed entry: from then on reads find the entries the window did not hear of. */
   let changedRefused = false;
@@ -225,6 +227,19 @@ export function createMemoryReplies(
       // on every removal, as the daemon does.
       if (deleteMemory && !projectAt(removed.host_id, removed.path, project)) clear(scope);
       announceOrphans(project);
+    },
+    relocated: (before, after) => {
+      const from: MemoryScope = { kind: "place", host_id: before.host_id, path: before.path };
+      const to: MemoryScope = { kind: "place", host_id: after.host_id, path: after.path };
+      if (!projectAt(before.host_id, before.path, before.id) && !projectAt(after.host_id, after.path, after.id) && used(to).size === 0) {
+        const source = entriesOf(from);
+        const destination = entriesOf(to);
+        for (const entry of source.values()) destination.set(entry.id, { ...entry, scope: to });
+        source.clear();
+        const fromKey = scopeKey(from);
+        unheard = unheard.map((entry) => scopeKey(entry.scope) === fromKey ? { ...entry, scope: to } : entry);
+      }
+      announceOrphans();
     },
   };
   return { replies, hear: apply, projects };

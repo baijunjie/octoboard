@@ -139,7 +139,106 @@ impl LaunchClaim {
     }
 }
 
+/// Prevent operations from starting on the old path without holding application-wide locks
+/// during filesystem access.
+pub struct MigrationClaim {
+    state: Arc<AppState>,
+    project: String,
+}
+
+impl Drop for MigrationClaim {
+    fn drop(&mut self) {
+        self.state
+            .live
+            .write()
+            .expect("live sessions lock poisoned")
+            .migrating
+            .remove(&self.project);
+    }
+}
+
+pub(crate) fn project_busy() -> anyhow::Error {
+    CodedError::raised(
+        error_code::PROJECT_LOCATION_BUSY,
+        "the project directory is in use",
+        &[],
+    )
+}
+
 impl AppState {
+    /// Hold before looking up the path, through the operation or terminal registration.
+    pub(crate) fn hold_project_location(&self, id: &str) -> Result<Arc<()>> {
+        let mut held = self
+            .project_locations
+            .lock()
+            .expect("project locations lock poisoned");
+        if self
+            .live
+            .read()
+            .expect("live sessions lock poisoned")
+            .migrating
+            .contains(id)
+        {
+            return Err(project_busy());
+        }
+        if let Some(claim) = held.get(id).and_then(std::sync::Weak::upgrade) {
+            return Ok(claim);
+        }
+        held.retain(|_, claim| claim.strong_count() != 0);
+        let claim = Arc::new(());
+        held.insert(id.to_string(), Arc::downgrade(&claim));
+        Ok(claim)
+    }
+
+    /// Keep a launch from claiming the old directory between the last check and the write.
+    pub(crate) fn claim_migration(
+        self: &Arc<Self>,
+        project: &crate::protocol::Project,
+    ) -> Result<MigrationClaim> {
+        let held = self
+            .project_locations
+            .lock()
+            .expect("project locations lock poisoned");
+        if held
+            .get(&project.id)
+            .is_some_and(|claim| claim.strong_count() != 0)
+        {
+            return Err(project_busy());
+        }
+        let removals = self.session_removals.lock().unwrap();
+        let mut live = self.live.write().expect("live sessions lock poisoned");
+        for id in live.sessions.keys().chain(&live.launching) {
+            if self
+                .store
+                .get_session(id)?
+                .and_then(|s| s.project_id)
+                .as_ref()
+                == Some(&project.id)
+            {
+                return Err(CodedError::raised(
+                    error_code::PROJECT_HAS_RUNNING_SESSIONS,
+                    "this project still has running or starting sessions",
+                    &[],
+                ));
+            }
+        }
+        if *removals != 0
+            || self.shell_terminals.list().iter().any(|shell| {
+                shell.project_id.as_ref() == Some(&project.id)
+                    && shell.state == crate::protocol::ShellTerminalState::Running
+            })
+        {
+            return Err(project_busy());
+        }
+        if !live.migrating.insert(project.id.clone()) {
+            return Err(project_busy());
+        }
+        Ok(MigrationClaim {
+            state: self.clone(),
+            project: project.id.clone(),
+        })
+    }
+
     pub fn claim_session_removal(self: &Arc<Self>) -> SessionRemovalClaim {
         *self.session_removals.lock().unwrap() += 1;
         SessionRemovalClaim {
@@ -204,6 +303,15 @@ impl AppState {
                 }
             }
         }
+        if !live.migrating.is_empty()
+            && self
+                .store
+                .get_session(id)?
+                .and_then(|s| s.project_id)
+                .is_some_and(|project| live.migrating.contains(&project))
+        {
+            return Err(project_busy());
+        }
         if !live.launching.insert(id.to_string()) {
             return Err(CodedError::raised(
                 error_code::SESSION_ALREADY_STARTING,
@@ -230,6 +338,15 @@ impl AppState {
 
     fn claim_switch(self: &Arc<Self>, id: &str) -> Result<LaunchClaim> {
         let mut live = self.live.write().expect("live sessions lock poisoned");
+        if !live.migrating.is_empty()
+            && self
+                .store
+                .get_session(id)?
+                .and_then(|s| s.project_id)
+                .is_some_and(|project| live.migrating.contains(&project))
+        {
+            return Err(project_busy());
+        }
         if !live.launching.insert(id.to_string()) {
             return Err(CodedError::raised(
                 error_code::SESSION_ALREADY_STARTING,

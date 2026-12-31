@@ -549,6 +549,9 @@ pub enum Event {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         extension: Option<Box<super::extensions::ExtensionAsked>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        migration: Option<Box<ProjectMigration>>,
         /// The text the requesting agent wrote for the request, verbatim: for `start`, its brief
         /// as handed to the new session; for `handoff`, its note to the receiving session; for
         /// `create_scheduled_task`, the task's prompt; for `update_scheduled_task`, the new
@@ -589,6 +592,10 @@ pub enum Event {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         directory_exists: Option<bool>,
+        /// The destination classification, only for a project migration inspection.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        migration: Option<String>,
     },
     /// The reply to `list_agent_models`: `agent` and `account` echo the request. `models` is
     /// empty exactly when `unavailable` says why; a client then offers a free-text field or the
@@ -1527,11 +1534,22 @@ impl Notice {
     }
 }
 
+/// The paths and inspection result to show before executing an agent's migration request.
+#[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
+#[derive(Debug, Clone, Serialize)]
+pub struct ProjectMigration {
+    pub source: String,
+    pub destination: String,
+    pub check: String,
+}
+
 /// What approving a `session_request` does.
 #[cfg_attr(test, derive(ts_rs::TS, schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SessionRequestAction {
+    /// Change the project directory as described in `migration`.
+    MigrateProject,
     /// Starts a new session that has no owner, from the requester's brief.
     Start,
     /// Reopens the archived session that holds a conversation.
@@ -1642,6 +1660,7 @@ mod tests {
             compatibility: Default::default(),
             scheduled_task,
             extension: None,
+            migration: None,
             prompt: prompt.map(str::to_owned),
             requested_at: 7,
         })

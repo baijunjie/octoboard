@@ -32,7 +32,7 @@ may help the user configure everything else.**
 Every setting of a workspace, its projects and the application that the sections below list as changeable is exposed under
 that rule. What is the user's alone is never changed through these tools, by any session:
 
-- giving or taking away a project's trust permission;
+- setting a project's trust permission directly. A path change clears it as described below.
 - removing a project;
 - creating or deleting a workspace;
 - reading, setting or clearing a workspace's hub session instructions (see "Hub session instructions" in
@@ -78,12 +78,14 @@ that rule. What is the user's alone is never changed through these tools, by any
 - reading or changing whether sessions are kept to their own project (see "Keep sessions to their own project" in
   `docs/product/agent-behavior-settings.md`), since a session could otherwise switch off the check that stops it.
 
-These choices stay with the user. A project's directory, source, host and remote URL are not settings of
-either kind: they are chosen when the project is associated, by the user or by `add_project`, and nobody, the user
-included, can edit them afterwards (see "Editing a project" in `docs/product/projects.md`). Nor do the tools reach what
-a window keeps for itself rather than the daemon, such as the theme, Markdown style, conversation view font size, the
-window's own language, keyboard shortcuts, keeping running in the background, showing the menu bar icon and the desktop
-application's own update channel and automatic update check, nor what the system keeps, such as Launch at login.
+These choices stay with the user. A project's source and host stay fixed, and Octoboard reads the remote URL
+from Git. Only a hub session can request a directory change with `migrate_project`, which always requires
+approval and clears the project's own trust permission on a path change (see "Requesting a migration from a
+hub session" in `docs/product/migrating-projects.md`).
+
+The tools leave window settings alone. These include the theme, Markdown style, conversation view font size,
+window language, keyboard shortcuts, background operation, menu bar icon and the desktop application's
+update channel and automatic update check. System settings such as Launch at login also stay with the user.
 
 `settings_guide`, which the hub session's instructions point it to before it adds a project or changes a setting,
 tells it that projects, its workspace and the application settings belong to the user: it changes one only when asked
@@ -306,9 +308,11 @@ outcome" in `docs/product/scheduled-tasks.md`).
 
 ## Refusals
 
-A refused call comes back as a tool error carrying the reason in prose and changes no stored settings. No call is
-refused because a setting changed after the session read it: the tools' changes are not checked against what was read,
-and are made over whatever is there. Such a change still replaces the field in a form a window has open, and a form
+For the special case of `migrate_project`, including the path version check and the possibility that a
+successful copy leaves the original in place, see "Moving files and handling failures" in
+`docs/product/migrating-projects.md`. For the other settings tools, a refusal returns the reason in prose
+and changes no stored settings. Their writes apply over the current settings without checking what the session read.
+Such a change still replaces the field in a form a window has open, and a form
 based on the old value is refused when it saves (see `docs/product/concurrent-edits.md`). A failed local
 project creation may leave parent directories behind (see "Associating a project" in `docs/product/projects.md`).
 Besides the refusals above, an argument of the wrong type — a boolean, a list or a text given as something else —

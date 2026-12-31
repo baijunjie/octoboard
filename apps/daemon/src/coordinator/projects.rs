@@ -25,6 +25,8 @@ use crate::state::{AppState, ChangeAdmission, RecordKey};
 use crate::store::LOCAL_HOST_ID;
 use crate::text::trimmed_or_none;
 
+mod migration;
+
 use super::bindings::binding_depth;
 use super::lifecycle::{archive_admitted, report_not_removed, session_ids_where};
 use super::validate::{
@@ -315,6 +317,9 @@ pub async fn add_project(
 /// What `update_project` changes; a field left at its default is left alone.
 #[derive(Default)]
 pub struct ProjectChanges {
+    pub path: Present<String>,
+    pub move_from: Option<String>,
+    pub migration_check: Option<String>,
     pub name: Option<String>,
     /// `Some(None)` is back to following the workspace's project session agent (else its
     /// `default_agent`).
@@ -387,6 +392,15 @@ pub async fn update_project_checked(
             checked_project_account(state, *agent, account.clone())?,
         );
     }
+    let requested_path = changes
+        .path
+        .as_ref()
+        .map(|path| absolute_path(&required_text("path", path.as_deref().unwrap_or_default())?))
+        .transpose()?;
+    if changes.move_from.is_some() && requested_path.is_none() {
+        return Err(field_required("path"));
+    }
+    let mut relocation = None;
     let mut verified = Vec::new();
     let mut checked = None;
     loop {
@@ -434,11 +448,40 @@ pub async fn update_project_checked(
         if !pending.is_empty() {
             // Nothing is held across the waits.
             checked = None;
+            relocation = None;
             for check in pending {
                 check.run(state).await?;
                 verified.push(check);
             }
             continue;
+        }
+        if let Some(path) = &requested_path {
+            if relocation.is_none() && path.to_string_lossy() != project.path {
+                checked = None;
+                if let Some(expected) = &changes.migration_check {
+                    let (_, actual) =
+                        inspect_destination(state, project.clone(), path.clone()).await?;
+                    if expected != actual
+                        || matches!(actual, "occupied" | "unavailable")
+                        || changes.move_from.is_some()
+                            != matches!(actual, "empty" | "missing" | "copy" | "copy_empty")
+                    {
+                        return Err(move_failed("the destination has changed or is unavailable"));
+                    }
+                }
+                relocation = Some(
+                    prepare_relocation(
+                        state,
+                        &project,
+                        path.clone(),
+                        changes.move_from.as_deref(),
+                        changes.migration_check.as_deref(),
+                        base,
+                    )
+                    .await?,
+                );
+                continue;
+            }
         }
         // No wait is left: the versions are checked under the lock, and the record read again
         // under it, so a write that landed while waiting for it is neither missed nor overwritten.
@@ -465,14 +508,519 @@ pub async fn update_project_checked(
             project.tags = normalise_tags(tags);
         }
         project.git_workflow = changes.git_workflow.applied_to(project.git_workflow);
+        if let Some(plan) = relocation {
+            let writing = state.clone();
+            return tokio::task::spawn_blocking(move || {
+                plan.admission.still_covered()?;
+                plan.apply(&writing, project, checked)
+            })
+            .await?;
+        }
         state.store.update_project(&project)?;
-        // Read back rather than sent as `project`: the stored record carries what this write
-        // does not touch (the remote URL, the trust consent), which another path may have just
-        // changed.
         let stored = state.store.require_project(id)?;
         state.publish_project(id)?;
         return Ok(stored);
     }
+}
+
+/// Resolve the closest existing ancestor before creating any directories. This also catches a
+/// destination inside the source via an alias of an existing parent.
+fn destination_parent(path: &Path) -> Result<(PathBuf, hostfs::identity::Identity)> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| move_failed("no parent directory"))?;
+    let mut cursor = parent;
+    while !cursor.try_exists().map_err(move_failed)? {
+        cursor = cursor
+            .parent()
+            .ok_or_else(|| move_failed("no accessible parent"))?;
+    }
+    let identity = hostfs::identity::of_directory(cursor)
+        .ok_or_else(|| move_failed("unknown parent identity"))?;
+    let real = hostfs::canonical(cursor).map_err(move_failed)?;
+    Ok((real.join(parent.strip_prefix(cursor)?), identity))
+}
+
+pub(crate) async fn inspect_destination(
+    state: &Arc<AppState>,
+    project: Project,
+    path: PathBuf,
+) -> Result<(bool, &'static str)> {
+    let reading = state.clone();
+    let projects = state.store.list_projects()?;
+    let requested = path.to_string_lossy().into_owned();
+    let key = path.clone();
+    let inspect = move || -> Result<_> {
+        let exists = hostfs::directory_exists_or_creatable(&path)?;
+        let empty = exists
+            && std::fs::read_dir(&path)
+                .map_err(move_failed)?
+                .next()
+                .transpose()
+                .map_err(move_failed)?
+                .is_none();
+        let others = hostfs::identity::DirectoryIdentities::from_paths(
+            projects
+                .iter()
+                .filter(|p| {
+                    p.id != project.id
+                        && (p.workspace_id == project.workspace_id || empty || !exists)
+                })
+                .map(|p| p.path.as_str()),
+        );
+        if others.contains_resolved(&hostfs::identity::Resolved::of(&path)) {
+            return Ok((exists, "occupied"));
+        }
+        let source = Path::new(&project.path);
+        let original = hostfs::identity::of_directory(source);
+        if !exists {
+            let Some(original) = original else {
+                return Ok((false, "unavailable"));
+            };
+            let (parent, volume) = destination_parent(&path)?;
+            if parent.starts_with(hostfs::canonical(source).map_err(move_failed)?) {
+                return Ok((false, "unavailable"));
+            }
+            return Ok((
+                false,
+                if original.same_volume(&volume) {
+                    "missing"
+                } else {
+                    "copy"
+                },
+            ));
+        }
+        if original.is_some() && original == hostfs::identity::of_directory(&path) {
+            return Ok((true, "same"));
+        }
+        if empty {
+            let Some(original) = original else {
+                return Ok((true, "unavailable"));
+            };
+            if !std::fs::symlink_metadata(&path)
+                .map_err(move_failed)?
+                .is_dir()
+            {
+                return Ok((true, "unavailable"));
+            }
+            let (_, parent) = destination_parent(&path)?;
+            return Ok((
+                true,
+                if original.same_volume(&parent) {
+                    "empty"
+                } else {
+                    "copy_empty"
+                },
+            ));
+        }
+        let remote = project_git::remote::read_remote_url(&reading, &path);
+        let status = match (project.remote_url, remote) {
+            (Some(old), Some(new)) if old == new => "matched",
+            (Some(_), Some(_)) => "different",
+            _ => "unknown",
+        };
+        Ok((true, status))
+    };
+    checked_directory(state, key, &requested, inspect).await
+}
+
+async fn checked_directory<T: Send + 'static>(
+    state: &AppState,
+    key: PathBuf,
+    requested: &str,
+    inspect: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    let unreachable = || {
+        CodedError::raised(
+            error_code::DIRECTORY_UNREACHABLE,
+            "the directory check timed out",
+            &[("path", requested)],
+        )
+    };
+    if state.directory_looks.is_stuck(&key) {
+        return Err(unreachable());
+    }
+    let alive = Arc::new(());
+    let weak = Arc::downgrade(&alive);
+    let task = tokio::task::spawn_blocking(move || {
+        let _alive = alive;
+        inspect()
+    });
+    match tokio::time::timeout(ASSOCIATED_STAT_DEADLINE, task).await {
+        Ok(result) => result?,
+        Err(_) => {
+            state.directory_looks.record(key, weak);
+            Err(unreachable())
+        }
+    }
+}
+
+struct Relocation {
+    _association: crate::state::ProjectAssociationClaim,
+    checked_paths: HashMap<String, String>,
+    _migration: crate::state::MigrationClaim,
+    _git: crate::state::GitCheckClaim,
+    admission: ChangeAdmission,
+    previous: String,
+    destination: String,
+    remote_url: Option<String>,
+    moving: Option<hostfs::identity::Identity>,
+    destination_id: Option<hostfs::identity::Identity>,
+    staged: Option<migration::StagedCopy>,
+    parents: migration::NewParents,
+    repository: Option<(String, String)>,
+}
+
+fn move_failed(detail: impl std::fmt::Display) -> anyhow::Error {
+    CodedError::raised(
+        error_code::PROJECT_MOVE_FAILED,
+        format!("cannot move the project directory: {detail}"),
+        &[],
+    )
+}
+
+impl Relocation {
+    fn apply(
+        mut self,
+        state: &Arc<AppState>,
+        mut project: Project,
+        checked: Option<tokio::sync::OwnedMutexGuard<()>>,
+    ) -> Result<Project> {
+        if project.path != self.previous {
+            return Err(move_failed("the source directory changed"));
+        }
+        project.path = self.destination;
+        project.remote_url = self.remote_url;
+        let id = &project.id;
+        let source = Path::new(&self.previous);
+        let target = Path::new(&project.path);
+        let repository = self
+            .repository
+            .as_ref()
+            .map(|(old, new)| (old.as_str(), new.as_str()));
+        {
+            if let Some(identity) = &self.moving {
+                // Another workspace can associate either directory while we wait for the write lock.
+                if state
+                    .store
+                    .list_projects()?
+                    .iter()
+                    .any(|p| self.checked_paths.get(&p.id) != Some(&p.path))
+                {
+                    return Err(move_failed("project directories changed during the move"));
+                }
+                if source
+                    .join(".git/worktrees")
+                    .try_exists()
+                    .map_err(move_failed)?
+                {
+                    return Err(move_failed("the source has worktrees"));
+                }
+                if !std::fs::symlink_metadata(source)
+                    .map_err(move_failed)?
+                    .is_dir()
+                    || hostfs::identity::of_directory(source).as_ref() != Some(identity)
+                {
+                    return Err(move_failed("the source directory changed"));
+                }
+                let from = self
+                    .staged
+                    .as_ref()
+                    .map_or(source, migration::StagedCopy::path);
+                if self
+                    .staged
+                    .as_ref()
+                    .is_some_and(|stage| !stage.intact(from))
+                {
+                    return Err(move_failed("the staged copy changed"));
+                }
+                if let Some(expected) = self.destination_id {
+                    if hostfs::identity::of_directory(target) != Some(expected) {
+                        return Err(move_failed("the empty destination changed"));
+                    }
+                    // remove_dir is exclusive to empty directories, including a file added after inspection.
+                    std::fs::remove_dir(target).map_err(move_failed)?;
+                }
+                if let Err(err) = crate::platform::fs::move_directory_exclusive(from, target) {
+                    if self.destination_id.is_some() {
+                        let _ = std::fs::create_dir(target);
+                    }
+                    return Err(move_failed(err));
+                }
+            } else if hostfs::identity::of_directory(target) != self.destination_id {
+                return Err(move_failed("the destination changed"));
+            }
+            if let Err(err) = state
+                .store
+                .save_project(&project, Some(&self.previous), repository)
+            {
+                if let Some(identity) = &self.moving {
+                    let intact = self.staged.as_ref().map_or_else(
+                        || hostfs::identity::of_directory(target).as_ref() == Some(identity),
+                        |stage| stage.intact(target),
+                    );
+                    if !intact
+                        || !std::fs::symlink_metadata(target)
+                            .map_err(move_failed)?
+                            .is_dir()
+                    {
+                        return Err(move_failed("the renamed directory changed before rollback"));
+                    }
+                    let back = self
+                        .staged
+                        .as_ref()
+                        .map_or(source, migration::StagedCopy::path);
+                    crate::platform::fs::move_directory_exclusive(target, back)
+                        .map_err(move_failed)?;
+                    if self.destination_id.is_some() {
+                        std::fs::create_dir(target).map_err(move_failed)?;
+                    }
+                }
+                return Err(err.into());
+            }
+        }
+        self.parents.keep();
+        state.remove_git_status(id);
+        state.unresolved_removals.forget(id);
+        state.path_link_roots.forget(id);
+        state.git_watch.untrack(id);
+        let stored = state.store.require_project(id)?;
+        state.publish_project(id)?;
+        drop(checked);
+        project_git::watch::add(state, &stored);
+        super::memory::announce_orphaned(state);
+        if let Some(stage) = &self.staged {
+            let original = Project {
+                path: self.previous.clone(),
+                ..stored.clone()
+            };
+            // A change after the copy preserves the original, just as a failed Trash operation does.
+            if !stage.intact(target)
+                || hostfs::identity::of_directory(source) != self.moving
+                || migration::verify(source, target).is_err()
+                || !stage.intact(target)
+                || hostfs::identity::of_directory(source) != self.moving
+                || !state.store.list_projects().is_ok_and(|projects| {
+                    tokio::runtime::Handle::current()
+                        .block_on(project::safe_to_relocate(state, &original, &projects))
+                })
+                || source.join(".git/worktrees").try_exists().unwrap_or(true)
+                || !std::fs::symlink_metadata(source).is_ok_and(|info| info.is_dir())
+                || hostfs::identity::of_directory(source) != self.moving
+                || self.admission.still_covered().is_err()
+                || (state.host_tools.get().trash)(source).is_err()
+            {
+                return Err(CodedError::raised(
+                    error_code::PROJECT_SOURCE_KEPT,
+                    "project path updated but the original directory was kept",
+                    &[],
+                ));
+            }
+        }
+        Ok(stored)
+    }
+}
+
+async fn prepare_relocation(
+    state: &Arc<AppState>,
+    project: &Project,
+    path: PathBuf,
+    move_from: Option<&str>,
+    check: Option<&str>,
+    base: &BTreeMap<String, u64>,
+) -> Result<Relocation> {
+    let reading = state.clone();
+    let requested = path.to_string_lossy().into_owned();
+    let source = PathBuf::from(&project.path);
+    let moving = move_from.is_some();
+    let empty = matches!(check, Some("empty" | "copy_empty"));
+    let copy = matches!(check, Some("copy" | "copy_empty"));
+    if let Some(from) = move_from {
+        if from != project.path {
+            return Err(move_failed("the source directory changed"));
+        }
+
+        if !super::processes::project_processes(state, project)
+            .await?
+            .is_empty()
+        {
+            return Err(crate::state::project_busy());
+        }
+    }
+    let key = path.clone();
+    let inspect = move || -> Result<_> {
+        let directory = if moving { &source } else { &path };
+        hostfs::require_directory(directory)?;
+        std::fs::read_dir(directory).map_err(|err| {
+            hostfs::directory_unreadable(
+                directory,
+                &err,
+                format!("cannot read the project directory: {err}"),
+            )
+        })?;
+        let mut repository = None;
+        let identity = if moving {
+            if !std::fs::symlink_metadata(&source)
+                .map_err(move_failed)?
+                .is_dir()
+                || path.try_exists().map_err(move_failed)? != empty
+            {
+                return Err(move_failed("source is a link or target already exists"));
+            }
+            let (parent, _) = destination_parent(&path)?;
+            let old = hostfs::canonical(&source).map_err(move_failed)?;
+            if parent.starts_with(&old) {
+                return Err(move_failed("destination is inside the project"));
+            }
+            let git = old.join(".git");
+            if git.try_exists().map_err(move_failed)? {
+                if !std::fs::symlink_metadata(&git)
+                    .map_err(move_failed)?
+                    .is_dir()
+                    || git.join("worktrees").try_exists().map_err(move_failed)?
+                {
+                    return Err(move_failed("linked worktrees must be migrated with Git"));
+                }
+                let new = parent
+                    .join(
+                        path.file_name()
+                            .ok_or_else(|| move_failed("no folder name"))?,
+                    )
+                    .join(".git");
+                repository = Some((
+                    crate::branch_origin::repo_key(&git),
+                    crate::branch_origin::repo_key(&new),
+                ));
+            }
+            Some(
+                hostfs::identity::of_directory(&source)
+                    .ok_or_else(|| move_failed("unknown source identity"))?,
+            )
+        } else {
+            None
+        };
+        let url = project_git::remote::read_remote_url(&reading, directory);
+        let destination_id = hostfs::identity::of_directory(&path);
+        if empty
+            && (destination_id.is_none()
+                || !std::fs::symlink_metadata(&path)
+                    .map_err(move_failed)?
+                    .is_dir())
+        {
+            return Err(move_failed("the empty destination changed"));
+        }
+        Ok((
+            hostfs::identity::Resolved::of(path),
+            url,
+            identity,
+            repository,
+            destination_id,
+        ))
+    };
+    let (resolved, url, moving, repository, destination_id) =
+        checked_directory(state, key, &requested, inspect).await?;
+    let association = state.claim_project_association(&project.workspace_id).await;
+    if moving.is_some()
+        && !project::safe_to_relocate(state, project, &state.store.list_projects()?).await
+    {
+        return Err(move_failed(
+            "the folder is missing, protected or overlaps another project",
+        ));
+    }
+    let current = state.store.require_project(&project.id)?;
+    let paths = state
+        .store
+        .list_projects()?
+        .into_iter()
+        .filter(|p| {
+            p.id != project.id && (moving.is_some() || p.workspace_id == current.workspace_id)
+        })
+        .map(|p| p.path)
+        .collect();
+    let others = directory_identities(state, &current.workspace_id, paths).await?;
+    if others.contains_resolved(&resolved) {
+        return Err(CodedError::raised(
+            error_code::ALL_PROJECTS_ALREADY_ADDED,
+            "this directory is already associated with this workspace",
+            &[],
+        ));
+    }
+    let admission = state.admit_change()?;
+    let git = state
+        .claim_git_check_now(&project.id)
+        .ok_or_else(crate::state::project_busy)?;
+    let guard = state.claim_migration(project)?;
+    if current.path != project.path {
+        return Err(move_failed("the source directory changed"));
+    }
+    state.check_versions(&RecordKey::Project(project.id.clone()), base)?;
+    let mut checked_paths = HashMap::new();
+    let (staged, parents) = if let Some(identity) = moving {
+        let source = PathBuf::from(&project.path);
+        let target = resolved.path;
+        let stage = tokio::task::spawn_blocking(move || -> Result<_> {
+            let parent = target
+                .parent()
+                .ok_or_else(|| move_failed("no parent directory"))?;
+            let parents = migration::NewParents::create(parent).map_err(move_failed)?;
+            let src =
+                hostfs::place::Place::of(&source).ok_or_else(|| move_failed("unknown source"))?;
+            let dst = hostfs::place::Place::of(parent)
+                .ok_or_else(|| move_failed("unknown destination"))?;
+            if dst.lies_in(&src) || hostfs::identity::of_directory(&source) != Some(identity) {
+                return Err(move_failed("invalid destination or changed source"));
+            }
+            let staged = if copy {
+                Some(migration::stage_copy(&source, &target).map_err(move_failed)?)
+            } else {
+                None
+            };
+            Ok((staged, parents))
+        })
+        .await??;
+        let projects = state.store.list_projects()?;
+        if !project::safe_to_relocate(state, project, &projects).await
+            || !super::processes::project_processes(state, project)
+                .await?
+                .is_empty()
+        {
+            return Err(crate::state::project_busy());
+        }
+        checked_paths.extend(projects.iter().map(|p| (p.id.clone(), p.path.clone())));
+        let target = PathBuf::from(&requested);
+        let id = project.id.clone();
+        checked_directory(state, target.clone(), &requested, move || {
+            let others = hostfs::identity::DirectoryIdentities::from_paths(
+                projects
+                    .iter()
+                    .filter(|p| p.id != id)
+                    .map(|p| p.path.as_str()),
+            );
+            if others.contains_resolved(&hostfs::identity::Resolved::of(target)) {
+                return Err(move_failed("destination is occupied"));
+            }
+            Ok(())
+        })
+        .await?;
+        stage
+    } else {
+        (None, migration::NewParents::default())
+    };
+    Ok(Relocation {
+        checked_paths,
+        parents,
+        _migration: guard,
+        _git: git,
+        admission,
+        destination_id,
+        staged,
+        _association: association,
+        previous: project.path.clone(),
+        destination: requested,
+        remote_url: url,
+        moving,
+        repository,
+    })
 }
 
 /// Removes the project `id` as a `delete_project` request asks: refused while one of its sessions
@@ -673,6 +1221,7 @@ pub(super) async fn inspect_project_removal(
     request_id: Option<String>,
     project: String,
 ) -> Result<Option<Event>> {
+    let _location = state.hold_project_location(&project)?;
     let project = state.store.require_project(&project)?;
     // A removal that would be refused takes nothing along: its refusal is the answer, and
     // a client lists nothing for it. One a path that could not be resolved decided is kept
@@ -721,7 +1270,19 @@ async fn associated_directories(
     state: &AppState,
     workspace_id: &str,
 ) -> Result<hostfs::identity::DirectoryIdentities> {
-    let paths = state.store.project_paths(workspace_id)?;
+    directory_identities(
+        state,
+        workspace_id,
+        state.store.project_paths(workspace_id)?,
+    )
+    .await
+}
+
+async fn directory_identities(
+    state: &AppState,
+    workspace_id: &str,
+    paths: Vec<String>,
+) -> Result<hostfs::identity::DirectoryIdentities> {
     Ok(identities_within(
         state,
         workspace_id,

@@ -15,6 +15,7 @@ use crate::session::LiveSession;
 pub(super) struct LiveSessions {
     pub(super) sessions: HashMap<String, Arc<LiveSession>>,
     pub(super) launching: HashSet<String>,
+    pub(super) migrating: HashSet<String>,
     /// The sessions in `launching` whose claim came from [`AppState::begin_switch`], so is not a
     /// launch of their process.
     pub(super) switching: HashSet<String>,

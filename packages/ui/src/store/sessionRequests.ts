@@ -1,4 +1,5 @@
 import type { Agent, ConnectorServer, ConnectorTransport, ConnectorValue, Event, ExtensionKind, ExtensionRule, ExtensionSessionKinds, PluginServerAsked, Schedule, ScheduledTaskLaunch, ScheduledTaskScript, ScriptCondition, SessionKind, SessionRequestAction } from "../protocol";
+import { migrationAction } from "../values/projectMigration";
 import { isSessionKind } from "../sessions/sessionKind";
 import { knownValues } from "../values/knownValue";
 import { isKnownScheduleKind } from "../values/scheduleKind";
@@ -16,7 +17,7 @@ const isRuleSessionKinds = knownValues<ExtensionSessionKinds>({ hub: true, proje
 /** What approving a `session_request` does, every value this client knows. A request with a value it does not know is
  * not offered, and the daemon's timeout ends the call. */
 const isRequestAction = knownValues<SessionRequestAction>({
-  start: true, reopen: true, resume: true, resume_record: true, claim_branches: true, switch: true, handoff: true,
+  start: true, reopen: true, resume: true, resume_record: true, claim_branches: true, migrate_project: true, switch: true, handoff: true,
   create_scheduled_task: true, update_scheduled_task: true, set_scheduled_task_enabled: true, delete_scheduled_task: true, run_scheduled_task: true,
   add_extension_marketplace: true, remove_extension_marketplace: true, install_marketplace_plugin: true, import_extension: true,
   install_extension_update: true, set_extension_auto_update: true, set_extension_enabled: true, delete_extension: true, set_extension_rules: true,
@@ -52,6 +53,7 @@ interface SessionRequestBase {
 export type SessionRequest = SessionRequestBase & (
   | { action: "start" }
   | { action: "claim_branches" }
+  | { action: "migrate_project"; migration: { source: string; destination: string; check: string } }
   | {
     action: "reopen" | "resume";
     /** The session an approval brings back. */
@@ -289,6 +291,11 @@ export function sessionRequestOf(event: Extract<Event, { type: "session_request"
   const asked = event.scheduled_task;
   const extension = event.extension;
   switch (action) {
+    case "migrate_project": {
+      const migration = event.migration;
+      if (!event.project || !migration?.source || !migration.destination || !migrationAction(migration.check)?.allowed) return undefined;
+      return { ...base, action, migration };
+    }
     case "reopen":
     case "resume":
       if (event.target === null) return undefined;

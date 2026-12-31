@@ -3,12 +3,15 @@
 import type { ReplyOf } from "../requests";
 import { FOLLOWING_GIT_WORKFLOW } from "../git/gitWorkflow";
 import { type ProjectAccount, type Project, type ClientRequestBody, type ShellTerminal, type GitStatus, type GitWorkflowOverride, type GitWorkflowOverrideChanges } from "../protocol";
+import { isLive } from "../sessions/sessionStatus";
+import { applyDaemonEvent } from "../store/actions";
 import { scopeCause, type SourceUnavailableCause } from "../errors/causes";
 import { createGitReplies } from "./fixtureGit";
 import { refuseUnfillable } from "./banner";
 import { WORKSPACE_SHELL_CWD, projectOf } from "./builders";
 import { permissionDenied, sourceUnavailable, type FixtureError } from "./sampleFiles";
 import { genericListing } from "./fixtureFiles";
+import type { Fixture } from "./fixture";
 import type { ProjectMemoryHooks } from "./fixtureMemory";
 import type { ProcessLedger } from "./fixtureProcesses";
 import { neverReplied, normalizedPath, trimmedOrNull, changedPerAgent, changedLaunch, normalizeTags, type Ack, type FixtureContext, type Handlers } from "./fixtureContext";
@@ -50,6 +53,35 @@ function projectGitWorkflow(current: GitWorkflowOverride, changes: Partial<GitWo
 export function createProjectReplies({ scenario, store, fail, git, restored, startedShellTerminals, refuseUnknownProject, refuseLocked }: FixtureContext, ledger: ProcessLedger, memory: ProjectMemoryHooks): Handlers {
   let createdProjectCount = 0;
   let createdShellTerminalCount = 0;
+  const directoryExistence = new Map<string, boolean>();
+  const directoryDetection = (given: string): NonNullable<Fixture["detections"]>[string] | undefined => {
+    const path = normalizedPath(given.trim());
+    const exists = directoryExistence.get(path);
+    return exists === undefined
+      ? scenario.detections?.[given] ?? scenario.detections?.[path]
+      : { agent: null, directory_exists: exists };
+  };
+  const migrationOf = (
+    project: Project,
+    path: string,
+    detected: Pick<ReplyOf<"detect_directory_agent">, "directory_exists" | "migration"> | undefined,
+  ): NonNullable<ReplyOf<"detect_directory_agent">["migration"]> => {
+    if (path === normalizedPath(project.path)) return "same";
+    const occupied = [...store.getState().projects.values()].some((other) =>
+      other.id !== project.id && other.workspace_id === project.workspace_id && normalizedPath(other.path) === path);
+    if (occupied) return "occupied";
+    if (detected?.migration) return detected.migration;
+    if (detected?.directory_exists !== false) return "unknown";
+    const original = directoryDetection(project.path);
+    const originalMissing = original && original !== "pending" && !("code" in original) && original.directory_exists === false;
+    return originalMissing ? "unavailable" : "missing";
+  };
+  const checkProjectLocation = (project: string, expected: string | null | undefined): void => {
+    refuseUnknownProject(project);
+    if (expected != null && store.getState().projects.get(project)?.path !== expected) {
+      fail({ code: "project_location_busy", params: {}, message: "the project directory is in use" });
+    }
+  };
   /** A project action the host would carry out: refused for an unknown project, failed with the scenario's error when it
    * sets one, and acknowledged otherwise. */
   const projectAction = (project: string, error: FixtureError | undefined): Ack => {
@@ -63,13 +95,16 @@ export function createProjectReplies({ scenario, store, fail, git, restored, sta
   };
 
   const detectAgent = (body: Extract<ClientRequestBody, { type: "detect_directory_agent" | "probe_git_remote" }>): ReplyOf<"detect_directory_agent"> | Promise<never> => {
-    const detected = scenario.detections?.[body.type === "probe_git_remote" ? body.remote_url : body.path];
+    const detected = body.type === "probe_git_remote" ? scenario.detections?.[body.remote_url] : directoryDetection(body.path);
     if (detected === "pending") return neverReplied();
     if (detected && "code" in detected) return fail(detected);
-    return {
-      type: "agent_detected", id: null, agent: detected?.agent ?? null,
-      ...(body.type === "detect_directory_agent" && { directory_exists: detected?.directory_exists ?? true }),
-    };
+    const reply: ReplyOf<"detect_directory_agent"> = { type: "agent_detected", id: null, agent: detected?.agent ?? null };
+    if (body.type === "probe_git_remote") return reply;
+    const directory_exists = detected?.directory_exists ?? true;
+    if (!body.migration_project) return { ...reply, directory_exists };
+    const project = store.getState().projects.get(body.migration_project);
+    if (!project) return fail({ code: "unknown_project", params: { project: body.migration_project }, message: `unknown project ${body.migration_project}` });
+    return { ...reply, directory_exists, migration: migrationOf(project, normalizedPath(body.path.trim()), detected) };
   };
 
   return {
@@ -119,20 +154,78 @@ export function createProjectReplies({ scenario, store, fail, git, restored, sta
       return { type: "ack", id: null };
     },
     update_project: (body) => {
-      const current = store.getState().projects.get(body.project);
+      const state = store.getState();
+      const current = state.projects.get(body.project);
       if (!current) return fail({ code: "unknown_project", params: { project: body.project }, message: `unknown project ${body.project}` });
       if (body.name !== undefined && !body.name.trim()) return fail({ code: "field_required", params: { field: "name" }, message: "name is required" });
-      const project = { ...current, ...projectFields(current, body), git_workflow: projectGitWorkflow(current.git_workflow, body.git_workflow),
+      const given = body.path?.trim() ?? "";
+      const path = given ? normalizedPath(given) : current.path;
+      const relocated = path !== current.path;
+      const moving = relocated && body.move_from != null;
+      const moveFailed = (detail: string): never => fail({ code: "project_move_failed", params: {}, message: `cannot move the project directory: ${detail}` });
+      if ((body.path !== undefined || body.move_from != null) && !given) return fail({ code: "field_required", params: { field: "path" }, message: "path is required" });
+      if (moving && body.move_from !== current.path) moveFailed("the source directory changed");
+      let remote_url = current.remote_url;
+      if (relocated) {
+        if (!path.startsWith("/")) return fail({ code: "path_not_absolute", params: { path: given }, message: `${given} is not an absolute path` });
+        const listing = scenario.directories?.[path];
+        if (listing && !Array.isArray(listing)) return fail(listing);
+        const detection = directoryDetection(given);
+        if (detection && detection !== "pending" && "code" in detection) return fail(detection);
+        const directory = detection === "pending" ? undefined : detection;
+        const missing = directory?.directory_exists === false;
+        const migration = migrationOf(current, path, directory);
+        const empty = migration === "empty" || migration === "copy_empty";
+        if (body.migration_check != null && (body.migration_check !== migration || migration === "occupied" || migration === "unavailable")) {
+          moveFailed("the destination has changed or is unavailable");
+        }
+        if (moving) {
+          const source = directoryDetection(current.path);
+          if (source && source !== "pending") {
+            if ("code" in source) return fail(source);
+            if (source.directory_exists === false) return fail({ code: "path_not_found", params: { path: current.path }, message: `${current.path} does not exist` });
+          }
+          if (!missing && !empty) moveFailed("source is a link or target already exists");
+        }
+        if (!moving && missing) return fail({ code: "path_not_found", params: { path }, message: `${path} does not exist` });
+        if (!moving && migration !== "same" && migration !== "matched") remote_url = null;
+        if ([...state.projects.values()].some((other) => other.id !== current.id && other.workspace_id === current.workspace_id && other.path === path)) {
+          return fail({ code: "all_projects_already_added", params: {}, message: "this directory is already associated with this workspace" });
+        }
+      }
+      const basePath = body.base_versions?.path;
+      if (basePath !== undefined && basePath !== current.versions.path) {
+        return fail({
+          code: "write_conflict",
+          params: { fields: "path", versions: JSON.stringify({ path: current.versions.path }) },
+          message: "path changed since it was read",
+        });
+      }
+      if (relocated) {
+        if ([...state.sessions.values()].some((session) => session.project_id === current.id && isLive(session.status))) {
+          return fail({ code: "project_has_running_sessions", params: {}, message: "this project still has running or starting sessions" });
+        }
+        if ([...state.shellTerminals.values()].some((terminal) => terminal.project_id === current.id && terminal.state === "running")) {
+          return fail({ code: "project_location_busy", params: {}, message: "the project directory is in use" });
+        }
+      }
+      const project: Project = { ...current, ...projectFields(current, body), git_workflow: projectGitWorkflow(current.git_workflow, body.git_workflow),
+        ...(relocated && { path, trust_consent: false, remote_url, versions: { ...current.versions, path: (current.versions.path ?? 0) + 1 } }),
         ...(body.name !== undefined && body.name.trim() !== current.name.trim() && { name: body.name.trim() }),
         ...(body.description !== undefined && trimmedOrNull(body.description) !== trimmedOrNull(current.description) && { description: trimmedOrNull(body.description) }),
         ...(body.tags !== undefined && { tags: normalizeTags(body.tags) }),
         ...(body.pinned !== undefined && { pinned: body.pinned }),
       };
-      store.setState((state) => ({ projects: new Map(state.projects).set(project.id, project) }));
+      if (moving) {
+        directoryExistence.set(normalizedPath(current.path), false);
+        directoryExistence.set(path, true);
+      }
+      applyDaemonEvent(store, { type: "project_upserted", project });
+      if (relocated) memory.relocated(current, project);
       return { type: "ack", id: null };
     },
     delete_project: (body) => {
-      refuseUnknownProject(body.project);
+      checkProjectLocation(body.project, body.expected_path);
       refuseLocked([...store.getState().sessions.values()].filter((session) => session.project_id === body.project));
       memory.refuseRemoval(body.project, body.delete_memory);
       if (body.trash_directory && scenario.projectDeleteError) return fail(scenario.projectDeleteError);
@@ -158,7 +251,7 @@ export function createProjectReplies({ scenario, store, fail, git, restored, sta
       return { type: "ack", id: null };
     },
     restore_project_changes: (body) => {
-      refuseUnknownProject(body.project);
+      checkProjectLocation(body.project, body.expected_path);
       const result = scenario.projectRestores?.[body.project];
       if (!result) return refuseUnfillable(`restore_project_changes (${body.project}): no post-restore repository and files supplied`);
       if ("code" in result) return fail(result);

@@ -16,6 +16,17 @@ describe("fixture project detection", () => {
     expect(daemon.store.getState().projects.size).toBe(0);
   });
 
+  it("reports a migration assessment only when the request identifies the project", async () => {
+    const project = projectOf("p", "c", "Site", { path: "/code/site" });
+    const path = "/code/new-site";
+    const daemon = make({
+      state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project] }),
+      detections: { [path]: { agent: null, directory_exists: true, migration: "empty" } },
+    });
+    await expect(daemon.request({ type: "detect_directory_agent", path, migration_project: project.id })).resolves.toMatchObject({ migration: "empty" });
+    await expect(daemon.request({ type: "detect_directory_agent", path })).resolves.not.toHaveProperty("migration");
+  });
+
   it("omits directory existence from remote probes", async () => {
     const remote_url = "git@example.com:team/site.git";
     const daemon = make({ detections: { [remote_url]: { agent: "codex" } } });
@@ -87,6 +98,72 @@ describe("fixture project writes", () => {
     expect(daemon.store.getState().projects.get("p")?.name).toBe("Changed مرحبا");
     await expect(daemon.request({ type: "update_project", project: "p", name: " " })).rejects.toMatchObject({ code: "field_required" });
     await expect(daemon.request({ type: "update_project", project: "missing", name: "New" })).rejects.toMatchObject({ code: "unknown_project" });
+  });
+
+  it("updates the checked directory of an existing project and preserves its archived sessions", async () => {
+    const project = projectOf("p", "c", "Site", { path: "/code/site", source: "git", remote_url: "git@example.com:o/site.git", trust_consent: true });
+    const session = sessionOf("s", "c", "p", "Draft", "archived");
+    const daemon = make({
+      state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project], sessions: [session] }),
+      detections: { [project.path]: { agent: null, directory_exists: false } },
+    });
+    const base_versions = { path: project.versions.path };
+    await daemon.request({ type: "update_project", project: "p", path: "~/code/./site", base_versions });
+    expect([...daemon.store.getState().projects.values()]).toEqual([{
+      ...project, path: "/Users/dev/code/site", remote_url: null, trust_consent: false, versions: { ...project.versions, path: base_versions.path + 1 },
+    }]);
+    expect(daemon.store.getState().sessions.get(session.id)).toEqual(session);
+    await expect(daemon.request({ type: "update_project", project: "p", path: "/code/another-site", base_versions })).rejects.toMatchObject({ code: "write_conflict" });
+    expect(daemon.store.getState().projects.get("p")?.path).toBe("/Users/dev/code/site");
+  });
+
+  it("does not associate a missing directory or one already associated with another project", async () => {
+    const project = projectOf("p", "c", "Site", { path: "/code/site" });
+    const other = projectOf("q", "c", "Other", { path: "/code/other" });
+    const daemon = make({
+      state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project, other] }),
+      detections: { "/code/new": { agent: null, directory_exists: false } },
+    });
+    const request = { type: "update_project" as const, project: project.id, name: "Edited" };
+    await expect(daemon.request({ ...request, path: "/code/new" })).rejects.toMatchObject({ code: "path_not_found" });
+    await expect(daemon.request({ ...request, path: "/code/./other" })).rejects.toMatchObject({ code: "all_projects_already_added" });
+    expect([...daemon.store.getState().projects.values()]).toEqual([project, other]);
+  });
+
+  it("moves into a missing destination, leaving the original path available as a destination", async () => {
+    const project = projectOf("p", "c", "Site", { path: "/code/site", remote_url: "git@example.com:o/site.git" });
+    const path = "/code/new-site";
+    const daemon = make({
+      state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project] }),
+      detections: { [path]: { agent: null, directory_exists: false } },
+    });
+    const update = { type: "update_project" as const, project: project.id, move_from: project.path };
+    await expect(daemon.request({ ...update, path: "/code/existing" })).rejects.toMatchObject({ code: "project_move_failed", params: {} });
+    expect(daemon.store.getState().projects.get(project.id)).toEqual(project);
+    await daemon.request({ ...update, path });
+    expect(daemon.store.getState().projects.get(project.id)).toMatchObject({ path, remote_url: project.remote_url });
+    await expect(daemon.request({ type: "detect_directory_agent", path })).resolves.toMatchObject({ directory_exists: true });
+    await expect(daemon.request({ type: "detect_directory_agent", path: project.path })).resolves.toMatchObject({ directory_exists: false });
+  });
+
+  it.each([
+    { migration: "empty", directory_exists: true },
+    { migration: "copy", directory_exists: false },
+    { migration: "copy_empty", directory_exists: true },
+  ])("relocates the directory after confirmation of a $migration destination", async ({ migration, directory_exists }) => {
+    const project = projectOf("p", "c", "Site", { path: "/code/site" });
+    const path = "/other-volume/site";
+    const daemon = make({
+      state: snapshotState({ workspaces: [workspaceOf("c", "Main")], projects: [project] }),
+      detections: { [path]: { agent: null, directory_exists, migration } },
+    });
+    const update = { type: "update_project" as const, project: project.id, path, move_from: project.path };
+    await expect(daemon.request({ ...update, migration_check: "missing" })).rejects.toMatchObject({ code: "project_move_failed" });
+    expect(daemon.store.getState().projects.get(project.id)).toEqual(project);
+    await daemon.request({ ...update, migration_check: migration });
+    expect(daemon.store.getState().projects.get(project.id)?.path).toBe(path);
+    await expect(daemon.request({ type: "detect_directory_agent", path })).resolves.toMatchObject({ directory_exists: true });
+    await expect(daemon.request({ type: "detect_directory_agent", path: project.path })).resolves.toMatchObject({ directory_exists: false });
   });
 
   it("renames the created session title while preserving the agent task title and rejects missing or blank targets", async () => {

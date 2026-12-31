@@ -234,3 +234,30 @@ it.each([
 ])("does not offer a sign-in with a missing or ambiguous target (%j)", (asked) => {
   expect(sessionRequestOf(extensionEvent("sign_in_connector", asked))).toBeUndefined();
 });
+
+const migration = { source: "/code/old", destination: "/code/new", check: "empty" };
+const migrationEvent: typeof event = {
+  ...event, kind: "project", action: "migrate_project", target: null, branches: [], compatibility: {}, migration,
+};
+
+it.each(["same", "matched", "empty", "missing", "copy", "copy_empty", "different", "unknown"])(
+  "retains the paths and reviewed action for a %s project migration",
+  (check) => {
+    const details = { ...migration, check };
+    expect(sessionRequestOf({ ...migrationEvent, migration: details })).toMatchObject({
+      action: "migrate_project", project: "p", migration: details,
+    });
+  },
+);
+
+it.each([
+  { project: null },
+  { migration: undefined },
+  { migration: { ...migration, source: "" } },
+  { migration: { ...migration, destination: "" } },
+  { migration: { ...migration, check: "occupied" } },
+  { migration: { ...migration, check: "unavailable" } },
+  { migration: { ...migration, check: "from_a_newer_daemon" } },
+])("does not offer an incomplete or invalid migration request (%j)", (changes) => {
+  expect(sessionRequestOf({ ...migrationEvent, ...changes })).toBeUndefined();
+});

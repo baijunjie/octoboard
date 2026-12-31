@@ -59,6 +59,7 @@ async fn deleting_a_project_with_stop_sessions_refuses_a_launch_in_flight() {
         })
         .unwrap();
     let delete = || RequestBody::DeleteProject {
+        expected_path: None,
         delete_memory: false,
         project: "project-1".to_string(),
         stop_sessions: true,
@@ -768,6 +769,9 @@ async fn a_project_description_is_left_set_or_cleared_by_an_update() {
 /// An `update_project` request that changes nothing, then `edit` applied to it.
 fn update_project_request(project: &str, edit: impl FnOnce(&mut RequestBody)) -> RequestBody {
     let mut request = RequestBody::UpdateProject {
+        move_from: None,
+        migration_check: None,
+        path: None,
         project: project.to_string(),
         name: None,
         default_agent: None,
@@ -1101,6 +1105,7 @@ async fn removing_a_project_with_a_bound_coordinator_leaves_its_hub_session_alon
         &state,
         None,
         RequestBody::DeleteProject {
+            expected_path: None,
             delete_memory: false,
             project: "project-1".to_string(),
             stop_sessions: true,
@@ -1270,6 +1275,7 @@ async fn adding_a_missing_local_directory_creates_an_empty_repository_only_on_su
         None,
         RequestBody::DetectDirectoryAgent {
             path: target.to_string_lossy().into_owned(),
+            migration_project: None,
         },
     )
     .await
@@ -1301,6 +1307,7 @@ async fn adding_a_missing_local_directory_creates_an_empty_repository_only_on_su
         None,
         RequestBody::DetectDirectoryAgent {
             path: target.to_string_lossy().into_owned(),
+            migration_project: None,
         },
     )
     .await
@@ -1471,6 +1478,7 @@ async fn project_detection_and_creation_reject_a_file_ancestor() {
         None,
         RequestBody::DetectDirectoryAgent {
             path: target.to_string_lossy().into_owned(),
+            migration_project: None,
         },
     )
     .await
@@ -1494,6 +1502,7 @@ async fn no_project_or_workspace_is_removed_once_the_handover_barrier_is_raised(
     state.settle_for_planned_stop().await;
     let requests = [
         RequestBody::DeleteProject {
+            expected_path: None,
             delete_memory: false,
             project: "project-1".to_string(),
             stop_sessions: true,
@@ -1695,6 +1704,7 @@ async fn removing_a_project_deletes_its_places_memory_only_when_asked_and_unshar
     .unwrap()
     .id;
     let delete = |project: &str, delete_memory: bool| RequestBody::DeleteProject {
+        expected_path: None,
         delete_memory,
         project: project.to_string(),
         stop_sessions: false,
@@ -1766,6 +1776,7 @@ async fn a_project_removed_without_its_memory_leaves_it_behind() {
         &state,
         None,
         RequestBody::DeleteProject {
+            expected_path: None,
             delete_memory: false,
             project: project.id.clone(),
             stop_sessions: false,
@@ -1898,6 +1909,7 @@ async fn a_removal_stands_when_its_memory_cannot_be_deleted() {
         &state,
         None,
         RequestBody::DeleteProject {
+            expected_path: None,
             delete_memory: true,
             project: project.id.clone(),
             stop_sessions: false,
@@ -1928,4 +1940,1036 @@ async fn an_added_project_is_kept_when_its_places_memory_cannot_be_read() {
     let added = add_local(state.clone(), dir.join("repo")).await.unwrap();
     assert_eq!(added.len(), 1);
     assert!(state.store.get_project(&added[0].id).unwrap().is_some());
+}
+
+fn project_for_directory_edit(
+    label: &str,
+) -> (Arc<AppState>, crate::test_support::ScratchDir, Project) {
+    let (state, dir) = crate::coordinator::test_support::state_for_opening(label);
+    let mut project = project_of("workspace-1", "project-1");
+    let original = dir.join("original");
+    std::fs::create_dir(&original).unwrap();
+    project.path = original.to_string_lossy().into_owned();
+    project.trust_consent = true;
+    state.store.insert_project(&project).unwrap();
+    (state, dir, project)
+}
+
+async fn edit_project_directory(
+    state: &Arc<AppState>,
+    fields: serde_json::Value,
+) -> Result<Option<Event>> {
+    let mut fields = fields.as_object().unwrap().clone();
+    fields.insert("type".to_string(), "update_project".into());
+    fields.insert("project".to_string(), "project-1".into());
+    handle(state, None, serde_json::from_value(fields.into()).unwrap()).await
+}
+
+#[tokio::test]
+async fn a_project_directory_edit_keeps_history_and_settings_and_refreshes_its_location() {
+    use serde_json::json;
+
+    let (state, dir, mut project) =
+        project_for_directory_edit("coordinator-update-project-directory");
+    project.source = ProjectSource::Git;
+    project.remote_url = Some("https://example.com/old.git".to_string());
+    project.tags = vec!["release".to_string()];
+    project.pinned = true;
+    // Set up the original association with a clone source and a remote.
+    state.store.delete_project(&project.id).unwrap();
+    state.store.insert_project(&project).unwrap();
+
+    let session = Session {
+        project_id: Some(project.id.clone()),
+        status: SessionStatus::Archived,
+        agent_session_id: Some("conversation".to_string()),
+        has_conversation: true,
+        ..bare_session("archived", SessionKind::Project)
+    };
+    state.store.insert_session(&session).unwrap();
+    assert!(state.keep_saved_output(&session.id, b"saved output"));
+
+    let old_directory = PathBuf::from(&project.path);
+    std::fs::write(old_directory.join("keep.txt"), "original contents").unwrap();
+    let destination = dir.join("new");
+    std::fs::create_dir(&destination).unwrap();
+    crate::test_support::git(&destination, &["init"]);
+    let remote = "https://example.com/new.git";
+    crate::test_support::git(&destination, &["remote", "add", "origin", remote]);
+
+    let mut events = state.subscribe();
+    edit_project_directory(&state, json!({ "path": destination.join("../new") }))
+        .await
+        .unwrap();
+    let published = std::iter::from_fn(|| events.try_recv().ok())
+        .find_map(|event| match event {
+            Event::ProjectUpserted { project } => Some(project),
+            _ => None,
+        })
+        .expect("the changed project was published");
+    assert_eq!(published.path, destination.to_string_lossy());
+    assert_eq!(published.remote_url.as_deref(), Some(remote));
+    assert!(published.versions.contains_key("path"));
+
+    let stored = state.store.require_project(&project.id).unwrap();
+    assert_eq!(stored.workspace_id, project.workspace_id);
+    assert_eq!(stored.host_id, project.host_id);
+    assert_eq!(stored.name, project.name);
+    assert_eq!(stored.source, ProjectSource::Git);
+    assert_eq!(stored.tags, project.tags);
+    assert!(stored.pinned);
+    assert!(!stored.trust_consent);
+    assert_eq!(stored.path, published.path);
+    assert_eq!(stored.remote_url, published.remote_url);
+
+    let archived = state.store.require_session(&session.id).unwrap();
+    assert_eq!(archived.project_id, session.project_id);
+    assert_eq!(archived.status, SessionStatus::Archived);
+    assert_eq!(archived.agent_session_id, session.agent_session_id);
+    assert_eq!(
+        state.saved_output(&session.id).as_deref(),
+        Some(b"saved output".as_slice())
+    );
+    assert_eq!(
+        std::fs::read_to_string(old_directory.join("keep.txt")).unwrap(),
+        "original contents"
+    );
+}
+
+#[tokio::test]
+async fn a_project_directory_edit_accepts_its_own_alias_and_refuses_an_alias_of_another_project() {
+    use crate::test_support::code_of;
+    use serde_json::json;
+
+    let (state, dir, project) = project_for_directory_edit("coordinator-update-project-alias");
+    let original = Path::new(&project.path);
+    let alias = dir.join("alias");
+    crate::test_support::symlink(original, &alias).unwrap();
+
+    edit_project_directory(&state, json!({ "path": alias }))
+        .await
+        .unwrap();
+    assert_eq!(
+        state.store.require_project(&project.id).unwrap().path,
+        alias.to_string_lossy()
+    );
+    edit_project_directory(&state, json!({ "path": original }))
+        .await
+        .unwrap();
+    assert_eq!(
+        state.store.require_project(&project.id).unwrap().path,
+        project.path
+    );
+
+    let taken = dir.join("taken");
+    std::fs::create_dir(&taken).unwrap();
+    let mut other = project_of(&project.workspace_id, "taken");
+    other.path = taken.to_string_lossy().into_owned();
+    state.store.insert_project(&other).unwrap();
+    let taken_alias = dir.join("taken-alias");
+    crate::test_support::symlink(&taken, &taken_alias).unwrap();
+
+    let err = edit_project_directory(&state, json!({ "path": taken_alias, "name": "Other name" }))
+        .await
+        .unwrap_err();
+    assert_eq!(code_of(&err), error_code::ALL_PROJECTS_ALREADY_ADDED);
+    assert!(err
+        .to_string()
+        .contains("already associated with this workspace"));
+    let stored = state.store.require_project(&project.id).unwrap();
+    assert_eq!(stored.path, project.path);
+    assert_eq!(stored.name, project.name);
+}
+
+#[tokio::test]
+async fn a_project_directory_edit_refuses_invalid_paths_without_saving_other_fields() {
+    use crate::test_support::code_of;
+    use serde_json::json;
+
+    let (state, dir, project) =
+        project_for_directory_edit("coordinator-update-project-invalid-path");
+    let file = dir.join("file");
+    std::fs::write(&file, "contents").unwrap();
+    let missing = dir.join("missing");
+    for (path, code, message) in [
+        (json!(null), error_code::FIELD_REQUIRED, "is required"),
+        (json!(" "), error_code::FIELD_REQUIRED, "is required"),
+        (
+            json!("relative"),
+            error_code::PATH_NOT_ABSOLUTE,
+            "not an absolute path",
+        ),
+        (json!(missing), error_code::PATH_NOT_FOUND, "does not exist"),
+        (
+            json!(file),
+            error_code::PATH_NOT_A_DIRECTORY,
+            "not a directory",
+        ),
+    ] {
+        let err = edit_project_directory(&state, json!({ "path": path, "name": "New name" }))
+            .await
+            .unwrap_err();
+        assert_eq!(code_of(&err), code, "{path}");
+        assert!(err.to_string().contains(message), "{err:#}");
+        let stored = state.store.require_project(&project.id).unwrap();
+        assert_eq!(stored.path, project.path);
+        assert_eq!(stored.name, project.name);
+        assert!(stored.trust_consent);
+    }
+    assert!(!missing.exists());
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "contents");
+}
+
+#[tokio::test]
+async fn a_project_directory_edit_refuses_running_and_starting_sessions() {
+    use crate::test_support::code_of;
+    use serde_json::json;
+
+    let (state, dir, project) = project_for_directory_edit("coordinator-update-project-active");
+    let destination = dir.join("new");
+    std::fs::create_dir(&destination).unwrap();
+    let session = Session {
+        project_id: Some(project.id.clone()),
+        status: SessionStatus::Starting,
+        ..bare_session("starting", SessionKind::Project)
+    };
+    state.store.insert_session(&session).unwrap();
+    let claim = state.begin_launch(&session.id).unwrap();
+    let err = edit_project_directory(&state, json!({ "path": destination, "name": "Renamed" }))
+        .await
+        .unwrap_err();
+    assert_eq!(code_of(&err), error_code::PROJECT_HAS_RUNNING_SESSIONS);
+    assert!(err.to_string().contains("running or starting sessions"));
+    drop(claim);
+
+    let live = idle_stand_in(&session.id);
+    state.register_live(live.clone());
+    let err = edit_project_directory(&state, json!({ "path": destination, "name": "Renamed" }))
+        .await
+        .unwrap_err();
+    assert_eq!(code_of(&err), error_code::PROJECT_HAS_RUNNING_SESSIONS);
+    assert!(err.to_string().contains("running or starting sessions"));
+    let stored = state.store.require_project(&project.id).unwrap();
+    assert_eq!(stored.path, project.path);
+    assert_eq!(stored.name, project.name);
+    assert!(stored.trust_consent);
+    assert!(!live.poll_exit());
+}
+
+#[tokio::test]
+async fn a_project_directory_edit_refuses_a_running_shell_and_new_shells_use_the_new_directory() {
+    use crate::terminal::shell;
+    use crate::test_support::code_of;
+    use serde_json::json;
+
+    let (state, dir, project) = project_for_directory_edit("coordinator-update-project-shell");
+    let destination = dir.join("new");
+    std::fs::create_dir(&destination).unwrap();
+    let start = || {
+        shell::create(
+            &state,
+            shell::Target::Project {
+                project: project.id.clone(),
+                worktree: None,
+                path: String::new(),
+            },
+            crate::terminal::pty::INITIAL_SIZE,
+        )
+    };
+    let terminal = start().await.unwrap();
+    let result = edit_project_directory(&state, json!({ "path": destination })).await;
+    shell::close(&state, &terminal.id).await.unwrap();
+    let refused = result.expect_err("refused while the terminal runs");
+    assert_eq!(code_of(&refused), error_code::PROJECT_LOCATION_BUSY);
+    assert!(refused.to_string().contains("project directory is in use"));
+    assert_eq!(
+        state.store.require_project(&project.id).unwrap().path,
+        project.path
+    );
+
+    edit_project_directory(&state, json!({ "path": destination }))
+        .await
+        .unwrap();
+    let terminal = start().await.unwrap();
+    shell::close(&state, &terminal.id).await.unwrap();
+    assert_eq!(
+        terminal.cwd,
+        hostfs::canonical(destination).unwrap().to_string_lossy()
+    );
+}
+
+#[tokio::test]
+async fn a_project_directory_edit_refuses_an_outdated_path_version() {
+    use crate::state::Stamp;
+    use crate::test_support::code_of;
+    use serde_json::json;
+
+    let (state, dir, mut project) =
+        project_for_directory_edit("coordinator-update-project-stale-path");
+    state
+        .field_versions
+        .stamp_project(&mut project, Stamp::Snapshot);
+    let version = project.versions["path"];
+    let first = dir.join("first");
+    let second = dir.join("second");
+    std::fs::create_dir(&first).unwrap();
+    std::fs::create_dir(&second).unwrap();
+
+    edit_project_directory(
+        &state,
+        json!({ "path": first, "base_versions": { "path": version } }),
+    )
+    .await
+    .unwrap();
+    let err = edit_project_directory(
+        &state,
+        json!({ "path": second, "name": "Stale name", "base_versions": { "path": version } }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(code_of(&err), error_code::WRITE_CONFLICT);
+    let coded = err.downcast_ref::<CodedError>().unwrap();
+    assert_eq!(coded.message, "path changed since it was read");
+    assert_eq!(coded.params["fields"], "path");
+    let stored = state.store.require_project(&project.id).unwrap();
+    assert_eq!(stored.path, first.to_string_lossy());
+    assert_eq!(stored.name, project.name);
+}
+
+#[tokio::test]
+async fn a_new_session_uses_the_edited_project_directory() {
+    use crate::coordinator::{open::open_session_with, test_support::open_request};
+    use crate::test_support::stand_in_launch;
+    use serde_json::json;
+
+    let (state, dir, project) = project_for_directory_edit("coordinator-update-project-open");
+    let destination = dir.join("new");
+    std::fs::create_dir(&destination).unwrap();
+    edit_project_directory(&state, json!({ "path": destination }))
+        .await
+        .unwrap();
+    let request = crate::coordinator::open::OpenRequest {
+        project_id: Some(project.id),
+        ..open_request()
+    };
+    let started = Arc::default();
+    let launch = stand_in_launch(&started, &Arc::default(), || {});
+    open_session_with(&state, request, move |request| {
+        assert_eq!(request.cwd, destination);
+        launch(request)
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn a_project_directory_edit_moves_memory_only_from_an_exclusive_place_to_an_empty_one() {
+    use crate::coordinator::memory::{place_of, save_memory};
+    use crate::protocol::{MemoryDraft, MemoryScope, MemoryTarget, MemoryWriter};
+    use serde_json::json;
+
+    for (move_folder, shared_source, occupied_destination) in [
+        (true, false, false),
+        (false, false, false),
+        (false, true, false),
+        (false, false, true),
+    ] {
+        let (state, dir, project) = project_for_directory_edit("coordinator-update-project-memory");
+        let destination = dir.join("new");
+        if shared_source || occupied_destination {
+            std::fs::create_dir(&destination).unwrap();
+        } else if !move_folder {
+            std::fs::rename(&project.path, &destination).unwrap();
+        }
+        let old_place = place_of(&project);
+        let new_place = place_of(&Project {
+            path: destination.to_string_lossy().into_owned(),
+            ..project.clone()
+        });
+        if shared_source {
+            let mut other = workspace(AgentId::CLAUDE, &dir.join("workdir"));
+            other.id = "workspace-2".to_string();
+            state.store.insert_workspace(&other).unwrap();
+            state
+                .store
+                .insert_project(&Project {
+                    id: "other-project".to_string(),
+                    workspace_id: other.id,
+                    ..project.clone()
+                })
+                .unwrap();
+        }
+        let create = |scope: &MemoryScope, summary: &str| {
+            save_memory(
+                &state.store,
+                scope,
+                &MemoryTarget::Create,
+                MemoryDraft {
+                    summary: summary.to_string(),
+                    content: "A local detail.".to_string(),
+                    local: None,
+                },
+                &MemoryWriter::User,
+            )
+            .unwrap()
+            .unwrap()
+        };
+        let original = create(&old_place, "At the original location");
+        let existing = occupied_destination.then(|| create(&new_place, "At the destination"));
+        let mut events = state.subscribe();
+
+        let fields = if move_folder {
+            json!({ "path": destination, "move_from": project.path })
+        } else {
+            json!({ "path": destination })
+        };
+        edit_project_directory(&state, fields).await.unwrap();
+        let stored = state.store.require_project(&project.id).unwrap();
+        assert_eq!(place_of(&stored), new_place);
+        let read = |scope: &MemoryScope, id: &str| state.store.get_memory(scope, id).unwrap();
+        if shared_source || occupied_destination {
+            assert_eq!(read(&old_place, &original.id), Some(original.clone()));
+            assert_eq!(
+                state.store.memory_index(&new_place).unwrap().len(),
+                usize::from(occupied_destination)
+            );
+        } else {
+            assert!(read(&old_place, &original.id).is_none());
+            assert_eq!(
+                read(&new_place, &original.id),
+                Some(crate::protocol::MemoryEntry {
+                    scope: new_place.clone(),
+                    ..original
+                })
+            );
+        }
+        if let Some(existing) = existing {
+            assert_eq!(read(&new_place, &existing.id), Some(existing));
+        }
+
+        let orphaned = std::iter::from_fn(|| events.try_recv().ok())
+            .filter_map(|event| match event {
+                Event::OrphanedMemoryList { id: None, places } => Some(places),
+                _ => None,
+            })
+            .last()
+            .expect("the new list of orphaned memory was published");
+        if occupied_destination {
+            assert_eq!(orphaned.len(), 1);
+            assert_eq!(orphaned[0].path, project.path);
+            assert_eq!(orphaned[0].entries, 1);
+        } else {
+            assert!(orphaned.is_empty());
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_approved_project_move_carries_the_directory_and_keeps_the_project() {
+    use crate::state::Stamp;
+    use crate::test_support::git;
+    use serde_json::json;
+
+    let (state, dir, mut project) = project_for_directory_edit("coordinator-move-project");
+    state
+        .field_versions
+        .stamp_project(&mut project, Stamp::Snapshot);
+    let source = Path::new(&project.path);
+    let destination = dir.join("new");
+    std::fs::write(source.join("keep.txt"), "original contents").unwrap();
+    git(source, &["init", "-q"]);
+    let remote = "https://example.com/project.git";
+    git(source, &["remote", "add", "origin", remote]);
+
+    edit_project_directory(
+        &state,
+        json!({
+            "path": destination,
+            "move_from": project.path,
+            "base_versions": { "path": project.versions["path"] },
+        }),
+    )
+    .await
+    .unwrap();
+
+    assert!(!source.try_exists().unwrap());
+    assert_eq!(
+        std::fs::read_to_string(destination.join("keep.txt")).unwrap(),
+        "original contents",
+    );
+    assert!(destination.join(".git").is_dir());
+    let stored = state.store.require_project(&project.id).unwrap();
+    assert_eq!(stored.path, destination.to_string_lossy());
+    assert_eq!(stored.workspace_id, project.workspace_id);
+    assert_eq!(stored.name, project.name);
+    assert_eq!(stored.remote_url.as_deref(), Some(remote));
+    assert!(!stored.trust_consent);
+}
+
+#[tokio::test]
+async fn project_move_approval_cannot_replace_a_directory_that_already_exists() {
+    use crate::test_support::code_of;
+    use serde_json::json;
+
+    let (state, dir, project) = project_for_directory_edit("coordinator-move-project-no-clobber");
+    let source_file = Path::new(&project.path).join("keep.txt");
+    std::fs::write(&source_file, "original contents").unwrap();
+    let destination = dir.join("new");
+    // A directory can appear between the destination check and submitting the move.
+    std::fs::create_dir(&destination).unwrap();
+
+    let err = edit_project_directory(
+        &state,
+        json!({ "path": destination, "move_from": project.path, "name": "Renamed" }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(code_of(&err), error_code::PROJECT_MOVE_FAILED);
+    assert!(destination.read_dir().unwrap().next().is_none());
+    assert_eq!(
+        std::fs::read_to_string(source_file).unwrap(),
+        "original contents"
+    );
+    let stored = state.store.require_project(&project.id).unwrap();
+    assert_eq!(stored.path, project.path);
+    assert_eq!(stored.name, project.name);
+    assert!(stored.trust_consent);
+}
+
+#[tokio::test]
+async fn project_move_approval_for_another_source_does_not_move_the_current_directory() {
+    use crate::test_support::code_of;
+    use serde_json::json;
+
+    let (state, dir, project) = project_for_directory_edit("coordinator-move-project-old-source");
+    let destination = dir.join("new");
+
+    let err = edit_project_directory(
+        &state,
+        json!({ "path": destination, "move_from": dir.join("previously-approved") }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(code_of(&err), error_code::PROJECT_MOVE_FAILED);
+    assert!(!destination.try_exists().unwrap());
+    assert!(Path::new(&project.path).is_dir());
+    assert_eq!(
+        state.store.require_project(&project.id).unwrap().path,
+        project.path
+    );
+}
+
+#[tokio::test]
+async fn a_repository_with_a_linked_worktree_cannot_be_moved_here() {
+    use crate::test_support::{code_of, git};
+    use serde_json::json;
+
+    let (state, dir, project) = project_for_directory_edit("coordinator-move-project-worktrees");
+    let source = Path::new(&project.path);
+    let worktree = dir.join("linked");
+    let destination = dir.join("new");
+    git(source, &["init", "-q"]);
+    git(source, &["commit", "-q", "--allow-empty", "-m", "fixture"]);
+    git(
+        source,
+        &["worktree", "add", "--detach", worktree.to_str().unwrap()],
+    );
+
+    let err = edit_project_directory(
+        &state,
+        json!({ "path": destination, "move_from": project.path }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(code_of(&err), error_code::PROJECT_MOVE_FAILED);
+    assert!(!destination.try_exists().unwrap());
+    assert!(source.join(".git").is_dir());
+    assert_eq!(
+        git(&worktree, &["rev-parse", "HEAD"]),
+        git(source, &["rev-parse", "HEAD"])
+    );
+    assert_eq!(
+        state.store.require_project(&project.id).unwrap().path,
+        project.path
+    );
+}
+
+#[tokio::test]
+async fn a_project_move_cannot_take_a_directory_associated_with_another_workspace() {
+    use crate::test_support::code_of;
+    use serde_json::json;
+
+    let (state, dir, project) = project_for_directory_edit("coordinator-move-project-shared");
+    let destination = dir.join("new");
+    let mut other_workspace = workspace(AgentId::CLAUDE, &dir.join("workdir"));
+    other_workspace.id = "workspace-2".to_string();
+    state.store.insert_workspace(&other_workspace).unwrap();
+    let other = Project {
+        id: "other-project".to_string(),
+        workspace_id: other_workspace.id,
+        ..project.clone()
+    };
+    state.store.insert_project(&other).unwrap();
+
+    let err = edit_project_directory(
+        &state,
+        json!({ "path": destination, "move_from": project.path }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(code_of(&err), error_code::PROJECT_MOVE_FAILED);
+    assert!(!destination.try_exists().unwrap());
+    assert!(Path::new(&project.path).is_dir());
+    assert_eq!(
+        state.store.require_project(&project.id).unwrap().path,
+        project.path
+    );
+    assert_eq!(
+        state.store.require_project(&other.id).unwrap().path,
+        other.path
+    );
+}
+
+async fn inspect_migration(
+    state: &Arc<AppState>,
+    project: &Project,
+    path: &Path,
+) -> (bool, String) {
+    match handle(
+        state,
+        None,
+        RequestBody::DetectDirectoryAgent {
+            path: path.to_string_lossy().into_owned(),
+            migration_project: Some(project.id.clone()),
+        },
+    )
+    .await
+    .unwrap()
+    {
+        Some(Event::AgentDetected {
+            directory_exists: Some(exists),
+            migration: Some(migration),
+            ..
+        }) => (exists, migration),
+        other => panic!("expected a destination classification, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn migration_inspection_identifies_directories_without_moving_or_associating_them() {
+    use crate::test_support::{git, symlink};
+
+    let (state, dir, project) = project_for_directory_edit("coordinator-inspect-migration");
+    let remote = "https://example.com/project.git";
+    state
+        .store
+        .set_project_remote_url(&project.id, Some(remote))
+        .unwrap();
+
+    let same = dir.join("same");
+    symlink(Path::new(&project.path), &same).unwrap();
+    let matched = dir.join("matched");
+    let different = dir.join("different");
+    for (target, remote) in [
+        (&matched, remote),
+        (&different, "https://example.com/another.git"),
+    ] {
+        std::fs::create_dir(target).unwrap();
+        git(target, &["init", "-q"]);
+        git(target, &["remote", "add", "origin", remote]);
+    }
+    let occupied = dir.join("occupied");
+    let unknown = dir.join("unknown");
+    let empty = dir.join("empty");
+    for target in [&occupied, &unknown, &empty] {
+        std::fs::create_dir(target).unwrap();
+    }
+    std::fs::write(unknown.join("contents.txt"), "preserve").unwrap();
+    state
+        .store
+        .insert_project(&Project {
+            path: occupied.to_string_lossy().into_owned(),
+            ..project_of(&project.workspace_id, "other-project")
+        })
+        .unwrap();
+    let missing = dir.join("absent-parent/child");
+    for (path, exists, classification) in [
+        (&same, true, "same"),
+        (&matched, true, "matched"),
+        (&different, true, "different"),
+        (&occupied, true, "occupied"),
+        (&unknown, true, "unknown"),
+        (&empty, true, "empty"),
+        (&missing, false, "missing"),
+    ] {
+        assert_eq!(
+            inspect_migration(&state, &project, path).await,
+            (exists, classification.to_owned()),
+            "{path:?}",
+        );
+    }
+    assert!(!dir.join("absent-parent").try_exists().unwrap());
+    assert!(Path::new(&project.path).is_dir());
+    std::fs::rename(&project.path, dir.join("moved-elsewhere")).unwrap();
+    assert_eq!(
+        inspect_migration(&state, &project, &missing).await,
+        (false, "unavailable".into()),
+    );
+    assert_eq!(
+        state.store.require_project(&project.id).unwrap().path,
+        project.path
+    );
+}
+
+#[tokio::test]
+async fn an_approved_migration_moves_into_the_selected_empty_directory() {
+    use serde_json::json;
+
+    let (state, dir, project) = project_for_directory_edit("coordinator-move-to-empty-directory");
+    let source = Path::new(&project.path);
+    std::fs::write(source.join("keep.txt"), "original contents").unwrap();
+    let target = dir.join("empty");
+    std::fs::create_dir(&target).unwrap();
+    let (_, migration) = inspect_migration(&state, &project, &target).await;
+    assert_eq!(migration, "empty");
+
+    edit_project_directory(
+        &state,
+        json!({ "path": target, "move_from": project.path, "migration_check": migration }),
+    )
+    .await
+    .unwrap();
+    assert!(!source.try_exists().unwrap());
+    assert_eq!(
+        std::fs::read_to_string(target.join("keep.txt")).unwrap(),
+        "original contents",
+    );
+    assert_eq!(
+        state.store.require_project(&project.id).unwrap().path,
+        target.to_string_lossy(),
+    );
+}
+
+#[tokio::test]
+async fn an_empty_directory_approval_cannot_overwrite_files_that_appeared_after_inspection() {
+    use crate::test_support::code_of;
+    use serde_json::json;
+
+    let (state, dir, project) =
+        project_for_directory_edit("coordinator-move-to-now-full-directory");
+    let source = Path::new(&project.path);
+    let source_file = source.join("keep.txt");
+    std::fs::write(&source_file, "source contents").unwrap();
+    let target = dir.join("empty");
+    std::fs::create_dir(&target).unwrap();
+    let (_, migration) = inspect_migration(&state, &project, &target).await;
+    assert_eq!(migration, "empty");
+    let target_file = target.join("keep.txt");
+    std::fs::write(&target_file, "target contents").unwrap();
+
+    let err = edit_project_directory(
+        &state,
+        json!({ "path": target, "move_from": project.path, "migration_check": migration }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(code_of(&err), error_code::PROJECT_MOVE_FAILED);
+    assert_eq!(
+        std::fs::read_to_string(source_file).unwrap(),
+        "source contents"
+    );
+    assert_eq!(
+        std::fs::read_to_string(target_file).unwrap(),
+        "target contents"
+    );
+    assert_eq!(
+        state.store.require_project(&project.id).unwrap().path,
+        project.path
+    );
+}
+
+#[tokio::test]
+async fn approved_migration_creates_missing_parent_directories_only_when_submitted() {
+    use serde_json::json;
+
+    let (state, dir, project) = project_for_directory_edit("coordinator-move-create-parents");
+    let source = Path::new(&project.path);
+    std::fs::write(source.join("keep.txt"), "original contents").unwrap();
+    let target = dir.join("missing/another/new");
+    let (_, migration) = inspect_migration(&state, &project, &target).await;
+    assert_eq!(migration, "missing");
+    assert!(!dir.join("missing").try_exists().unwrap());
+
+    edit_project_directory(
+        &state,
+        json!({ "path": target, "move_from": project.path, "migration_check": migration }),
+    )
+    .await
+    .unwrap();
+    assert!(!source.try_exists().unwrap());
+    assert_eq!(
+        std::fs::read_to_string(target.join("keep.txt")).unwrap(),
+        "original contents",
+    );
+    assert_eq!(
+        state.store.require_project(&project.id).unwrap().path,
+        target.to_string_lossy(),
+    );
+}
+
+#[test]
+fn a_staged_project_copy_preserves_the_source_and_does_not_publish_the_destination() {
+    use crate::test_support::ScratchDir;
+
+    let dir = ScratchDir::new("project-staged-copy");
+    let source = dir.join("source");
+    let target = dir.join("target");
+    std::fs::create_dir_all(source.join("nested")).unwrap();
+    std::fs::create_dir(source.join("empty")).unwrap();
+    let expected = [0, 0xff, 1, 2];
+    std::fs::write(source.join("nested/data"), expected).unwrap();
+
+    let stage = super::migration::stage_copy(&source, &target).unwrap();
+    let staging_path = stage.path().to_owned();
+    assert_eq!(
+        staging_path.parent(),
+        Some(hostfs::canonical(&dir).unwrap().as_path())
+    );
+    assert!(!target.try_exists().unwrap());
+    assert!(staging_path.join("empty").is_dir());
+    assert_eq!(
+        std::fs::read(staging_path.join("nested/data")).unwrap(),
+        expected
+    );
+    assert_eq!(std::fs::read(source.join("nested/data")).unwrap(), expected);
+    super::migration::verify(&source, &staging_path).unwrap();
+
+    // Verification compares contents even when the source and copy have the same length.
+    std::fs::write(staging_path.join("nested/data"), [0, 0xfe, 1, 2]).unwrap();
+    assert!(super::migration::verify(&source, &staging_path).is_err());
+
+    drop(stage);
+    assert!(!staging_path.try_exists().unwrap());
+    assert!(!target.try_exists().unwrap());
+    assert_eq!(std::fs::read(source.join("nested/data")).unwrap(), expected);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_staged_project_copy_cleans_up_without_opening_special_files() {
+    use crate::test_support::{mkfifo, ScratchDir};
+
+    let dir = ScratchDir::new("project-staged-copy-special-file");
+    let source = dir.join("source");
+    let target = dir.join("target");
+    std::fs::create_dir(&source).unwrap();
+    std::fs::write(source.join("data"), "preserve").unwrap();
+    mkfifo(&source.join("pipe"));
+
+    assert!(super::migration::stage_copy(&source, &target).is_err());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+    assert_eq!(
+        std::fs::read_to_string(source.join("data")).unwrap(),
+        "preserve"
+    );
+    assert!(source.join("pipe").try_exists().unwrap());
+}
+
+#[tokio::test]
+async fn a_stale_migration_path_version_refuses_to_create_missing_parent_directories() {
+    use crate::state::Stamp;
+    use crate::test_support::code_of;
+    use serde_json::json;
+
+    let (state, dir, mut project) = project_for_directory_edit("coordinator-move-stale-version");
+    state
+        .field_versions
+        .stamp_project(&mut project, Stamp::Snapshot);
+    let stale = project.versions["path"];
+    let source = dir.join("elsewhere");
+    std::fs::create_dir(&source).unwrap();
+    std::fs::write(source.join("keep.txt"), "preserve").unwrap();
+    edit_project_directory(&state, json!({ "path": source }))
+        .await
+        .unwrap();
+
+    let parent = dir.join("new-parents");
+    let destination = parent.join("nested/project");
+    let err = edit_project_directory(
+        &state,
+        json!({
+            "path": destination,
+            "move_from": source,
+            "migration_check": "missing",
+            "base_versions": { "path": stale },
+        }),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(code_of(&err), error_code::WRITE_CONFLICT);
+    assert!(!parent.try_exists().unwrap());
+    assert_eq!(
+        std::fs::read_to_string(source.join("keep.txt")).unwrap(),
+        "preserve"
+    );
+    assert_eq!(
+        state.store.require_project(&project.id).unwrap().path,
+        source.to_string_lossy(),
+    );
+}
+
+#[tokio::test]
+async fn a_migration_claim_excludes_another_move_and_a_new_project_session() {
+    use crate::coordinator::{open::open_session_with, test_support::open_request};
+    use crate::test_support::code_of;
+
+    let (state, _dir, project) = project_for_directory_edit("coordinator-migration-claim");
+    let claim = state.claim_migration(&project).unwrap();
+    let refused = state
+        .claim_migration(&project)
+        .err()
+        .expect("migration already claimed");
+    assert_eq!(code_of(&refused), error_code::PROJECT_LOCATION_BUSY);
+
+    let request = crate::coordinator::open::OpenRequest {
+        project_id: Some(project.id.clone()),
+        session_id: Some("blocked-open".to_string()),
+        ..open_request()
+    };
+    let err = open_session_with(&state, request, |_| panic!("the project cannot launch yet"))
+        .await
+        .unwrap_err();
+    assert_eq!(code_of(&err), error_code::PROJECT_LOCATION_BUSY);
+    assert!(state.store.get_session("blocked-open").unwrap().is_none());
+    drop(claim);
+
+    assert!(state.claim_migration(&project).is_ok());
+}
+
+#[tokio::test]
+async fn a_project_removal_confirmed_for_the_old_path_leaves_the_relocated_project_alone() {
+    use crate::test_support::code_of;
+    use serde_json::json;
+
+    let (state, dir, project) = project_for_directory_edit("coordinator-delete-stale-path");
+    let destination = dir.join("new");
+    std::fs::create_dir(&destination).unwrap();
+    edit_project_directory(&state, json!({ "path": destination }))
+        .await
+        .unwrap();
+    let archived = Session {
+        project_id: Some(project.id.clone()),
+        status: SessionStatus::Archived,
+        ..bare_session("archived", SessionKind::Project)
+    };
+    state.store.insert_session(&archived).unwrap();
+
+    let refused = handle(
+        &state,
+        None,
+        RequestBody::DeleteProject {
+            project: project.id.clone(),
+            expected_path: Some(project.path),
+            stop_sessions: false,
+            trash_directory: false,
+            force_remove: Vec::new(),
+            inspection: None,
+            delete_memory: false,
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(code_of(&refused), error_code::PROJECT_LOCATION_BUSY);
+    assert_eq!(
+        state.store.require_project(&project.id).unwrap().path,
+        destination.to_string_lossy(),
+    );
+    assert!(state.store.get_session(&archived.id).unwrap().is_some());
+}
+
+#[tokio::test]
+async fn a_move_into_a_directory_registered_in_another_workspace_is_refused() {
+    use crate::test_support::code_of;
+    use serde_json::json;
+
+    for exists in [false, true] {
+        let (state, dir, project) = project_for_directory_edit("coordinator-move-target-occupied");
+        let source = Path::new(&project.path);
+        std::fs::write(source.join("keep.txt"), "preserve").unwrap();
+        let destination = dir.join("already-associated");
+        if exists {
+            std::fs::create_dir(&destination).unwrap();
+        }
+        let (_, migration) = inspect_migration(&state, &project, &destination).await;
+        assert_eq!(migration, if exists { "empty" } else { "missing" });
+
+        let mut other_workspace = workspace(AgentId::CLAUDE, &dir.join("workdir"));
+        other_workspace.id = "workspace-2".to_string();
+        state.store.insert_workspace(&other_workspace).unwrap();
+        let other = Project {
+            path: destination.to_string_lossy().into_owned(),
+            ..project_of(&other_workspace.id, "other-project")
+        };
+        state.store.insert_project(&other).unwrap();
+
+        let refused = edit_project_directory(
+            &state,
+            json!({ "path": destination, "move_from": project.path, "migration_check": migration }),
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            [
+                error_code::ALL_PROJECTS_ALREADY_ADDED,
+                error_code::PROJECT_MOVE_FAILED
+            ]
+            .contains(&code_of(&refused)),
+            "{refused}",
+        );
+        assert_eq!(destination.try_exists().unwrap(), exists);
+        if exists {
+            assert!(destination.read_dir().unwrap().next().is_none());
+        }
+        assert_eq!(
+            std::fs::read_to_string(source.join("keep.txt")).unwrap(),
+            "preserve"
+        );
+        assert_eq!(
+            state.store.require_project(&project.id).unwrap().path,
+            project.path
+        );
+        assert_eq!(
+            state.store.require_project(&other.id).unwrap().path,
+            other.path
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_restore_confirmed_for_the_old_project_path_keeps_changes_at_the_new_path() {
+    use crate::test_support::{code_of, git};
+    use serde_json::json;
+
+    let (state, dir, project) = project_for_directory_edit("coordinator-restore-stale-path");
+    let destination = dir.join("new");
+    std::fs::create_dir(&destination).unwrap();
+    let file = destination.join("notes.txt");
+    std::fs::write(&file, "committed").unwrap();
+    git(&destination, &["init", "-q"]);
+    git(&destination, &["add", "notes.txt"]);
+    git(&destination, &["commit", "-q", "-m", "fixture"]);
+    std::fs::write(&file, "uncommitted").unwrap();
+    edit_project_directory(&state, json!({ "path": destination }))
+        .await
+        .unwrap();
+
+    let restore = serde_json::from_value(json!({
+        "type": "restore_project_changes",
+        "project": project.id,
+        "expected_path": project.path,
+    }))
+    .unwrap();
+    let refused = handle(&state, None, restore).await.unwrap_err();
+    assert_eq!(code_of(&refused), error_code::PROJECT_LOCATION_BUSY);
+    assert_eq!(std::fs::read_to_string(file).unwrap(), "uncommitted");
 }

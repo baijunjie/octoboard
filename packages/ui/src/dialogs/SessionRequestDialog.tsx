@@ -16,6 +16,9 @@ import { sessionAccount, sessionDisplayTitle } from "../sessions/sessionLabel";
 import { isExtensionRequest, isScheduledTaskRequest, useDaemon, useDaemonStore, type ExtensionRequest, type ScheduledTaskRequest, type SessionRequest } from "../store";
 import { ProviderName } from "../components/text/ProviderName";
 import { raiseError } from "../components/alerts/raiseError";
+import { display } from "../format/hostPath";
+import { useHostPaths } from "../components/hooks/useHostPaths";
+import { migrationAction } from "../values/projectMigration";
 import { displayWirePath } from "../format/wirePath";
 import type { ConfirmDialogProps } from "../components/dialog/ConfirmDialog";
 import { dialogAround } from "../components/dialog/dialogElement";
@@ -130,6 +133,20 @@ function SessionRequestSentence({ request, incomplete }: { request: SessionReque
   const requester = requesterOf(t, request, requesting, workspaces, projects);
   const agent = <ProviderName agent={request.agent} />;
   const params = { requester, workspace: workspace_, agent };
+  const paths = useHostPaths();
+  if (request.action === "migrate_project") {
+    const { source, destination, check } = request.migration;
+    const action = migrationAction(check)!;
+    const path = (value: string) => <InlineReference monospace wrap>{display(value, paths)}</InlineReference>;
+    return (
+      <>
+        <p ref={sentence}><Message id="dialog.project.requestMigration" params={{ requester, project, source: path(source), destination: path(destination) }} /></p>
+        <p>{t(action.hint)}</p>
+        {action.copy && <p>{t("dialog.project.copyHint")}</p>}
+        <p>{t("dialog.project.relocateHint")}</p>
+      </>
+    );
+  }
   if (request.action === "resume_record") {
     const account = <>{recordAccount(t, accounts, defaultNames, request.agent, request.account)}{incompleteMark}</>;
     return (
@@ -199,6 +216,7 @@ const ACTION_TEXT: Record<Exclude<SessionRequest["action"], "set_scheduled_task_
   reopen: { title: "dialog.sessionRequest.reopen.title", confirm: "dialog.sessionRequest.reopen.confirm" },
   resume: { title: "dialog.sessionRequest.resume.title", confirm: "dialog.sessionRequest.resume.confirm" },
   resume_record: { title: "dialog.sessionRequest.record.title", confirm: "dialog.sessionRequest.record.confirm" },
+  migrate_project: { title: "sidebar.project.migrate", confirm: "dialog.project.relink" },
   claim_branches: { title: "dialog.sessionRequest.claim.title", confirm: "dialog.sessionRequest.claim.confirm" },
   switch: { title: "dialog.sessionRequest.switch.title", confirm: "dialog.sessionRequest.switch.confirm" },
   handoff: { title: "dialog.sessionRequest.handoff.title", confirm: "dialog.sessionRequest.handoff.confirm" },
@@ -223,6 +241,7 @@ const ACTION_TEXT: Record<Exclude<SessionRequest["action"], "set_scheduled_task_
  * updates on or off words itself by which (a connector or a plugin's server by its own title), and one to delete a package by its kind,
  * where the request says it. */
 function actionText(request: SessionRequest): { title: PlainMessageKey; confirm: PlainMessageKey } {
+  if (request.action === "migrate_project") return { title: "sidebar.project.migrate", confirm: migrationAction(request.migration.check)!.confirm };
   if (request.action === "set_extension_auto_update") {
     return request.autoUpdate
       ? { title: "dialog.sessionRequest.enableAutoUpdate.title", confirm: "dialog.sessionRequest.enableAutoUpdate.confirm" }
@@ -296,6 +315,10 @@ export function useSessionRequestDialogProps(request: SessionRequest | undefined
       if (err instanceof CodedError && err.code === CODE.session_request_answered) return;
       // Nothing was going to start for a refusal, so the session no longer waiting is no news.
       if (!approve && err instanceof CodedError && err.code === CODE.session_request_not_waiting) return;
+      if (err instanceof CodedError && err.code === CODE.project_source_kept) {
+        raiseError(err, { title: t("sidebar.project.migrate"), keepTitle: true });
+        return;
+      }
       raiseError(err, { title: t(approve ? "dialog.sessionRequest.approveFailedTitle" : "dialog.sessionRequest.refuseFailedTitle"), keepTitle: true, session: failureSubject(request, err) });
     }
   };

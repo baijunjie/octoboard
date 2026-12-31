@@ -194,6 +194,7 @@ Use this index to find the engineering docs. For installation and how-to guides,
   deleting.
 - [The workspace switcher](product/workspace-switcher.md) — picking the workspace the sidebar shows.
 - [Projects](product/projects.md) — what a project carries, how it is associated, named and edited, and hosts.
+- [Migrating projects](product/migrating-projects.md) — moving a project or correcting its path, destination checks, cross-volume copies, safeguards and approval through MCP.
 - [Project tags](product/project-tags.md) — free-form tags on projects and how they are picked and normalised.
 - [Removing a project](product/removing-projects.md) — what a removal takes with it and its confirmation.
 - [Project git status](product/project-git-status.md) — the branch badge, when a project is checked and automatic

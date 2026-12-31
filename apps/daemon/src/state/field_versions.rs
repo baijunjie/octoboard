@@ -243,11 +243,11 @@ impl AppState {
         &self,
         key: &RecordKey,
         base: &BTreeMap<String, u64>,
-    ) -> Result<Option<tokio::sync::MutexGuard<'_, ()>>> {
+    ) -> Result<Option<tokio::sync::OwnedMutexGuard<()>>> {
         if base.is_empty() {
             return Ok(None);
         }
-        let guard = self.checked_writes.lock().await;
+        let guard = self.checked_writes.clone().lock_owned().await;
         self.check_versions(key, base)?;
         Ok(Some(guard))
     }

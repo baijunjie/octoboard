@@ -163,7 +163,8 @@
     { "path": "branch_cleanup/project.rs", "kind": "user_path", "writes": "A removed project's worktrees outside its folder, moved to the system Trash with it." },
     { "path": "project_git/mod.rs", "kind": "user_path", "writes": "A new project's directory, at the path the user gave." },
     { "path": "project_git/clone.rs", "kind": "user_path", "writes": "A clone's directory at the path the user gave, removed again when the clone fails." },
-    { "path": "coordinator/projects.rs", "kind": "user_path", "writes": "Asks for a removed project's folder to be moved to the system Trash, at the user's option." },
+    { "path": "coordinator/projects/migration.rs", "kind": "user_path", "writes": "Stages and verifies a project copy beside the approved destination before a cross-volume migration." },
+    { "path": "coordinator/projects.rs", "kind": "user_path", "writes": "Moves a project folder to the new path the user approved or asks for a removed project folder to go to the system Trash." },
     { "path": "adapter/codex/mod.rs", "kind": "user_path", "writes": "Asks for the Codex home of the account about to be launched to be created where it is missing." },
     { "path": "adapter/codex/login.rs", "kind": "user_path", "writes": "Asks for the Codex home of the account being signed in to, the default account's included, to be created where it is missing." }
   ]

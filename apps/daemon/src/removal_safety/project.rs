@@ -251,6 +251,25 @@ pub async fn directory_to_trash(
         .map_err(|refusal| refusal.error())
 }
 
+/// Read-only preflight for a rename. No inspection tokens are issued or consumed.
+pub(crate) async fn safe_to_relocate(
+    state: &AppState,
+    source: &Project,
+    projects: &[Project],
+) -> bool {
+    matches!(
+        judged(
+            state,
+            source,
+            projects,
+            crate::paths::known_home_dir(),
+            state.direct_data.clone()
+        )
+        .await,
+        Ok(Some(_))
+    )
+}
+
 /// The directory to move to the Trash for `deleted`, or `None` when nothing is at its path, with
 /// `home` and `data` the home directory and Octoboard's data directory. Refused for a directory
 /// whose loss would be drastic (see [`PROJECT_DIRECTORY_PROTECTED`]), and while another project's

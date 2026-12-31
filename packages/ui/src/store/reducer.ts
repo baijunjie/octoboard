@@ -486,6 +486,11 @@ function reduce(state: State, action: Action): State {
           const trustPrompts = event.project.trust_consent
             ? state.trustPrompts.filter((p) => p.project !== event.project.id)
             : state.trustPrompts;
+          if (state.projects.get(event.project.id)?.path !== event.project.path) {
+            const gitStatuses = new Map(state.gitStatuses);
+            gitStatuses.delete(event.project.id);
+            return { ...state, projects, trustPrompts, gitStatuses };
+          }
           return { ...state, projects, trustPrompts };
         }
         case "project_deleted": {

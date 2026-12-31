@@ -17,7 +17,7 @@ export type DetectionStatus = "idle" | "checking" | "ready" | "failed";
  * the same words again). */
 export type Detection =
   | { status: "idle" | "checking" }
-  | { status: "ready"; directoryExists?: boolean }
+  | { status: "ready"; directoryExists?: boolean; migration?: string }
   | { status: "failed"; error: ErrorPresentation; retrying?: boolean; attempt?: number };
 
 /** What the form can ask the daemon about: a directory's agent, or a git remote's. */
@@ -52,7 +52,7 @@ export function useDetectedAgent(
       request: () => request(query),
       accept: (event) => {
         onDetected(event.agent ?? "");
-        return () => ({ status: "ready", directoryExists: event.directory_exists });
+        return () => ({ status: "ready", directoryExists: event.directory_exists, migration: event.migration });
       },
       failed: (failure, held, t) => ({
         status: "failed",

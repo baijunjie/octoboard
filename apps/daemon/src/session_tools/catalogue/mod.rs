@@ -74,8 +74,8 @@ use sessions::{
     RENAME_SESSION, RESUME_SESSION, SET_SESSION_PINNED, WORKSPACE_OPEN_SESSION,
 };
 use settings::{
-    ADD_PROJECT, GET_SETTINGS, GET_WORKSPACE, SETTINGS_GUIDE, UPDATE_PROJECT, UPDATE_SETTINGS,
-    UPDATE_WORKSPACE,
+    ADD_PROJECT, GET_SETTINGS, GET_WORKSPACE, MIGRATE_PROJECT, SETTINGS_GUIDE, UPDATE_PROJECT,
+    UPDATE_SETTINGS, UPDATE_WORKSPACE,
 };
 
 /// The tools whose call the daemon has to learn the agent cancelled: a session request, or a
@@ -87,6 +87,7 @@ pub(crate) const WITHDRAWN_ON_CANCEL: &[&str] = &[
     "request_session",
     "request_resume_session",
     "claim_branches",
+    "migrate_project",
     "switch_session_account",
     "handoff_session",
     "create_scheduled_task",
@@ -202,6 +203,7 @@ static HUB_SESSION_TOOLS: LazyLock<Vec<ToolDef>> = LazyLock::new(|| {
         SETTINGS_GUIDE,
         ADD_PROJECT,
         UPDATE_PROJECT,
+        MIGRATE_PROJECT,
         GET_WORKSPACE,
         UPDATE_WORKSPACE,
         GET_SETTINGS,

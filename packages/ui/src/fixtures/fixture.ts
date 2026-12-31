@@ -250,8 +250,8 @@ export interface Fixture {
   /** What `detect_directory_agent` and `probe_git_remote` answer per path or URL: an agent (or null
    * for none), a daemon error, or `"pending"` for a request that is never answered. One not listed
    * answers with no agent. Local paths exist unless `directory_exists` is false; remote probes omit
-   * directory existence. */
-  detections?: Record<string, Pick<ReplyOf<"detect_directory_agent">, "agent" | "directory_exists"> | FixtureError | "pending">;
+   * directory existence. A migration assessment is given only on a request to assess a project move. */
+  detections?: Record<string, Pick<ReplyOf<"detect_directory_agent">, "agent" | "directory_exists" | "migration"> | FixtureError | "pending">;
   /** What `list_agent_models` answers per agent: a list, a reason there is none, or `"pending"` for a
    * request that is never answered. An agent not listed gets `SAMPLE_CLAUDE_MODELS` for Claude Code
    * and an empty list for the others. The reply's `default_model` is, for Claude Code, the first listed

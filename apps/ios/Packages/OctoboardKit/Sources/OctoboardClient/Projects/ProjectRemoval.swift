@@ -5,6 +5,7 @@ import OctoboardProtocol
 /// the folder goes to the Trash with it, and the worktrees and branches the daemon says go along with the folder.
 public struct ProjectRemovalPlan: Equatable, Sendable {
   public var project: String
+  public var expectedPath: String?
   /// The project's sessions that run, which the removal stops.
   public var running: [ControlOutput.Session]
   /// Also move the project folder to the host's trash.
@@ -48,7 +49,8 @@ public struct ProjectRemovalPlan: Equatable, Sendable {
   public func request() -> ControlInput.RequestBody {
     .deleteProject(
       .init(
-        project: project, stopSessions: running.isEmpty ? nil : true, trashDirectory: trashFolder,
+        project: project, expectedPath: expectedPath, stopSessions: running.isEmpty ? nil : true,
+        trashDirectory: trashFolder,
         inspection: trashFolder ? inspection : nil, deleteMemory: deleteMemory ? true : nil))
   }
 

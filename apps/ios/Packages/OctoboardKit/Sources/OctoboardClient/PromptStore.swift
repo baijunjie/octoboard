@@ -109,7 +109,8 @@ public final class PromptStore {
       .installExtensionUpdate, .setExtensionAutoUpdate, .setExtensionEnabled, .deleteExtension, .setExtensionRules,
       .createConnector, .updateConnector, .updatePluginServer, .signInConnector:
       return ExtensionRequests.isComplete(request)
-    case .unrecognized:
+    // The generic sheet cannot show the paths and file operations this approval requires.
+    case .migrateProject, .unrecognized:
       return false
     }
   }

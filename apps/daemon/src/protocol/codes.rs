@@ -244,6 +244,9 @@ pub mod error_code {
     /// names the `url` with any credentials removed.
     pub const INVALID_REMOTE_URL: Code = Code("invalid_remote_url");
     pub const WORKSPACE_HAS_RUNNING_SESSIONS: Code = Code("workspace_has_running_sessions");
+    pub const PROJECT_SOURCE_KEPT: Code = Code("project_source_kept");
+    pub const PROJECT_MOVE_FAILED: Code = Code("project_move_failed");
+    pub const PROJECT_LOCATION_BUSY: Code = Code("project_location_busy");
     pub const PROJECT_HAS_RUNNING_SESSIONS: Code = Code("project_has_running_sessions");
     /// Another project's directory is the one being moved to the Trash, lies inside it, or holds
     /// it, so trashing would take that project's files too. `params` names the other project as

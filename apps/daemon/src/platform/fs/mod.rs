@@ -38,6 +38,10 @@ pub struct Identity {
 }
 
 impl Identity {
+    pub(crate) fn same_volume(&self, other: &Self) -> bool {
+        self.volume == other.volume
+    }
+
     /// Whether the file system reported a file number: a file system that has none gives 0, and
     /// then the identity tells nothing apart from the other files of its volume.
     pub fn is_known(&self) -> bool {
